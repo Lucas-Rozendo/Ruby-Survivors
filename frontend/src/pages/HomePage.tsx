@@ -39,6 +39,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas para mover o Ruby Mage pela arena.</p>
+        <p>O mago ataca automaticamente o inimigo mais pr�ximo. Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
         <p>Evite o contato com os inimigos e sobreviva por at� tr�s minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>
