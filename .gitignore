@@ -1,0 +1,16 @@
+node_modules/
+frontend/dist/
+frontend/.vite/
+backend/.bundle/
+backend/vendor/bundle/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+/outputs/
+/work/
+/*.zip
+
+
