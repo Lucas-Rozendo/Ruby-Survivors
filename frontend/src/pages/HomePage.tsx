@@ -30,7 +30,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
           <input required maxLength={24} pattern={'.*\\S.*'} value={player}
             onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
         </label>
-        <button className="primary" type="submit">Jogar <span aria-hidden="true">></span></button>
+        <button className="primary" type="submit">Jogar <span aria-hidden="true"></span></button>
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
           <button type="button" onClick={() => guide.current?.showModal()}>Como jogar</button>
