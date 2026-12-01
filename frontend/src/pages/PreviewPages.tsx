@@ -1,70 +1,44 @@
-import { useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { GameArena } from '../components/GameArena'
+import { survivalConfig } from '../game/survival'
+import type { SurvivalStatus } from '../game/survival'
 
-const match = { health: 72, xp: 64, level: 4, time: '01:24', score: '2.480', kills: 38 }
-const upgrades = [
-  { name: 'Lâmina Rubra', rune: '✦', effect: '+20% de dano' },
-  { name: 'Manto de Cinzas', rune: '◈', effect: '+15 de vida máxima' },
-  { name: 'Passo Sombrio', rune: '✧', effect: '+12% de velocidade' },
-]
+const formatTime = (seconds: number) =>
+  [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
 const ranking = [
   ['Vesper', '12.840'], ['Ashborne', '10.625'], ['Noctis', '9.350'],
   ['Corvo', '7.920'], ['Brasa', '6.180'],
 ]
 
-export function MatchPage({ player, finish, home }: { player: string; finish: () => void; home: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [chosen, setChosen] = useState('')
+export function MatchPage({ player, finish, home }: { player: string; finish: (status: SurvivalStatus) => void; home: () => void }) {
+  const [status, setStatus] = useState<SurvivalStatus>({ health: survivalConfig.health, seconds: 0, ended: false })
+  const update = useCallback((next: SurvivalStatus) => {
+    if (next.ended) finish(next)
+    else setStatus(next)
+  }, [finish])
 
   return (
     <section className="screen" aria-labelledby="match-title">
       <div className="screen-top"><h1 id="match-title">Arena</h1><button onClick={home}>Menu</button></div>
       <div className="hud" aria-label="Indicadores da partida">
-        <div><label htmlFor="life">Vida <strong>{match.health}/100</strong></label>
-          <meter id="life" min={0} max={100} value={match.health} /></div>
-        <div><label htmlFor="xp">XP <strong>{match.xp}%</strong></label>
-          <meter id="xp" min={0} max={100} value={match.xp} /></div>
-        <dl className="stats">
-          <div><dt>Nível</dt><dd>{match.level}</dd></div>
-          <div><dt>Tempo</dt><dd>{match.time}</dd></div>
-          <div><dt>Pontos</dt><dd>{match.score}</dd></div>
-          <div><dt>Abates</dt><dd>{match.kills}</dd></div>
-        </dl>
+        <div><label htmlFor="life">Vida <strong>{status.health}/{survivalConfig.health}</strong></label>
+          <meter id="life" min={0} max={survivalConfig.health} value={status.health} /></div>
+        <dl className="match-time"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
       </div>
-      <GameArena player={player} />
-      <div className="actions">
-        <button onClick={() => dialog.current?.showModal()}>Simular level up</button>
-        <button className="primary" onClick={finish}>Ver resultado</button>
-      </div>
-      <p className="selection" role="status">{chosen && `Melhoria escolhida: ${chosen}`}</p>
-      <dialog ref={dialog} className="upgrade-modal" aria-labelledby="upgrade-title">
-        <p className="eyebrow">Nível {match.level}</p>
-        <h2 id="upgrade-title">Você subiu de nível</h2>
-        <p>Escolha uma melhoria.</p>
-        <form method="dialog" className="upgrade-grid">
-          {upgrades.map(({ name, rune, effect }) => (
-            <button key={name} onClick={() => setChosen(name)}>
-              <span aria-hidden="true">{rune}</span><strong>{name}</strong><small>{effect}</small>
-            </button>
-          ))}
-          <button className="dismiss">Fechar</button>
-        </form>
-      </dialog>
+      <GameArena player={player} onStatus={update} />
     </section>
   )
 }
 
-export function ResultPage({ player, home, retry, ranking }: { player: string; home: () => void; retry: () => void; ranking: () => void }) {
+export function ResultPage({ player, result, home, retry, ranking }: { player: string; result: SurvivalStatus; home: () => void; retry: () => void; ranking: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
       <span className="ruby" aria-hidden="true" />
-      <h1 id="result-title">Fim da partida</h1>
+      <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Voc� sobreviveu!'}</h1>
       <p>{player.trim()}</p>
-      <dl className="result-score"><dt>Pontuação</dt><dd>{match.score}</dd></dl>
+      <dl className="result-score"><dt>Tempo de sobreviv�ncia</dt><dd>{formatTime(result.seconds)}</dd></dl>
       <dl className="stats">
-        <div><dt>Tempo</dt><dd>{match.time}</dd></div>
-        <div><dt>Nível</dt><dd>{match.level}</dd></div>
-        <div><dt>Abates</dt><dd>{match.kills}</dd></div>
+        <div><dt>Vida restante</dt><dd>{result.health} HP</dd></div>
       </dl>
       <button className="primary" onClick={retry}>Jogar novamente</button>
       <div className="actions"><button onClick={home}>Menu</button><button onClick={ranking}>Ranking</button></div>
@@ -77,7 +51,7 @@ export function RankingPage({ home }: { home: () => void }) {
     <section className="screen" aria-labelledby="ranking-title">
       <div className="screen-top"><h1 id="ranking-title">Ranking</h1><button onClick={home}>Menu</button></div>
       <table>
-        <caption>Classificação simulada</caption>
+        <caption>Classifica��o simulada</caption>
         <thead><tr><th scope="col">Pos.</th><th scope="col">Sobrevivente</th><th scope="col">Pontos</th></tr></thead>
         <tbody>{ranking.map(([name, score], index) => (
           <tr key={name}><td>{String(index + 1).padStart(2, '0')}</td><th scope="row">{name}</th><td>{score}</td></tr>

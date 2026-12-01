@@ -91,6 +91,7 @@ input { min-width: 0; padding: .65rem .8rem; color: #fff1eb; background: #0e0d17
 .screen-top { display: flex; gap: .75rem; justify-content: space-between; align-items: center; }
 .hud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; }
 .hud label { display: flex; justify-content: space-between; gap: .25rem; color: var(--muted); }
+.match-time { justify-self: end; text-align: right; font-variant-numeric: tabular-nums; }
 meter { width: 100%; height: 1rem; display: block; }
 meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 #life::-webkit-meter-optimum-value { background: #dc476b; }

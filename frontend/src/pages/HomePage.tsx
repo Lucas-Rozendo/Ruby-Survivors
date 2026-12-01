@@ -18,7 +18,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
         <div className="hero-copy">
           <p className="eyebrow">A cripta rubra</p>
           <h1 id="title">Ruby <em>Survivors</em></h1>
-          <p>Sobreviva à horda carmesim.</p>
+          <p>Sobreviva � horda carmesim.</p>
         </div>
       </section>
       <form className="menu" onSubmit={(event) => {
@@ -30,7 +30,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
           <input required maxLength={24} pattern={'.*\\S.*'} value={player}
             onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
         </label>
-        <button className="primary" type="submit">Jogar <span aria-hidden="true">›</span></button>
+        <button className="primary" type="submit">Jogar <span aria-hidden="true">></span></button>
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
           <button type="button" onClick={() => guide.current?.showModal()}>Como jogar</button>
@@ -39,7 +39,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas para mover o Ruby Mage pela arena.</p>
-        <p>Você também pode simular a escolha de uma melhoria e conferir o resultado de exemplo.</p>
+        <p>Evite o contato com os inimigos e sobreviva por at� tr�s minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>
     </>
