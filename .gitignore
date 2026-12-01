@@ -9,7 +9,4 @@ backend/vendor/bundle/
 *.log
 .DS_Store
 Thumbs.db
-/outputs/
-/work/
-/*.zip
 
