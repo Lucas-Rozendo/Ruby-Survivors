@@ -4,6 +4,14 @@ import type { Replay } from '../game/match'
 
 export type Session = { id: string; seed: number; replay: Replay }
 
+function playerToken() {
+  const stored = localStorage.getItem('ruby-survivors-player-token')
+  if (stored) return stored
+  const token = crypto.randomUUID().replaceAll('-', '')
+  localStorage.setItem('ruby-survivors-player-token', token)
+  return token
+}
+
 async function post(path: string, data: unknown) {
   const response = await fetch('/api/partidas' + path, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -15,7 +23,7 @@ async function post(path: string, data: unknown) {
 }
 
 export async function openMatch(player: string): Promise<Session> {
-  const session = await post('', { player })
+  const session = await post('', { player, token: playerToken() })
   if (JSON.stringify(session.config) !== JSON.stringify(rules)) throw Error('Recarregue para atualizar as regras.')
   return { id: session.id, seed: session.seed, replay: { ticks: 0, commands: [], choices: [] } }
 }

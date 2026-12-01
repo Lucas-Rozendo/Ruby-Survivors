@@ -133,6 +133,21 @@ th, td { padding: .65rem clamp(.35rem, 2vw, 1rem); border-bottom: 1px solid var(
 tr > :last-child { text-align: right; }
 tbody tr:first-child { color: var(--gold); background: #392538; }
 
+.ranking-board { min-height: min(72vh, 48rem); background: radial-gradient(circle at 50% 0, #281827, #12101a 55%); }
+.ranking-board .screen-top > div p, .ranking-refresh { color: var(--muted); }
+.live { margin-left: auto; color: #73e39c; font-size: .72rem; letter-spacing: .1em; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: .65rem; }
+.podium article { min-height: 8.2rem; display: grid; place-items: center; align-content: center; gap: .35rem; padding: 1rem; border: 1px solid var(--line); border-radius: .65rem; background: #211c29; text-align: center; }
+.podium article strong { max-width: 100%; overflow-wrap: anywhere; font-size: 1.15rem; }
+.podium article b { color: var(--gold); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.podium article small { color: var(--muted); }
+.podium .rank-1 { min-height: 10.5rem; border-color: #e4be5f; box-shadow: 0 0 1.5rem #d59d3b1f; }
+.podium .rank-2 { border-color: #aeb7ca; }
+.podium .rank-3 { border-color: #b97750; }
+.ranking-empty { margin: auto; color: var(--muted); text-align: center; }
+.ranking-refresh { margin-top: auto; text-align: center; font-size: .8rem; }
+.ranking-board td { font-variant-numeric: tabular-nums; }
+
 @media (max-width: 440px) {
   .edition { display: none; }
   .upgrade-grid { grid-template-columns: 1fr; }
@@ -140,4 +155,10 @@ tbody tr:first-child { color: var(--gold); background: #392538; }
   .upgrade-icon { grid-row: span 2; min-height: 3rem; }
   .upgrade-grid small:not(.upgrade-rank) { grid-column: 2 / -1; grid-row: 2; }
   .upgrade-rank { grid-column: 3; grid-row: 1; }
+  .ranking-board .screen-top { flex-wrap: wrap; }
+  .ranking-board .screen-top button { order: 2; }
+  .podium { grid-template-columns: 1fr; }
+  .podium .rank-1 { min-height: 8.2rem; }
+  .ranking-board th:nth-child(3), .ranking-board td:nth-child(3),
+  .ranking-board th:nth-child(4), .ranking-board td:nth-child(4) { display: none; }
 }

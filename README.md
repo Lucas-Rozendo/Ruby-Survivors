@@ -38,7 +38,28 @@ O Sinatra cria sessões em memória com seed e regras. Um processo Puma atende a
 
 A sessão expira após 392 segundos de relógio. O replay comprova que os comandos produzem o resultado. Comandos automatizados também podem ser válidos. O navegador controla o tempo individual das escolhas.
 
-Com o build pronto, execute `node backend/test/replay.cjs` na raiz e `bundle exec ruby test/sessions.rb` em `backend`.
+## Ranking da competição
+
+O ranking guarda em memória apenas partidas aceitas e mantém o melhor resultado por token do navegador. Reiniciar o servidor apaga sessões e resultados. Configure um segredo com pelo menos 16 caracteres antes de iniciar o Puma:
+
+```powershell
+$env:ADMIN_SECRET = "troque-por-um-segredo-forte"
+bundle exec puma -C puma.rb
+```
+
+Exportar CSV:
+
+```powershell
+curl.exe -H "Authorization: Bearer $env:ADMIN_SECRET" http://localhost:4567/api/ranking/export -o ranking.csv
+```
+
+Reiniciar a competição:
+
+```powershell
+curl.exe -X DELETE -H "Authorization: Bearer $env:ADMIN_SECRET" http://localhost:4567/api/ranking
+```
+
+Com o build pronto, execute `node backend/test/replay.cjs` na raiz e `bundle exec ruby test/sessions.rb` e `bundle exec ruby test/rankings.rb` em `backend`.
 
 ## Builds e validações
 

@@ -1,6 +1,8 @@
 require 'json'
 require 'sinatra/base'
 require_relative 'matches'
+require_relative 'rankings'
+require_relative 'rate_limiter'
 
 class RubySurvivorsApi < Sinatra::Base
   BUILD_PATH = File.expand_path('../frontend/dist', __dir__)
@@ -10,9 +12,18 @@ class RubySurvivorsApi < Sinatra::Base
 
   before do
     content_type :json if request.path_info.start_with?('/api/')
+    if request.path_info.start_with?('/api/')
+      bucket = request.request_method == 'GET' ? 'read' : 'write'
+      limit = bucket == 'read' ? 120 : 30
+      halt 429, { error: 'Muitas requisições. Aguarde um minuto.' }.to_json unless
+        settings.limiter.allow?("#{request.ip}:#{bucket}", limit: limit)
+    end
   end
 
-  set :matches, Matches.new
+  rankings = Rankings.new
+  set :rankings, rankings
+  set :matches, Matches.new(rankings: rankings)
+  set :limiter, RateLimiter.new
 
   helpers do
     def payload
@@ -25,10 +36,18 @@ class RubySurvivorsApi < Sinatra::Base
     rescue JSON::ParserError
       halt 400, { error: 'JSON inválido.' }.to_json
     end
+
+    def require_admin!
+      secret = ENV['ADMIN_SECRET'].to_s
+      supplied = request.env['HTTP_AUTHORIZATION'].to_s.delete_prefix('Bearer ')
+      valid = secret.bytesize >= 16 && supplied.bytesize == secret.bytesize && Rack::Utils.secure_compare(supplied, secret)
+      halt 401, { error: 'Acesso administrativo negado.' }.to_json unless valid
+    end
   end
 
   post '/api/partidas' do
-    result = settings.matches.start(payload['player'])
+    data = payload
+    result = settings.matches.start(data['player'], data['token'])
     status 201
     result.to_json
   rescue MatchError => e
@@ -43,6 +62,22 @@ class RubySurvivorsApi < Sinatra::Base
 
   get '/api/health' do
     { status: 'ok' }.to_json
+  end
+
+  get '/api/ranking' do
+    { results: settings.rankings.list }.to_json
+  end
+
+  get '/api/ranking/export' do
+    require_admin!
+    content_type 'text/csv', charset: 'utf-8'
+    attachment "ruby-survivors-ranking-#{Time.now.utc.strftime('%Y%m%d-%H%M%S')}.csv"
+    settings.rankings.csv
+  end
+
+  delete '/api/ranking' do
+    require_admin!
+    { removed: settings.rankings.reset }.to_json
   end
 
   get '/*' do

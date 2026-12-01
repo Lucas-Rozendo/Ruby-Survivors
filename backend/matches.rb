@@ -17,22 +17,26 @@ class Matches
   DURATION = RULES.dig('survival', 'duration')
   TTL = DURATION + 19 * RULES.dig('survival', 'choiceSeconds') + 60
 
-  def initialize(clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seed_source: -> { SecureRandom.random_number(2**32) })
+  def initialize(rankings: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seed_source: -> { SecureRandom.random_number(2**32) })
+    @rankings = rankings
     @seed_source = seed_source
     @clock, @sessions, @lock, @worker = clock, {}, Mutex.new, Mutex.new
   end
 
-  def start(player)
-    unless player.is_a?(String) && player.strip.size.between?(1, 24)
+  def start(player, token = nil)
+    name = player.is_a?(String) ? player.strip.gsub(/\s+/, ' ') : ''
+    unless name.size.between?(1, 24) && name.bytesize <= 72 && !name.match?(/[[:cntrl:]]/)
       raise MatchError.new(422, 'Nome inválido.')
     end
+    token ||= SecureRandom.hex(24)
+    raise MatchError.new(422, 'Token inválido.') unless token.is_a?(String) && token.match?(/\A[A-Za-z0-9_-]{16,64}\z/)
     @lock.synchronize do
       now = @clock.call
       @sessions.delete_if { |_, session| now - session[:start] >= TTL }
       raise MatchError.new(503, 'Arena ocupada.') if @sessions.size >= 2048
       id, seed = SecureRandom.hex(16), @seed_source.call
-      @sessions[id] = { start: now, seed: seed, player: player.strip, done: false }
-      { id: id, seed: seed, config: RULES, expires_in: TTL }
+      @sessions[id] = { start: now, seed: seed, player: name, token: token, done: false }
+      { id: id, seed: seed, token: token, config: RULES, expires_in: TTL }
     end
   end
 
@@ -64,6 +68,7 @@ class Matches
         raise MatchError.new(410, 'Partida expirada.') unless @sessions.key?(id) && @clock.call - session[:start] < TTL
         @sessions[id][:done] = result.freeze
       end
+      @rankings&.record(session[:token], session[:player], result)
       result
     rescue Errno::ENOENT
       raise MatchError.new(503, 'Validador indisponível.')

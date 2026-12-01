@@ -1,16 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
+import { loadRanking } from '../services/ranking'
+import type { RankingEntry } from '../services/ranking'
 
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
-const ranking = [
-  ['Vesper', '12.840'], ['Ashborne', '10.625'], ['Noctis', '9.350'],
-  ['Corvo', '7.920'], ['Brasa', '6.180'],
-]
-
 export function MatchPage({ session, player, finish, home }: { session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void }) {
   const [status, setStatus] = useState<MatchStatus>({
     health: survivalConfig.health, maxHealth: survivalConfig.health, seconds: 0,
@@ -64,16 +61,58 @@ export function ResultPage({ player, result, score, home, retry, ranking }: { pl
 }
 
 export function RankingPage({ home }: { home: () => void }) {
+  const [rows, setRows] = useState<RankingEntry[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let request: AbortController | undefined
+    const refresh = async () => {
+      request?.abort()
+      request = new AbortController()
+      try {
+        const result = await loadRanking(request.signal)
+        if (active) { setRows(result); setError(''); setLoading(false) }
+      } catch (reason) {
+        if (active && !(reason instanceof DOMException && reason.name === 'AbortError')) {
+          setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o ranking.')
+          setLoading(false)
+        }
+      }
+    }
+    refresh()
+    const polling = window.setInterval(refresh, 5000)
+    return () => { active = false; window.clearInterval(polling); request?.abort() }
+  }, [])
+
+  const podium = rows.slice(0, 3)
+  const remaining = rows.slice(3)
   return (
-    <section className="screen" aria-labelledby="ranking-title">
-      <div className="screen-top"><h1 id="ranking-title">Ranking</h1><button onClick={home}>Menu</button></div>
-      <table>
-        <caption>Classificação simulada</caption>
-        <thead><tr><th scope="col">Pos.</th><th scope="col">Sobrevivente</th><th scope="col">Pontos</th></tr></thead>
-        <tbody>{ranking.map(([name, score], index) => (
-          <tr key={name}><td>{String(index + 1).padStart(2, '0')}</td><th scope="row">{name}</th><td>{score}</td></tr>
+    <section className="screen ranking-board" aria-labelledby="ranking-title">
+      <div className="screen-top">
+        <div><h1 id="ranking-title">Hall of Survivors</h1><p>Ranking da competição</p></div>
+        <span className="live">● AO VIVO</span><button onClick={home}>Menu</button>
+      </div>
+      {loading && <p role="status">Carregando ranking…</p>}
+      {error && <p role="alert">{error}</p>}
+      {!loading && !error && rows.length === 0 && <p className="ranking-empty">Nenhum resultado oficial registrado.</p>}
+      {podium.length > 0 && <div className="podium">
+        {podium.map(entry => <article key={entry.position} className={`rank-${entry.position}`}>
+          <span>#{entry.position}</span><strong>{entry.name}</strong>
+          <b>{entry.score.toLocaleString('pt-BR')}</b>
+          <small>{formatTime(entry.seconds)} · {entry.kills} abates</small>
+        </article>)}
+      </div>}
+      {remaining.length > 0 && <table>
+        <caption>Demais sobreviventes</caption>
+        <thead><tr><th scope="col">Pos.</th><th scope="col">Sobrevivente</th><th scope="col">Tempo</th><th scope="col">Abates</th><th scope="col">Pontos</th></tr></thead>
+        <tbody>{remaining.map(entry => (
+          <tr key={entry.position}><td>{String(entry.position).padStart(2, '0')}</td><th scope="row">{entry.name}</th>
+            <td>{formatTime(entry.seconds)}</td><td>{entry.kills}</td><td>{entry.score.toLocaleString('pt-BR')}</td></tr>
         ))}</tbody>
-      </table>
+      </table>}
+      <p className="ranking-refresh">Atualização automática a cada 5 segundos</p>
     </section>
   )
 }

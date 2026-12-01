@@ -7,7 +7,7 @@ Desenvolver um survivor 2D top-down para competição acadêmica, inspirado em V
 React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes temporários; Docker e Render em deploy único. Sem banco de dados e sem Ruby WASM.
 
 ## Estado atual
-Marco 7 implementado. O menu abre sessões oficiais e o resultado exibe a pontuação devolvida pelo Sinatra após a reprodução dos comandos.
+Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória, exibido em painel responsivo com atualização automática.
 
 ## Marcos
 | Marco | Escopo | Status |
@@ -18,8 +18,8 @@ Marco 7 implementado. O menu abre sessões oficiais e o resultado exibe a pontua
 | 4 | Inimigos e sobrevivência | Concluído |
 | 5 | Combate e progressão | Concluído |
 | 6 | Ondas, chefões e conteúdo | Concluído |
-| 7 | Backend, partidas e pontuação oficial | Implementado; testes Sinatra pendentes |
-| 8 | A definir pelo usuário | Não iniciado |
+| 7 | Backend, partidas e pontuação oficial | Concluído |
+| 8 | Ranking e competição | Concluído |
 | 9 | A definir pelo usuário | Não iniciado |
 | 10 | A definir pelo usuário | Não iniciado |
 
@@ -37,3 +37,5 @@ Marco 7 implementado. O menu abre sessões oficiais e o resultado exibe a pontua
 - Marco 6: no Edge, o cronômetro e a renderização pausaram durante a escolha. Ao fim dos 8 s, a primeira melhoria foi aplicada e o jogo retomou com foco na arena. Modal validado a 390 px.
 - Marco 7: build e replays compartilhados de morte (79 s) e vitória (180 s) passaram em Node, incluindo rejeição de ticks e escolhas inconsistentes. A suíte HTTP cobre fórmula, expiração, sessão desconhecida, adulteração e duplicatas; execução pendente por ausência de Ruby/Bundler no ambiente.
 - Limite: Ruby reproduz movimento e sorteios e calcula os pontos; o combate usa o motor TypeScript no servidor. O replay não distingue comandos humanos de automação nem comprova a duração individual das pausas.
+- Marco 8: ranking e limite de requisições protegidos por Mutex; testes cobrem concorrência, pontuação decrescente, desempates, melhor resultado por token, CSV seguro, exportação e reinício administrativos. Polling de 5 s é cancelado ao desmontar a tela.
+- Os dados do ranking são temporários e são apagados ao reiniciar o servidor.
