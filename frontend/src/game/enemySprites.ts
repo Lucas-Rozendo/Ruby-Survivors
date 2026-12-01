@@ -23,6 +23,16 @@ const art = {
       '.01111101210', '..010100010.', '...0.0......',
     ],
   },
+  cultist: {
+    colors: ['#201222', '#8a2147', '#e45872', '#ffcf86'],
+    pixels: ['....00......','...0220.....','..021110.3..','..020010.0..','...0330..0..',
+      '..012210.0..','..01221000..','.0112210.0..','.0112210.0..','0111221100..','000000000...'],
+  },
+  miniboss: {
+    colors: ['#201526', '#66526f', '#977389', '#f64d76'],
+    pixels: ['....33......','...0330.3...','..02330230..','.0122222210.','012313132210',
+      '012221222210','011222222110','.0113331110.','..01111110..','..01101110..','..000.000...'],
+  },
 } as const
 
 export function makeEnemySprites() {
@@ -31,13 +41,13 @@ export function makeEnemySprites() {
     sprite.width = 24
     sprite.height = 24
     const context = sprite.getContext('2d')!
-    const { pixels, colors } = art[kind]
+    const { pixels, colors } = art[kind === 'golem' ? 'miniboss' : kind]
     pixels.forEach((row, y) => Array.from(row).forEach((pixel, x) => {
       if (pixel === '.') return
       const offset = alternate && kind === 'slime' && y < 5 ? 1
         : alternate && kind === 'bat' && (x < 3 || x > 8) ? 4
-        : alternate && kind === 'guardian' && y > 8 && x < 5 ? -1 : 0
-      context.fillStyle = colors[Number(pixel)]
+        : alternate && y > 8 && x < 5 ? -1 : 0
+      context.fillStyle = kind === 'golem' && pixel === '3' ? '#ff315d' : colors[Number(pixel)]
       context.fillRect(x * 2, y * 2 + offset + (24 - pixels.length * 2), 2, 2)
     }))
     return sprite
@@ -46,5 +56,8 @@ export function makeEnemySprites() {
     slime: [make('slime', false), make('slime', true)],
     bat: [make('bat', false), make('bat', true)],
     guardian: [make('guardian', false), make('guardian', true)],
+    cultist: [make('cultist', false), make('cultist', true)],
+    miniboss: [make('miniboss', false), make('miniboss', true)],
+    golem: [make('golem', false), make('golem', true)],
   }
 }

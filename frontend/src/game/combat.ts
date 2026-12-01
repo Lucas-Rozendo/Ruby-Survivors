@@ -1,26 +1,29 @@
 import type { Vector } from './movement'
-import { createRandom, enemiesConfig, survivalConfig } from './survival'
+import { createRandom, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
 
 export const upgrades = {
   power: { name: 'Ruby Power', description: '+25% de dano base', max: 4, color: '#ff7896' },
   boots: { name: 'Swift Boots', description: '+15% de velocidade base', max: 4, color: '#f3c878' },
-  cast: { name: 'Rapid Cast', description: '-12% do intervalo base', max: 4, color: '#cfa4fd' },
-  vitality: { name: 'Vitality', description: '+20 de vida m�xima e atual', max: 4, color: '#ee8a87' },
+  cast: { name: 'Rapid Cast', description: '−12% do intervalo base', max: 4, color: '#cfa4fd' },
+  vitality: { name: 'Vitality', description: '+20 de vida máxima e atual', max: 4, color: '#ee8a87' },
   regen: { name: 'Regeneration', description: '+0,65 HP por segundo', max: 3, color: '#8ee5af' },
   magnet: { name: 'Crystal Magnet', description: '+22 px no alcance de coleta', max: 3, color: '#93deff' },
-  double: { name: 'Double Shot', description: '+1 proj�til por ataque', max: 2, color: '#ff9db7' },
-  orbit: { name: 'Crystal Orbit', description: '+1 cristal que causa dano em �rbita', max: 3, color: '#bb9cff' },
+  double: { name: 'Double Shot', description: '+1 projétil por ataque', max: 2, color: '#ff9db7' },
+  orbit: { name: 'Crystal Orbit', description: '+1 cristal que causa dano em órbita', max: 3, color: '#bb9cff' },
 } as const
 
 export type Upgrade = keyof typeof upgrades
 type Shot = Vector & { vx: number; vy: number; life: number; damage: number }
 type Crystal = Vector & { xp: number }
-type Effect = Vector & { kind: 'hit' | 'kill' | 'collect' | 'level'; life: number; duration: number }
+type Effect = Vector & { kind: 'hit' | 'kill' | 'collect' | 'level'; life: number; duration: number; damage?: number }
 type Progress = ReturnType<typeof createCombat>
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
   offers: { id: Upgrade; rank: number }[]
+  bossesDefeated: number
+  boss: { name: string; health: number; maxHealth: number } | null
+  choiceSeconds: number
 }
 
 const damage = 18
@@ -29,6 +32,7 @@ const castInterval = 0.82
 const xpForLevel = (level: number) => level + 2
 // At level 20, even a player who stacks upgrades still gets three choices.
 const maxLevel = 20
+const limits = { effects: 64, crystals: 250, shots: 24 }
 
 export function createCombat(seed: number) {
   return {
@@ -42,23 +46,30 @@ export function createCombat(seed: number) {
     level: 1,
     xp: 0,
     kills: 0,
+    bossesDefeated: 0,
     cooldown: 0,
     healing: 0,
     maxHealth: Number(survivalConfig.health),
   }
 }
 
-export function matchStatus(combat: Progress, survival: Pick<Survival, 'health' | 'elapsed' | 'ended'>): MatchStatus {
+export function matchStatus(combat: Progress, survival: Survival, choiceSeconds: number = survivalConfig.choiceSeconds): MatchStatus {
+  const enemy = survival.enemies.find(enemy => enemy.kind === 'golem')
+    ?? survival.enemies.find(enemy => enemy.kind === 'miniboss')
+  const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
+    maxHealth: enemiesConfig[enemy.kind].health } : null
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: Math.floor(survival.elapsed), kills: combat.kills, level: combat.level,
     xp: combat.xp, xpNeeded: xpForLevel(combat.level),
     offers: combat.offers.map(id => ({ id, rank: combat.ranks[id] })),
+    bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
   }
 }
 
-function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number) {
-  combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration })
+function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number, damage?: number) {
+  if (combat.effects.length >= limits.effects) combat.effects.shift()
+  combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, damage })
 }
 
 function offerLevel(combat: Progress, player: Vector) {
@@ -95,13 +106,16 @@ function hit(combat: Progress, enemies: Enemy[], index: number, power: number) {
   const enemy = enemies[index]
   enemy.health -= power
   if (enemy.health > 0) {
-    effect(combat, enemy, 'hit', 0.16)
+    effect(combat, enemy, 'hit', 0.42, power)
     return
   }
   enemies.splice(index, 1)
   combat.kills++
-  combat.crystals.push({ x: enemy.x, y: enemy.y, xp: enemy.kind === 'guardian' ? 2 : 1 })
-  effect(combat, enemy, 'kill', 0.3)
+  if (isBoss(enemy.kind)) combat.bossesDefeated++
+  if (combat.crystals.length >= limits.crystals) combat.crystals.shift()
+  const xp = isBoss(enemy.kind) ? 8 : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
+  combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
+  effect(combat, enemy, 'kill', 0.42, power)
 }
 
 export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number) {
@@ -123,7 +137,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     const vx = Math.cos(angle)
     const vy = Math.sin(angle)
     const count = 1 + ranks.double
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && shots.length < limits.shots; i++) {
       const offset = (i - (count - 1) / 2) * 7
       shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
         vx: vx * shotSpeed, vy: vy * shotSpeed, life: 2.4, damage: power })

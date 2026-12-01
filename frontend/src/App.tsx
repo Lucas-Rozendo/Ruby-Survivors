@@ -18,7 +18,7 @@ export function App() {
       <header className="masthead">
         <span className="ruby" aria-hidden="true" />
         <span>Ruby <strong>Survivors</strong></span>
-        <span className="edition">Pr�via visual</span>
+        <span className="edition">Prévia visual</span>
       </header>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         play={() => setScreen('match')} ranking={() => setScreen('ranking')} />}

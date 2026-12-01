@@ -11,9 +11,10 @@ type Props = {
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
   level: number
+  choiceSeconds: number
 }
 
-export function GameArena({ player, onStatus, offers, level }: Props) {
+export function GameArena({ player, onStatus, offers, level, choiceSeconds }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
@@ -56,13 +57,14 @@ export function GameArena({ player, onStatus, offers, level }: Props) {
         <span className="tag">{player.trim()}</span>
       </div>
       <p id="arena-controls" className="arena-controls">
-        {failed ? 'N�o foi poss�vel carregar a arena.' : 'Mova o Ruby Mage com WASD ou as setas.'}
+        {failed ? 'Não foi possível carregar a arena.' : 'Mova o Ruby Mage com WASD ou as setas.'}
       </p>
       <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()}>
-        <span className="eyebrow">N�vel {level}</span>
+        <span className="eyebrow">Nível {level}</span>
         <h2 id="upgrade-title">LEVEL UP!</h2>
         <p id="upgrade-help">Partida pausada. Escolha uma melhoria para continuar.</p>
+        <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
             const upgrade = upgrades[id]

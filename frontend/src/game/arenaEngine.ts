@@ -2,7 +2,7 @@ import { clamp, move } from './movement'
 import type { MovementInput } from './movement'
 import { height, paintArena, width } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
-import { createSurvival, updateSurvival } from './survival'
+import { createSurvival, isBoss, survivalConfig, updateSurvival } from './survival'
 import { chooseUpgrade, createCombat, matchStatus, orbitPositions, updateCombat } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
 
@@ -27,7 +27,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   background.width = width
   background.height = height
   const terrain = background.getContext('2d')
-  if (!context || !terrain) throw new Error('Canvas 2D indispon�vel')
+  if (!context || !terrain) throw new Error('Canvas 2D indisponível')
   paintArena(terrain)
   const ctx = context
   const survival = createSurvival(seed)
@@ -43,6 +43,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   let lastTime: number | undefined
   let accumulator = 0
   let request = 0
+  let choiceDeadline = 0
 
   function resize() {
     const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect()
@@ -98,15 +99,31 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     }
 
     for (const drop of combat.crystals) crystal(drop.x, drop.y, 4 + drop.xp, '#f5ac55')
+    function areaRing(px: number, py: number, radius: number, color: string, fill: string) {
+      ctx.beginPath()
+      ctx.arc(px - cameraX, py - cameraY, radius, 0, Math.PI * 2)
+      ctx.fillStyle = fill
+      ctx.fill()
+      ctx.strokeStyle = color
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+    for (const enemy of survival.enemies) {
+      const area = enemy.area
+      if (area) areaRing(area.x, area.y, area.radius, '#ff8b75', area.remaining < 0.35 ? '#ff624f66' : '#ff624f33')
+    }
+    for (const impact of survival.impacts) areaRing(impact.x, impact.y, impact.radius, '#ffdeaa', '#ff946999')
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
       const enemyY = Math.round(enemy.y - cameraY)
-      if (enemyX < -24 || enemyX > viewWidth + 24 || enemyY < -24 || enemyY > viewHeight + 24) continue
+      const size = enemy.kind === 'golem' ? 56 : isBoss(enemy.kind) ? 36 : 24
+      if (enemyX < -size || enemyX > viewWidth + size || enemyY < -size || enemyY > viewHeight + size) continue
       const pace = enemy.kind === 'bat' ? 11 : 5
       const frame = Math.floor((survival.elapsed + enemy.phase) * pace) % 2
       ctx.save()
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
+      ctx.scale(size / 24, size / 24)
       ctx.drawImage(sprites[enemy.kind][frame], -12, -20)
       ctx.restore()
     }
@@ -136,6 +153,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       ctx.stroke()
       crystal(shot.x, shot.y, 5, '#f7548d')
     }
+    for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
     for (const orbit of orbitPositions(combat, { x, y }, survival.elapsed)) {
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
     }
@@ -147,11 +165,44 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       ctx.beginPath()
       ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
       ctx.stroke()
+      if (fx.kind === 'kill' || fx.kind === 'collect') {
+        ctx.fillStyle = ctx.strokeStyle
+        for (let i = 0; i < 6; i++) {
+          const angle = i * Math.PI / 3
+          const distance = 4 + progress * 24
+          ctx.fillRect(fx.x - cameraX + Math.cos(angle) * distance,
+            fx.y - cameraY + Math.sin(angle) * distance, 3, 3)
+        }
+      }
+      if (fx.damage !== undefined) {
+        ctx.fillStyle = '#ffe0b6'
+        ctx.font = 'bold 12px monospace'
+        ctx.textAlign = 'center'
+        ctx.fillText(String(Math.round(fx.damage)), fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
+      }
     }
     ctx.globalAlpha = 1
   }
 
+  function select(id: Upgrade) {
+    if (!chooseUpgrade(combat, survival, position, id)) return
+    choiceDeadline = combat.offers.length ? performance.now() + survivalConfig.choiceSeconds * 1000 : 0
+    reported = matchStatus(combat, survival)
+    onStatus(reported)
+    resetTime()
+  }
+
   function tick(now: number) {
+    if (combat.offers.length) {
+      const seconds = Math.ceil((choiceDeadline - performance.now()) / 1000)
+      if (seconds <= 0) select(combat.offers[0])
+      else if (seconds !== reported.choiceSeconds) {
+        reported = matchStatus(combat, survival, seconds)
+        onStatus(reported)
+      }
+      request = requestAnimationFrame(tick)
+      return
+    }
     if (lastTime !== undefined) accumulator += Math.min((now - lastTime) / 1000, 0.1)
     lastTime = now
     while (accumulator >= step && !survival.ended && !combat.offers.length) {
@@ -159,12 +210,15 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       accumulator -= step
     }
     render(survival.ended || combat.offers.length ? 1 : accumulator / step)
+    if (combat.offers.length) choiceDeadline = performance.now() + survivalConfig.choiceSeconds * 1000
+    const status = matchStatus(combat, survival)
     if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
-      || reported.health !== survival.health || reported.seconds !== Math.floor(survival.elapsed)) {
-      reported = matchStatus(combat, survival)
+      || reported.health !== survival.health || reported.seconds !== status.seconds
+      || reported.boss?.name !== status.boss?.name || reported.boss?.health !== status.boss?.health) {
+      reported = status
       onStatus(reported)
     }
-    if (!survival.ended && !combat.offers.length) request = requestAnimationFrame(tick)
+    if (!survival.ended) request = requestAnimationFrame(tick)
   }
 
   const resetTime = () => {
@@ -175,15 +229,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   document.addEventListener('visibilitychange', resetTime)
   request = requestAnimationFrame(tick)
   return {
-    choose(id: Upgrade) {
-      if (!chooseUpgrade(combat, survival, position, id)) return
-      reported = matchStatus(combat, survival)
-      onStatus(reported)
-      if (!combat.offers.length) {
-        resetTime()
-        request = requestAnimationFrame(tick)
-      }
-    },
+    choose: select,
     dispose() {
       cancelAnimationFrame(request)
       observer.disconnect()
