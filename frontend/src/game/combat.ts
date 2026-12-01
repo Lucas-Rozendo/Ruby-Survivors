@@ -1,17 +1,9 @@
+import rules from './rules.json'
 import type { Vector } from './movement'
 import { createRandom, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
 
-export const upgrades = {
-  power: { name: 'Ruby Power', description: '+25% de dano base', max: 4, color: '#ff7896' },
-  boots: { name: 'Swift Boots', description: '+15% de velocidade base', max: 4, color: '#f3c878' },
-  cast: { name: 'Rapid Cast', description: '−12% do intervalo base', max: 4, color: '#cfa4fd' },
-  vitality: { name: 'Vitality', description: '+20 de vida máxima e atual', max: 4, color: '#ee8a87' },
-  regen: { name: 'Regeneration', description: '+0,65 HP por segundo', max: 3, color: '#8ee5af' },
-  magnet: { name: 'Crystal Magnet', description: '+22 px no alcance de coleta', max: 3, color: '#93deff' },
-  double: { name: 'Double Shot', description: '+1 projétil por ataque', max: 2, color: '#ff9db7' },
-  orbit: { name: 'Crystal Orbit', description: '+1 cristal que causa dano em órbita', max: 3, color: '#bb9cff' },
-} as const
+export const upgrades = rules.upgrades
 
 export type Upgrade = keyof typeof upgrades
 type Shot = Vector & { vx: number; vy: number; life: number; damage: number }

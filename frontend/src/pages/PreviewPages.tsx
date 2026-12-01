@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { GameArena } from '../components/GameArena'
+import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
 
@@ -10,7 +11,7 @@ const ranking = [
   ['Corvo', '7.920'], ['Brasa', '6.180'],
 ]
 
-export function MatchPage({ player, finish, home }: { player: string; finish: (status: MatchStatus) => void; home: () => void }) {
+export function MatchPage({ session, player, finish, home }: { session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void }) {
   const [status, setStatus] = useState<MatchStatus>({
     health: survivalConfig.health, maxHealth: survivalConfig.health, seconds: 0,
     ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
@@ -36,19 +37,20 @@ export function MatchPage({ player, finish, home }: { player: string; finish: (s
         <label htmlFor="boss-life">{status.boss.name} · {status.boss.health}/{status.boss.maxHealth}</label>
         <meter id="boss-life" min={0} max={status.boss.maxHealth} value={status.boss.health} />
       </div>}
-      <GameArena player={player} onStatus={update} offers={status.offers} level={status.level}
+      <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
         choiceSeconds={status.choiceSeconds} />
     </section>
   )
 }
 
-export function ResultPage({ player, result, home, retry, ranking }: { player: string; result: MatchStatus; home: () => void; retry: () => void; ranking: () => void }) {
+export function ResultPage({ player, result, score, home, retry, ranking }: { player: string; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
       <p>{player.trim()}</p>
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>
+      {score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
       <dl className="stats">
         <div><dt>Vida restante</dt><dd>{result.health} HP</dd></div>
         <div><dt>Nível</dt><dd>{result.level}</dd></div>

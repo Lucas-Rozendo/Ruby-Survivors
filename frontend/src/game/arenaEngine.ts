@@ -1,17 +1,18 @@
-import { clamp, move } from './movement'
+import { clamp } from './movement'
+import { advance, choose, createMatch } from './match'
+import type { Replay } from './match'
+import rules from './rules.json'
 import type { MovementInput } from './movement'
 import { height, paintArena, width } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
-import { createSurvival, isBoss, survivalConfig, updateSurvival } from './survival'
-import { chooseUpgrade, createCombat, matchStatus, orbitPositions, updateCombat } from './combat'
+import { isBoss, survivalConfig } from './survival'
+import { matchStatus, orbitPositions } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
 
-const step = 1 / 60
-const speed = 132
+const step = 1 / rules.hz
 const frameSize = 48
 const map = { x: width * 2, y: height * 2 }
-const min = { x: 34, y: 38 }
-const max = { x: map.x - 34, y: map.y - 24 }
+
 
 export async function loadSprite(url: string) {
   const image = new Image()
@@ -21,7 +22,7 @@ export async function loadSprite(url: string) {
 }
 
 export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
-  onStatus: (status: MatchStatus) => void, seed = Date.now()) {
+  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay) {
   const context = canvas.getContext('2d', { alpha: false })
   const background = document.createElement('canvas')
   background.width = width
@@ -30,12 +31,12 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   if (!context || !terrain) throw new Error('Canvas 2D indisponível')
   paintArena(terrain)
   const ctx = context
-  const survival = createSurvival(seed)
-  const combat = createCombat(seed)
+  const match = createMatch(seed)
+  const { survival, combat } = match
   const sprites = makeEnemySprites()
   let reported = matchStatus(combat, survival)
 
-  let position = { x: 460, y: 210 }
+  let position = match.position
   let previous = position
   let facing = 1
   let walking = false
@@ -69,13 +70,17 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   function update() {
     const input = readMovement()
     previous = position
-    position = move(position, input, speed * (1 + combat.ranks.boots * 0.15) * step, min, max)
+    const last = replay.commands.at(-1)
+    if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0))
+      replay.commands.push([match.tick + 1, input.x, input.y])
+    advance(match, input)
+    replay.ticks = match.tick
+    position = match.position
     if (input.x !== 0) facing = Math.sign(input.x)
     const moving = position.x !== previous.x || position.y !== previous.y
     animationTime = moving === walking ? animationTime + step : 0
     walking = moving
-    updateSurvival(survival, position, viewport(position.x, position.y), { min, max }, step)
-    updateCombat(combat, survival, position, step)
+
   }
 
   function render(blend: number) {
@@ -185,7 +190,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
 
   function select(id: Upgrade) {
-    if (!chooseUpgrade(combat, survival, position, id)) return
+    if (!choose(match, id)) return
+    replay.choices.push([match.tick, id])
     choiceDeadline = combat.offers.length ? performance.now() + survivalConfig.choiceSeconds * 1000 : 0
     reported = matchStatus(combat, survival)
     onStatus(reported)

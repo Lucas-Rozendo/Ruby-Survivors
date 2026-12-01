@@ -6,7 +6,10 @@ import { upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
 
+import type { Session } from '../services/matches'
+
 type Props = {
+  session: Session
   player: string
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
@@ -14,7 +17,7 @@ type Props = {
   choiceSeconds: number
 }
 
-export function GameArena({ player, onStatus, offers, level, choiceSeconds }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, choiceSeconds }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
@@ -28,7 +31,7 @@ export function GameArena({ player, onStatus, offers, level, choiceSeconds }: Pr
     const keyboard = bindKeyboard(canvas)
     canvas.focus({ preventScroll: true })
     loadSprite(mageUrl).then((mage) => {
-      if (active) arenaRef.current = startArena(canvas, mage, keyboard.read, onStatus)
+      if (active) arenaRef.current = startArena(canvas, mage, keyboard.read, onStatus, session.seed, session.replay)
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -38,7 +41,7 @@ export function GameArena({ player, onStatus, offers, level, choiceSeconds }: Pr
       arenaRef.current = null
       keyboard.dispose()
     }
-  }, [onStatus])
+  }, [onStatus, session])
 
   useEffect(() => {
     const dialog = dialogRef.current

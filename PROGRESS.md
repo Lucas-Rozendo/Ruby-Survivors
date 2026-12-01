@@ -7,7 +7,7 @@ Desenvolver um survivor 2D top-down para competição acadêmica, inspirado em V
 React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes temporários; Docker e Render em deploy único. Sem banco de dados e sem Ruby WASM.
 
 ## Estado atual
-Marco 6 implementado. Ondas determinísticas incluem Crimson Cultist, Ruby Golem Menor aos 60 s e Ruby Golem aos 150 s. Chefões exibem vida e sinalizam ataques em área. A partida termina por morte ou aos 180 s de gameplay. A escolha de melhoria pausa a simulação por até 8 s e, no fim do prazo, aplica a primeira opção.
+Marco 7 implementado. O menu abre sessões oficiais e o resultado exibe a pontuação devolvida pelo Sinatra após a reprodução dos comandos.
 
 ## Marcos
 | Marco | Escopo | Status |
@@ -18,7 +18,7 @@ Marco 6 implementado. Ondas determinísticas incluem Crimson Cultist, Ruby Golem
 | 4 | Inimigos e sobrevivência | Concluído |
 | 5 | Combate e progressão | Concluído |
 | 6 | Ondas, chefões e conteúdo | Concluído |
-| 7 | A definir pelo usuário | Não iniciado |
+| 7 | Backend, partidas e pontuação oficial | Implementado; testes Sinatra pendentes |
 | 8 | A definir pelo usuário | Não iniciado |
 | 9 | A definir pelo usuário | Não iniciado |
 | 10 | A definir pelo usuário | Não iniciado |
@@ -35,4 +35,5 @@ Marco 6 implementado. Ondas determinísticas incluem Crimson Cultist, Ruby Golem
 - Marco 5: Edge confirmou o level up durante uma partida, as três opções, a pausa do cronômetro e da renderização, a retomada após escolha e o modal a 390 px.
 - Marco 6: build passou. A simulação validou morte, partida de 180 s com proteção de teste, horários dos chefões, projéteis do cultista, dano em área, abates e limites de entidades. Os arquivos locais foram verificados em UTF-8.
 - Marco 6: no Edge, o cronômetro e a renderização pausaram durante a escolha. Ao fim dos 8 s, a primeira melhoria foi aplicada e o jogo retomou com foco na arena. Modal validado a 390 px.
-- Próximo marco não iniciado; aguardar autorização.
+- Marco 7: build e replays compartilhados de morte (79 s) e vitória (180 s) passaram em Node, incluindo rejeição de ticks e escolhas inconsistentes. A suíte HTTP cobre fórmula, expiração, sessão desconhecida, adulteração e duplicatas; execução pendente por ausência de Ruby/Bundler no ambiente.
+- Limite: Ruby reproduz movimento e sorteios e calcula os pontos; o combate usa o motor TypeScript no servidor. O replay não distingue comandos humanos de automação nem comprova a duração individual das pausas.

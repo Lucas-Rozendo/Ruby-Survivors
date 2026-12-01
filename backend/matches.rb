@@ -1,0 +1,128 @@
+require 'json'
+require 'open3'
+require 'securerandom'
+require 'thread'
+
+class MatchError < StandardError
+  attr_reader :status, :result
+  def initialize(status, message, result = nil)
+    @status, @result = status, result
+    super(message)
+  end
+end
+
+class Matches
+  RULES = JSON.parse(File.read(File.expand_path('../frontend/src/game/rules.json', __dir__), encoding: 'UTF-8'))
+  HZ = RULES.fetch('hz')
+  DURATION = RULES.dig('survival', 'duration')
+  TTL = DURATION + 19 * RULES.dig('survival', 'choiceSeconds') + 60
+
+  def initialize(clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seed_source: -> { SecureRandom.random_number(2**32) })
+    @seed_source = seed_source
+    @clock, @sessions, @lock, @worker = clock, {}, Mutex.new, Mutex.new
+  end
+
+  def start(player)
+    unless player.is_a?(String) && player.strip.size.between?(1, 24)
+      raise MatchError.new(422, 'Nome inválido.')
+    end
+    @lock.synchronize do
+      now = @clock.call
+      @sessions.delete_if { |_, session| now - session[:start] >= TTL }
+      raise MatchError.new(503, 'Arena ocupada.') if @sessions.size >= 2048
+      id, seed = SecureRandom.hex(16), @seed_source.call
+      @sessions[id] = { start: now, seed: seed, player: player.strip, done: false }
+      { id: id, seed: seed, config: RULES, expires_in: TTL }
+    end
+  end
+
+  def finish(id, data)
+    raise MatchError.new(503, 'Validação ocupada. Tente novamente.') unless @worker.try_lock
+    begin
+      session = @lock.synchronize do
+        s = @sessions[id] or raise MatchError.new(404, 'Partida desconhecida.')
+        raise MatchError.new(410, 'Partida expirada.') if @clock.call - s[:start] >= TTL
+        raise MatchError.new(409, 'Partida já finalizada.', s[:done]) if s[:done]
+        s.dup
+      end
+      ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
+      invalid unless ticks.is_a?(Integer) && ticks.between?(1, HZ * DURATION)
+      invalid if ticks > (@clock.call - session[:start] + 0.1) * HZ
+      validate_events(commands, ticks, 3, ticks, true) { |_, x, y| [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } }
+      validate_events(choices, ticks, 2, 19, false) { |_, id| RULES['upgrades'].key?(id) }
+      position = trace(session[:seed], ticks, commands, choices)
+      output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
+        seed: session[:seed], replay: { ticks: ticks, commands: commands, choices: choices }))
+      raise MatchError.new(503, 'Validador indisponível.') unless status.success?
+      result = JSON.parse(output) or invalid
+      invalid unless result['level'] == choices.size + 1
+      actual = result.delete('position')
+      invalid unless %w[x y].each_with_index.all? { |axis, i| (position[i] - actual[axis]).abs < 0.00001 }
+      invalid unless data['result'].is_a?(Hash) && result.all? { |k, v| data['result'][k].eql?(v) }
+      result['score'] = self.class.score(result)
+      @lock.synchronize do
+        raise MatchError.new(410, 'Partida expirada.') unless @sessions.key?(id) && @clock.call - session[:start] < TTL
+        @sessions[id][:done] = result.freeze
+      end
+      result
+    rescue Errno::ENOENT
+      raise MatchError.new(503, 'Validador indisponível.')
+    ensure
+      @worker.unlock
+    end
+  end
+
+  def self.score(r)
+    (r['kills'] - r['bosses']) * 50 + r['seconds'] * 10 + (r['level'] - 1) * 100 +
+      r['bosses'] * 1000 + (r['seconds'] == DURATION && r['health'].positive? ? 500 : 0)
+  end
+
+  private
+
+  def invalid
+    raise MatchError.new(422, 'Registro inconsistente.')
+  end
+
+  def validate_events(rows, ticks, width, limit, strict)
+    invalid unless rows.is_a?(Array) && rows.size <= limit
+    previous = 0
+    rows.each do |row|
+      invalid unless row.is_a?(Array) && row.size == width && row.first.is_a?(Integer) &&
+        row.first.between?(1, ticks) && row.first >= previous && (!strict || row.first > previous) && yield(*row)
+      previous = row.first
+    end
+  end
+
+  # Replay keyboard transitions, seeded upgrade draws (Mulberry32) and movement independently.
+  def trace(seed, ticks, commands, choices)
+    arena = RULES['arena']
+    x, y = arena.values_at('startX', 'startY')
+    ranks = RULES['upgrades'].keys.to_h { |id| [id, 0] }
+    state = seed ^ 0x9e3779b9
+    mask = 0xffffffff
+    ci = ui = dx = dy = 0
+    1.upto(ticks) do |tick|
+      if commands.dig(ci, 0) == tick
+        _, dx, dy = commands[ci]
+        ci += 1
+      end
+      distance = arena['speed'] * (1 + ranks['boots'] * 0.15) / HZ / [1, Math.hypot(dx, dy)].max
+      x = (x + dx * distance).clamp(arena['minX'], arena['maxX'])
+      y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
+      while choices.dig(ui, 0) == tick
+        pool = ranks.keys.select { |id| ranks[id] < RULES['upgrades'][id]['max'] }
+        offers = Array.new(3) do
+          state = (state + 0x6d2b79f5) & mask
+          v = ((state ^ (state >> 15)) * (state | 1)) & mask
+          v = (v ^ (v + ((v ^ (v >> 7)) * (v | 61)))) & mask
+          pool.delete_at(((v ^ (v >> 14)) * pool.size) >> 32)
+        end
+        id = choices[ui][1]
+        invalid unless offers.include?(id)
+        ranks[id] += 1
+        ui += 1
+      end
+    end
+    [x, y]
+  end
+end

@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "hz": 60,
+  "arena": {
+    "width": 768,
+    "height": 368,
+    "viewWidth": 648,
+    "viewHeight": 248,
+    "minX": 34,
+    "minY": 38,
+    "maxX": 734,
+    "maxY": 344,
+    "startX": 460,
+    "startY": 210,
+    "speed": 132
+  },
+  "survival": {
+    "health": 100,
+    "radius": 9,
+    "immunity": 0.85,
+    "duration": 180,
+    "firstSpawn": 1,
+    "enemyLimit": 60,
+    "spawnPadding": 24,
+    "choiceSeconds": 8,
+    "hostileShotLimit": 40
+  },
+  "enemies": {
+    "slime": {
+      "name": "Ruby Slime",
+      "speed": 34,
+      "health": 18,
+      "damage": 8,
+      "radius": 9
+    },
+    "bat": {
+      "name": "Shadow Bat",
+      "speed": 82,
+      "health": 12,
+      "damage": 11,
+      "radius": 8
+    },
+    "guardian": {
+      "name": "Skeleton Guardian",
+      "speed": 43,
+      "health": 45,
+      "damage": 18,
+      "radius": 11
+    },
+    "cultist": {
+      "name": "Crimson Cultist",
+      "speed": 46,
+      "health": 48,
+      "damage": 12,
+      "radius": 10
+    },
+    "miniboss": {
+      "name": "Ruby Golem Menor",
+      "speed": 33,
+      "health": 220,
+      "damage": 15,
+      "radius": 16
+    },
+    "golem": {
+      "name": "Ruby Golem",
+      "speed": 39,
+      "health": 620,
+      "damage": 24,
+      "radius": 24
+    }
+  },
+  "waves": [
+    {
+      "at": 0,
+      "interval": 1.9,
+      "pool": [
+        "slime"
+      ]
+    },
+    {
+      "at": 15,
+      "interval": 1.45,
+      "pool": [
+        "slime",
+        "bat"
+      ]
+    },
+    {
+      "at": 30,
+      "interval": 1,
+      "pool": [
+        "slime",
+        "slime",
+        "bat"
+      ]
+    },
+    {
+      "at": 60,
+      "interval": 0.9,
+      "pool": [
+        "slime",
+        "bat"
+      ]
+    },
+    {
+      "at": 90,
+      "interval": 0.76,
+      "pool": [
+        "slime",
+        "bat",
+        "guardian",
+        "cultist"
+      ]
+    },
+    {
+      "at": 120,
+      "interval": 0.53,
+      "pool": [
+        "bat",
+        "guardian",
+        "cultist",
+        "slime"
+      ]
+    },
+    {
+      "at": 150,
+      "interval": 0.57,
+      "pool": [
+        "bat",
+        "guardian",
+        "cultist"
+      ]
+    }
+  ],
+  "bosses": [
+    {
+      "at": 60,
+      "kind": "miniboss"
+    },
+    {
+      "at": 150,
+      "kind": "golem"
+    }
+  ],
+  "attacks": {
+    "cultist": {
+      "range": 155,
+      "interval": 2.25,
+      "speed": 112,
+      "lifetime": 2.5,
+      "damage": 10
+    },
+    "miniboss": {
+      "range": 100,
+      "radius": 43,
+      "windup": 1.1,
+      "interval": 4,
+      "damage": 16
+    },
+    "golem": {
+      "range": 145,
+      "radius": 62,
+      "windup": 1.15,
+      "interval": 3.5,
+      "damage": 25
+    }
+  },
+  "upgrades": {
+    "power": {
+      "name": "Ruby Power",
+      "description": "+25% de dano base",
+      "max": 4,
+      "color": "#ff7896"
+    },
+    "boots": {
+      "name": "Swift Boots",
+      "description": "+15% de velocidade base",
+      "max": 4,
+      "color": "#f3c878"
+    },
+    "cast": {
+      "name": "Rapid Cast",
+      "description": "−12% do intervalo base",
+      "max": 4,
+      "color": "#cfa4fd"
+    },
+    "vitality": {
+      "name": "Vitality",
+      "description": "+20 de vida máxima e atual",
+      "max": 4,
+      "color": "#ee8a87"
+    },
+    "regen": {
+      "name": "Regeneration",
+      "description": "+0,65 HP por segundo",
+      "max": 3,
+      "color": "#8ee5af"
+    },
+    "magnet": {
+      "name": "Crystal Magnet",
+      "description": "+22 px no alcance de coleta",
+      "max": 3,
+      "color": "#93deff"
+    },
+    "double": {
+      "name": "Double Shot",
+      "description": "+1 projétil por ataque",
+      "max": 2,
+      "color": "#ff9db7"
+    },
+    "orbit": {
+      "name": "Crystal Orbit",
+      "description": "+1 cristal que causa dano em órbita",
+      "max": 3,
+      "color": "#bb9cff"
+    }
+  }
+}

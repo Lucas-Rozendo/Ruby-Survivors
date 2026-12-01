@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:replay",
+    "build:replay": "tsc -p tsconfig.replay.json",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false"
   },

@@ -1,44 +1,16 @@
+import rules from './rules.json'
 import { clamp } from './movement'
 import type { Vector } from './movement'
 
-export const survivalConfig = {
-  health: 100,
-  radius: 9,
-  immunity: 0.85,
-  duration: 180,
-  firstSpawn: 1,
-  enemyLimit: 60,
-  spawnPadding: 24,
-  choiceSeconds: 8,
-  hostileShotLimit: 40,
-} as const
+export const survivalConfig = rules.survival
 
-export const enemiesConfig = {
-  slime: { name: 'Ruby Slime', speed: 34, health: 18, damage: 8, radius: 9 },
-  bat: { name: 'Shadow Bat', speed: 82, health: 12, damage: 11, radius: 8 },
-  guardian: { name: 'Skeleton Guardian', speed: 43, health: 45, damage: 18, radius: 11 },
-  cultist: { name: 'Crimson Cultist', speed: 46, health: 48, damage: 12, radius: 10 },
-  miniboss: { name: 'Ruby Golem Menor', speed: 33, health: 220, damage: 15, radius: 16 },
-  golem: { name: 'Ruby Golem', speed: 39, health: 620, damage: 24, radius: 24 },
-} as const
+export const enemiesConfig = rules.enemies
 
 export type EnemyKind = keyof typeof enemiesConfig
-const waves: { at: number; interval: number; pool: EnemyKind[] }[] = [
-  { at: 0, interval: 1.9, pool: ['slime'] },
-  { at: 15, interval: 1.45, pool: ['slime', 'bat'] },
-  { at: 30, interval: 1, pool: ['slime', 'slime', 'bat'] },
-  { at: 60, interval: 0.9, pool: ['slime', 'bat'] },
-  { at: 90, interval: 0.76, pool: ['slime', 'bat', 'guardian', 'cultist'] },
-  { at: 120, interval: 0.53, pool: ['bat', 'guardian', 'cultist', 'slime'] },
-  { at: 150, interval: 0.57, pool: ['bat', 'guardian', 'cultist'] },
-]
-const bossSchedule = [{ at: 60, kind: 'miniboss' }, { at: 150, kind: 'golem' }] as const
+const waves = rules.waves as { at: number; interval: number; pool: EnemyKind[] }[]
+const bossSchedule = rules.bosses as { at: number; kind: EnemyKind }[]
 export const isBoss = (kind: EnemyKind) => kind === 'miniboss' || kind === 'golem'
-const attacks = {
-  cultist: { range: 155, interval: 2.25, speed: 112, lifetime: 2.5, damage: 10 },
-  miniboss: { range: 100, radius: 43, windup: 1.1, interval: 4, damage: 16 },
-  golem: { range: 145, radius: 62, windup: 1.15, interval: 3.5, damage: 25 },
-} as const
+const attacks = rules.attacks
 type Area = Vector & { remaining: number; radius: number; damage: number }
 export type Enemy = Vector & { kind: EnemyKind; health: number; phase: number; facing: number; attackAt?: number; area?: Area }
 export type View = Vector & { width: number; height: number }
