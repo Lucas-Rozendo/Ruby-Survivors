@@ -112,10 +112,14 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 dialog { width: min(36rem, calc(100% - 2rem)); padding: clamp(1rem, 4vw, 2rem); color: inherit; }
 dialog::backdrop { background: #080710cc; }
 dialog p { margin-block: .75rem; }
+.upgrade-modal { width: min(48rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); text-align: center; overflow: auto; }
+.upgrade-modal h2 { color: var(--gold); margin: .35rem 0; }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
-.upgrade-grid button { display: grid; justify-items: center; gap: .3rem; padding: .6rem; }
-.upgrade-grid span { color: var(--gold); font-size: 1.5rem; }
+.upgrade-grid button { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: .3rem; padding: .6rem; }
+.upgrade-icon { width: 100%; min-height: 4rem; display: grid; place-items: center; border-radius: .4rem; background: radial-gradient(ellipse at center, currentColor -75%, #17101e 75%); }
+.upgrade-icon canvas { width: clamp(3rem, 9vw, 6rem); aspect-ratio: 1; image-rendering: pixelated; }
 .upgrade-grid small { color: var(--muted); }
+.upgrade-grid .upgrade-rank { color: var(--gold); font-variant-numeric: tabular-nums; }
 .dismiss { grid-column: 1 / -1; }
 .result { text-align: center; max-width: 38rem; margin: auto; }
 .result > .ruby { justify-self: center; width: 46px; height: 51px; }
@@ -129,6 +133,8 @@ tbody tr:first-child { color: var(--gold); background: #392538; }
 @media (max-width: 440px) {
   .edition { display: none; }
   .upgrade-grid { grid-template-columns: 1fr; }
-  .upgrade-grid button:not(.dismiss) { grid-template-columns: 1.4rem 1fr; align-items: center; justify-items: start; text-align: left; }
-  .upgrade-grid small { grid-column: 2; }
+  .upgrade-grid button { grid-template: auto auto / 3.5rem 1fr auto; align-items: center; justify-items: start; text-align: left; }
+  .upgrade-icon { grid-row: span 2; min-height: 3rem; }
+  .upgrade-grid small:not(.upgrade-rank) { grid-column: 2 / -1; grid-row: 2; }
+  .upgrade-rank { grid-column: 3; grid-row: 1; }
 }

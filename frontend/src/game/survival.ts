@@ -26,8 +26,17 @@ export type View = Vector & { width: number; height: number }
 export type SurvivalStatus = { health: number; seconds: number; ended: boolean }
 type Bounds = { min: Vector; max: Vector }
 
-export function createSurvival(seed: number) {
+export function createRandom(seed: number) {
   let randomState = seed >>> 0
+  return () => {
+    randomState = (randomState + 0x6d2b79f5) >>> 0
+    let value = Math.imul(randomState ^ (randomState >>> 15), randomState | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function createSurvival(seed: number) {
   return {
     enemies: [] as Enemy[],
     health: Number(survivalConfig.health),
@@ -35,16 +44,11 @@ export function createSurvival(seed: number) {
     immunity: 0,
     nextSpawn: Number(survivalConfig.firstSpawn),
     ended: false,
-    random() {
-      randomState = (randomState + 0x6d2b79f5) >>> 0
-      let value = Math.imul(randomState ^ (randomState >>> 15), randomState | 1)
-      value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-      return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-    },
+    random: createRandom(seed),
   }
 }
 
-type Survival = ReturnType<typeof createSurvival>
+export type Survival = ReturnType<typeof createSurvival>
 
 function spawn(state: Survival, view: View, bounds: Bounds) {
   const roll = state.random()

@@ -2,30 +2,52 @@ import { useEffect, useRef, useState } from 'react'
 import mageUrl from '../assets/ruby-mage.png'
 import { loadSprite, startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
-import type { SurvivalStatus } from '../game/survival'
+import { upgrades } from '../game/combat'
+import type { MatchStatus } from '../game/combat'
+import { UpgradeIcon } from './UpgradeIcon'
 
-export function GameArena({ player, onStatus }: { player: string; onStatus: (status: SurvivalStatus) => void }) {
+type Props = {
+  player: string
+  onStatus: (status: MatchStatus) => void
+  offers: MatchStatus['offers']
+  level: number
+}
+
+export function GameArena({ player, onStatus, offers, level }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
+  const choosing = offers.length > 0
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     let active = true
-    let stop: (() => void) | undefined
     const keyboard = bindKeyboard(canvas)
     canvas.focus({ preventScroll: true })
     loadSprite(mageUrl).then((mage) => {
-      if (active) stop = startArena(canvas, mage, keyboard.read, onStatus)
+      if (active) arenaRef.current = startArena(canvas, mage, keyboard.read, onStatus)
     }).catch(() => {
       if (active) setFailed(true)
     })
     return () => {
       active = false
-      stop?.()
+      arenaRef.current?.dispose()
+      arenaRef.current = null
       keyboard.dispose()
     }
   }, [onStatus])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (choosing) dialog.showModal()
+    else if (dialog.open) {
+      dialog.close()
+      canvasRef.current?.focus({ preventScroll: true })
+    }
+  }, [choosing])
 
   return (
     <>
@@ -36,6 +58,26 @@ export function GameArena({ player, onStatus }: { player: string; onStatus: (sta
       <p id="arena-controls" className="arena-controls">
         {failed ? 'N�o foi poss�vel carregar a arena.' : 'Mova o Ruby Mage com WASD ou as setas.'}
       </p>
+      <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
+        aria-describedby="upgrade-help" onCancel={event => event.preventDefault()}>
+        <span className="eyebrow">N�vel {level}</span>
+        <h2 id="upgrade-title">LEVEL UP!</h2>
+        <p id="upgrade-help">Partida pausada. Escolha uma melhoria para continuar.</p>
+        <div className="upgrade-grid">
+          {offers.map(({ id, rank }) => {
+            const upgrade = upgrades[id]
+            return (
+              <button key={id} type="button" style={{ borderColor: upgrade.color }}
+                onClick={() => arenaRef.current?.choose(id)}>
+                <div className="upgrade-icon" style={{ color: upgrade.color }}><UpgradeIcon id={id} /></div>
+                <strong>{upgrade.name}</strong>
+                <small>{upgrade.description}</small>
+                <small className="upgrade-rank">{rank + 1}/{upgrade.max}</small>
+              </button>
+            )
+          })}
+        </div>
+      </dialog>
     </>
   )
 }

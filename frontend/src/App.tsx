@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
 import { HomePage } from './pages/HomePage'
 import { MatchPage, RankingPage, ResultPage } from './pages/PreviewPages'
-import type { SurvivalStatus } from './game/survival'
+import type { MatchStatus } from './game/combat'
 
 export function App() {
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>('home')
   const [player, setPlayer] = useState('')
-  const [result, setResult] = useState<SurvivalStatus | null>(null)
-  const finish = useCallback((status: SurvivalStatus) => {
+  const [result, setResult] = useState<MatchStatus | null>(null)
+  const finish = useCallback((status: MatchStatus) => {
     setResult(status)
     setScreen('result')
   }, [])

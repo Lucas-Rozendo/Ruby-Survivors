@@ -2,8 +2,9 @@ import { clamp, move } from './movement'
 import type { MovementInput } from './movement'
 import { height, paintArena, width } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
-import { createSurvival, survivalConfig, updateSurvival } from './survival'
-import type { SurvivalStatus } from './survival'
+import { createSurvival, updateSurvival } from './survival'
+import { chooseUpgrade, createCombat, matchStatus, orbitPositions, updateCombat } from './combat'
+import type { MatchStatus, Upgrade } from './combat'
 
 const step = 1 / 60
 const speed = 132
@@ -20,7 +21,7 @@ export async function loadSprite(url: string) {
 }
 
 export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
-  onStatus: (status: SurvivalStatus) => void, seed = Date.now()) {
+  onStatus: (status: MatchStatus) => void, seed = Date.now()) {
   const context = canvas.getContext('2d', { alpha: false })
   const background = document.createElement('canvas')
   background.width = width
@@ -30,9 +31,9 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   paintArena(terrain)
   const ctx = context
   const survival = createSurvival(seed)
+  const combat = createCombat(seed)
   const sprites = makeEnemySprites()
-  let reportedHealth = survival.health
-  let reportedSeconds = 0
+  let reported = matchStatus(combat, survival)
 
   let position = { x: 460, y: 210 }
   let previous = position
@@ -50,6 +51,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     canvas.width = Math.max(1, Math.round(cssWidth * scale))
     canvas.height = Math.max(1, Math.round(cssHeight * scale))
     ctx.imageSmoothingEnabled = false
+    if (combat.offers.length) render(1)
   }
   resize()
   const observer = new ResizeObserver(resize)
@@ -66,12 +68,13 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   function update() {
     const input = readMovement()
     previous = position
-    position = move(position, input, speed * step, min, max)
+    position = move(position, input, speed * (1 + combat.ranks.boots * 0.15) * step, min, max)
     if (input.x !== 0) facing = Math.sign(input.x)
     const moving = position.x !== previous.x || position.y !== previous.y
     animationTime = moving === walking ? animationTime + step : 0
     walking = moving
     updateSurvival(survival, position, viewport(position.x, position.y), { min, max }, step)
+    updateCombat(combat, survival, position, step)
   }
 
   function render(blend: number) {
@@ -80,6 +83,21 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     const { x: cameraX, y: cameraY, width: viewWidth, height: viewHeight } = viewport(x, y)
     ctx.drawImage(background, -cameraX, -cameraY, map.x, map.y)
 
+    function crystal(worldX: number, worldY: number, size: number, color: string) {
+      const px = Math.round(worldX - cameraX)
+      const py = Math.round(worldY - cameraY)
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(px, py - size)
+      ctx.lineTo(px + size * 0.7, py)
+      ctx.lineTo(px, py + size)
+      ctx.lineTo(px - size * 0.7, py)
+      ctx.fill()
+      ctx.fillStyle = '#fff3ef'
+      ctx.fillRect(px - 1, py - size / 2, 2, size / 2)
+    }
+
+    for (const drop of combat.crystals) crystal(drop.x, drop.y, 4 + drop.xp, '#f5ac55')
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
       const enemyY = Math.round(enemy.y - cameraY)
@@ -108,23 +126,45 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     }
     ctx.drawImage(mage, frame * frameSize, 0, frameSize, frameSize, -24, -42, frameSize, frameSize)
     ctx.restore()
+
+    for (const shot of combat.shots) {
+      ctx.strokeStyle = '#ed477588'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(shot.x - cameraX - shot.vx * 0.035, shot.y - cameraY - shot.vy * 0.035)
+      ctx.lineTo(shot.x - cameraX, shot.y - cameraY)
+      ctx.stroke()
+      crystal(shot.x, shot.y, 5, '#f7548d')
+    }
+    for (const orbit of orbitPositions(combat, { x, y }, survival.elapsed)) {
+      crystal(orbit.x, orbit.y, 7, '#bd85ff')
+    }
+    for (const fx of combat.effects) {
+      const progress = 1 - fx.life / fx.duration
+      ctx.globalAlpha = 1 - progress
+      ctx.strokeStyle = fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
   }
 
   function tick(now: number) {
     if (lastTime !== undefined) accumulator += Math.min((now - lastTime) / 1000, 0.1)
     lastTime = now
-    while (accumulator >= step && !survival.ended) {
+    while (accumulator >= step && !survival.ended && !combat.offers.length) {
       update()
       accumulator -= step
     }
-    render(survival.ended ? 1 : accumulator / step)
-    const seconds = Math.floor(survival.elapsed)
-    if (survival.ended || reportedHealth !== survival.health || reportedSeconds !== seconds) {
-      reportedHealth = survival.health
-      reportedSeconds = seconds
-      onStatus({ health: survival.health, seconds, ended: survival.ended })
+    render(survival.ended || combat.offers.length ? 1 : accumulator / step)
+    if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
+      || reported.health !== survival.health || reported.seconds !== Math.floor(survival.elapsed)) {
+      reported = matchStatus(combat, survival)
+      onStatus(reported)
     }
-    if (!survival.ended) request = requestAnimationFrame(tick)
+    if (!survival.ended && !combat.offers.length) request = requestAnimationFrame(tick)
   }
 
   const resetTime = () => {
@@ -134,9 +174,20 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
   document.addEventListener('visibilitychange', resetTime)
   request = requestAnimationFrame(tick)
-  return () => {
-    cancelAnimationFrame(request)
-    observer.disconnect()
-    document.removeEventListener('visibilitychange', resetTime)
+  return {
+    choose(id: Upgrade) {
+      if (!chooseUpgrade(combat, survival, position, id)) return
+      reported = matchStatus(combat, survival)
+      onStatus(reported)
+      if (!combat.offers.length) {
+        resetTime()
+        request = requestAnimationFrame(tick)
+      }
+    },
+    dispose() {
+      cancelAnimationFrame(request)
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', resetTime)
+    },
   }
 }
