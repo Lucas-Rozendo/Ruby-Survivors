@@ -101,6 +101,10 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .stats dd { font: 1.35rem var(--display); font-variant-numeric: tabular-nums; }
 .hud .stats { grid-column: 1 / -1; background: #110f1b; padding: .65rem .25rem; border-block: 1px solid var(--line); }
 .arena { min-height: clamp(14rem, 45vw, 28rem); }
+.arena canvas { object-fit: fill; z-index: 0; }
+.arena canvas:focus-visible { outline-offset: -3px; }
+.arena .tag { pointer-events: none; }
+.arena-controls { color: var(--muted); font-size: .85rem; }
 .tag { position: absolute; inset: 1rem auto auto 1rem; max-width: calc(100% - 2rem); overflow-wrap: anywhere; padding: .2rem .55rem; background: #100d19ed; border: 1px solid var(--line); }
 .selection:empty { display: none; }
 .selection, dialog p, .result > p { color: var(--muted); overflow-wrap: anywhere; }

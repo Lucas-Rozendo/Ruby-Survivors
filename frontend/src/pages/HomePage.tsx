@@ -38,8 +38,8 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
       </form>
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
-        <p>Na partida, o sobrevivente se move pela arena e ataca automaticamente. Cristais dão XP para subir de nível e escolher melhorias.</p>
-        <p>Nesta prévia, você pode visitar a arena, escolher uma melhoria e conferir o resultado simulado.</p>
+        <p>Use WASD ou as setas para mover o Ruby Mage pela arena.</p>
+        <p>Você também pode simular a escolha de uma melhoria e conferir o resultado de exemplo.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>
     </>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArenaArt } from '../components/ArenaArt'
+import { GameArena } from '../components/GameArena'
 
 const match = { health: 72, xp: 64, level: 4, time: '01:24', score: '2.480', kills: 38 }
 const upgrades = [
@@ -31,7 +31,7 @@ export function MatchPage({ player, finish, home }: { player: string; finish: ()
           <div><dt>Abates</dt><dd>{match.kills}</dd></div>
         </dl>
       </div>
-      <div className="arena"><ArenaArt /><span className="tag">{player.trim()}</span></div>
+      <GameArena player={player} />
       <div className="actions">
         <button onClick={() => dialog.current?.showModal()}>Simular level up</button>
         <button className="primary" onClick={finish}>Ver resultado</button>
