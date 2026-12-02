@@ -132,8 +132,9 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
     for (let otherIndex = index + 1; otherIndex < enemies.length; otherIndex++) {
       const other = enemies[otherIndex]
       const dx = other.x - enemy.x
-      const dy = other.y - enemy.y
       const gap = radius + enemiesConfig[other.kind].radius
+      if (Math.abs(dx) >= gap) continue
+      const dy = other.y - enemy.y
       const distanceSquared = dx * dx + dy * dy
       if (distanceSquared >= gap * gap) continue
       const distance = Math.sqrt(distanceSquared)

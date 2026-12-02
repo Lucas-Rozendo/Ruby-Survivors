@@ -37,6 +37,7 @@ export function createCombat(seed: number) {
     offers: [] as Upgrade[],
     level: 1,
     xp: 0,
+    collected: 0,
     kills: 0,
     bossesDefeated: 0,
     cooldown: 0,
@@ -45,9 +46,17 @@ export function createCombat(seed: number) {
   }
 }
 
-export function matchStatus(combat: Progress, survival: Survival, choiceSeconds: number = survivalConfig.choiceSeconds): MatchStatus {
-  const enemy = survival.enemies.find(enemy => enemy.kind === 'golem')
-    ?? survival.enemies.find(enemy => enemy.kind === 'miniboss')
+export function activeBoss(survival: Survival) {
+  let minor: Enemy | undefined
+  for (const enemy of survival.enemies) {
+    if (enemy.kind === 'golem') return enemy
+    if (enemy.kind === 'miniboss') minor = enemy
+  }
+  return minor
+}
+
+export function matchStatus(combat: Progress, survival: Survival,
+  choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
   const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
     maxHealth: enemiesConfig[enemy.kind].health } : null
   return {
@@ -156,23 +165,26 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   for (const orbit of orbitPositions(combat, player, elapsed)) {
     for (let index = enemies.length - 1; index >= 0; index--) {
       const enemy = enemies[index]
-      if ((combat.orbitHits.get(enemy) ?? 0) > elapsed) continue
       if ((enemy.x - orbit.x) ** 2 + (enemy.y - orbit.y) ** 2 > (enemiesConfig[enemy.kind].radius + 6) ** 2) continue
+      if ((combat.orbitHits.get(enemy) ?? 0) > elapsed) continue
       combat.orbitHits.set(enemy, elapsed + 0.55)
       hit(combat, enemies, index, power * 0.8)
     }
   }
 
+  const magnetRange = 48 + ranks.magnet * 22
   for (let i = crystals.length - 1; i >= 0; i--) {
     const crystal = crystals[i]
     const dx = player.x - crystal.x
     const dy = player.y - crystal.y
+    if (Math.abs(dx) > magnetRange || Math.abs(dy) > magnetRange) continue
     const distance = Math.hypot(dx, dy)
     if (distance <= 13) {
       combat.xp = Math.min(combat.xp + crystal.xp, combat.level === maxLevel ? xpForLevel(maxLevel) : Infinity)
+      combat.collected++
       effect(combat, crystal, 'collect', 0.25)
       crystals.splice(i, 1)
-    } else if (distance <= 48 + ranks.magnet * 22) {
+    } else if (distance <= magnetRange) {
       const pull = Math.min(1, 245 * dt / distance)
       crystal.x += dx * pull
       crystal.y += dy * pull
@@ -187,9 +199,11 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     }
   } else combat.healing = 0
 
-  for (let i = effects.length - 1; i >= 0; i--) {
-    effects[i].life -= dt
-    if (effects[i].life <= 0) effects.splice(i, 1)
+  let visibleEffects = 0
+  for (const effect of effects) {
+    effect.life -= dt
+    if (effect.life > 0) effects[visibleEffects++] = effect
   }
+  effects.length = visibleEffects
   offerLevel(combat, player)
 }

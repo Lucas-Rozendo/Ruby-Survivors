@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import mageUrl from '../assets/ruby-mage.png'
 import { loadSprite, startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
+import { bindJoystick } from '../game/joystick'
+import type { GameAudio } from '../game/audio'
 import { upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
@@ -15,23 +17,44 @@ type Props = {
   offers: MatchStatus['offers']
   level: number
   choiceSeconds: number
+  audio: GameAudio
+  boss: MatchStatus['boss']
 }
 
-export function GameArena({ session, player, onStatus, offers, level, choiceSeconds }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, choiceSeconds, audio, boss }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const padRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLSpanElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
   const choosing = offers.length > 0
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    const pad = padRef.current
+    const thumb = thumbRef.current
+    if (!canvas || !pad || !thumb) return
     let active = true
     const keyboard = bindKeyboard(canvas)
+    const joystick = bindJoystick(pad, thumb)
+    const gestures = new AbortController()
+    const options = { passive: false, signal: gestures.signal }
+    const preventGesture = (event: Event) => event.preventDefault()
+    const screen = surfaceRef.current?.closest('.match-screen')
+    screen?.addEventListener('gesturestart', preventGesture, options)
+    screen?.addEventListener('gesturechange', preventGesture, options)
+    screen?.addEventListener('wheel', event => {
+      if ((event as WheelEvent).ctrlKey) event.preventDefault()
+    }, options)
     canvas.focus({ preventScroll: true })
     loadSprite(mageUrl).then((mage) => {
-      if (active) arenaRef.current = startArena(canvas, mage, keyboard.read, onStatus, session.seed, session.replay)
+      if (!active) return
+      arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), status => {
+        if (status.offers.length) joystick.clear()
+        onStatus(status)
+      }, session.seed, session.replay, audio)
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -40,8 +63,10 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
       arenaRef.current?.dispose()
       arenaRef.current = null
       keyboard.dispose()
+      joystick.dispose()
+      gestures.abort()
     }
-  }, [onStatus, session])
+  }, [audio, onStatus, session])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -55,12 +80,23 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
 
   return (
     <>
-      <div className="arena">
+      <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}
+        onPointerUp={audio.unlock} onKeyDown={audio.unlock}>
         <canvas ref={canvasRef} tabIndex={0} aria-label="Arena do Ruby Mage" aria-describedby="arena-controls" />
+        {boss && <div className="boss-hud">
+          <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
+          <meter id="boss-life" min={0} max={boss.maxHealth} value={boss.health} />
+        </div>}
         <span className="tag">{player.trim()}</span>
+        <div ref={padRef} className="joystick" aria-hidden="true" hidden={choosing || failed}>
+          <span ref={thumbRef} />
+        </div>
       </div>
-      <p id="arena-controls" className="arena-controls">
-        {failed ? 'Não foi possível carregar a arena.' : 'Mova o Ruby Mage com WASD ou as setas.'}
+      <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
+        {failed ? 'Não foi possível carregar a arena.' : <>
+          <span className="keyboard-hint">Mova com WASD ou as setas.</span>
+          <span className="touch-hint">Arraste o joystick para mover.</span>
+        </>}
       </p>
       <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()}>

@@ -23,6 +23,7 @@ export function bindKeyboard(canvas: HTMLCanvasElement) {
   window.addEventListener('keyup', release)
   canvas.addEventListener('blur', clear)
   window.addEventListener('blur', clear)
+  window.addEventListener('pagehide', clear)
   document.addEventListener('visibilitychange', visibility)
 
   const read: MovementInput = () => ({
@@ -36,6 +37,7 @@ export function bindKeyboard(canvas: HTMLCanvasElement) {
       window.removeEventListener('keyup', release)
       canvas.removeEventListener('blur', clear)
       window.removeEventListener('blur', clear)
+      window.removeEventListener('pagehide', clear)
       document.removeEventListener('visibilitychange', visibility)
     },
   }

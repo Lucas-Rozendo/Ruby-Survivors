@@ -6,3 +6,7 @@
 - Ícones de melhorias: pixel art original desenhada em Canvas em `src/components/UpgradeIcon.tsx`, com composição dos cards inspirada na referência fornecida para o Marco 5.
 - Crimson Cultist e Ruby Golem: pixel art original do Marco 6 em `src/game/enemySprites.ts`.
 - O projeto pode usar e adaptar esses recursos. Nenhum sprite de terceiros foi incorporado.
+
+## Efeitos sonoros
+
+As cinco vinhetas são originais, sintetizadas em tempo real com Web Audio em `src/game/audio.ts`.

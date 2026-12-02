@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { openMatch, finalize } from './services/matches'
 import type { Session } from './services/matches'
 import { HomePage } from './pages/HomePage'
 import { MatchPage, RankingPage, ResultPage } from './pages/PreviewPages'
 import type { MatchStatus } from './game/combat'
+import { createGameAudio } from './game/audio'
 
 export function App() {
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>('home')
@@ -14,8 +15,21 @@ export function App() {
   const [error, setError] = useState('')
   const busy = useRef(false)
   const [pending, setPending] = useState(false)
+  const [audio] = useState(createGameAudio)
+  const [volume, setVolume] = useState(50)
+  const [muted, setMuted] = useState(false)
+  useEffect(() => () => audio.dispose(), [audio])
+
+  function changeAudio(value: number, silent: boolean) {
+    setVolume(value)
+    setMuted(silent)
+    audio.setVolume(value / 100, silent)
+    if (!silent && value) audio.unlock()
+  }
+
   async function play() {
     if (busy.current) return
+    audio.unlock()
     busy.current = true
     setPending(true)
     setError('')
@@ -40,18 +54,23 @@ export function App() {
   const home = () => { setError(''); setScreen('home') }
 
   return (
-    <main className="shell">
+    <main className={screen === 'match' ? 'shell shell--playing' : 'shell'}>
       <header className="masthead">
         <span className="ruby" aria-hidden="true" />
         <span>Ruby <strong>Survivors</strong></span>
-        <span className="edition">Prévia visual</span>
       </header>
       {error && <p role="alert">{error}</p>}
       {pending && <p role="status">{screen === 'result' ? 'Validando partida…' : 'Abrindo partida…'}</p>}
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         play={play} ranking={() => setScreen('ranking')} />}
-      {screen === 'match' && session && <MatchPage session={session} player={player} finish={finish} home={home} />}
+      {screen === 'match' && session && <MatchPage session={session} player={player} finish={finish} home={home}
+        audio={audio} audioControls={<div className="audio-controls">
+          <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volume dos efeitos"
+            onChange={event => changeAudio(event.currentTarget.valueAsNumber, muted)} />
+          <button type="button" aria-label="Silenciar áudio" aria-pressed={muted}
+            onClick={() => changeAudio(volume, !muted)}>{muted ? 'Sem som' : 'Som'}</button>
+        </div>} />}
       {screen === 'result' && result && <ResultPage player={player} result={result} home={home}
         score={score} retry={play} ranking={() => setScreen('ranking')} />}
       {screen === 'result' && error && result && score === null && <button onClick={() => finish(result)}>Reenviar resultado</button>}

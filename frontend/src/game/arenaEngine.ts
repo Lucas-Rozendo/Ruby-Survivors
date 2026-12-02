@@ -5,14 +5,19 @@ import rules from './rules.json'
 import type { MovementInput } from './movement'
 import { height, paintArena, width } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
-import { isBoss, survivalConfig } from './survival'
-import { matchStatus, orbitPositions } from './combat'
+import { enemiesConfig, isBoss, survivalConfig } from './survival'
+import { activeBoss, matchStatus, orbitPositions } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
+import type { GameAudio } from './audio'
 
 const step = 1 / rules.hz
 const frameSize = 48
 const map = { x: width * 2, y: height * 2 }
-
+const sparks = Array.from({ length: 4 }, (_, i) => {
+  const angle = Math.PI / 4 + i * Math.PI / 2
+  return [Math.cos(angle), Math.sin(angle)]
+})
+let assets: { background: HTMLCanvasElement; sprites: ReturnType<typeof makeEnemySprites> } | undefined
 
 export async function loadSprite(url: string) {
   const image = new Image()
@@ -22,18 +27,22 @@ export async function loadSprite(url: string) {
 }
 
 export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
-  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay) {
+  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay, audio: GameAudio) {
   const context = canvas.getContext('2d', { alpha: false })
-  const background = document.createElement('canvas')
-  background.width = width
-  background.height = height
-  const terrain = background.getContext('2d')
-  if (!context || !terrain) throw new Error('Canvas 2D indisponível')
-  paintArena(terrain)
+  if (!context) throw new Error('Canvas 2D indisponível')
+  if (!assets) {
+    const background = document.createElement('canvas')
+    background.width = width
+    background.height = height
+    const terrain = background.getContext('2d')
+    if (!terrain) throw new Error('Canvas 2D indisponível')
+    paintArena(terrain)
+    assets = { background, sprites: makeEnemySprites() }
+  }
+  const { background, sprites } = assets
   const ctx = context
   const match = createMatch(seed)
   const { survival, combat } = match
-  const sprites = makeEnemySprites()
   let reported = matchStatus(combat, survival)
 
   let position = match.position
@@ -44,14 +53,18 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   let lastTime: number | undefined
   let accumulator = 0
   let request = 0
+  let choiceTimer = 0
   let choiceDeadline = 0
+  let disposed = false
 
   function resize() {
     const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect()
     if (!cssWidth || !cssHeight) return
-    const scale = Math.min(248 / cssHeight, (map.x - 120) / cssWidth)
-    canvas.width = Math.max(1, Math.round(cssWidth * scale))
-    canvas.height = Math.max(1, Math.round(cssHeight * scale))
+    const scale = Math.min(rules.arena.viewHeight / cssHeight, rules.arena.viewWidth / cssWidth)
+    const nextWidth = Math.max(1, Math.round(cssWidth * scale))
+    const nextHeight = Math.max(1, Math.round(cssHeight * scale))
+    if (canvas.width !== nextWidth) canvas.width = nextWidth
+    if (canvas.height !== nextHeight) canvas.height = nextHeight
     ctx.imageSmoothingEnabled = false
     if (combat.offers.length) render(1)
   }
@@ -68,12 +81,19 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
 
   function update() {
+    const { cooldown, kills, collected, level } = combat
+    const immunity = survival.immunity
     const input = readMovement()
     previous = position
     const last = replay.commands.at(-1)
     if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0))
       replay.commands.push([match.tick + 1, input.x, input.y])
     advance(match, input)
+    if (combat.cooldown > cooldown) audio.play('attack')
+    if (combat.kills > kills) audio.play('kill')
+    if (survival.immunity > immunity) audio.play('damage')
+    if (combat.collected > collected) audio.play('collect')
+    if (combat.level > level) audio.play('level')
     replay.ticks = match.tick
     position = match.position
     if (input.x !== 0) facing = Math.sign(input.x)
@@ -87,9 +107,13 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     const x = Math.round(previous.x + (position.x - previous.x) * blend)
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
     const { x: cameraX, y: cameraY, width: viewWidth, height: viewHeight } = viewport(x, y)
-    ctx.drawImage(background, -cameraX, -cameraY, map.x, map.y)
+    ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
+      0, 0, viewWidth, viewHeight)
+    const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
+      && px <= cameraX + viewWidth + margin && py >= cameraY - margin && py <= cameraY + viewHeight + margin
 
     function crystal(worldX: number, worldY: number, size: number, color: string) {
+      if (!visible(worldX, worldY, size)) return
       const px = Math.round(worldX - cameraX)
       const py = Math.round(worldY - cameraY)
       ctx.fillStyle = color
@@ -105,6 +129,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
 
     for (const drop of combat.crystals) crystal(drop.x, drop.y, 4 + drop.xp, '#f5ac55')
     function areaRing(px: number, py: number, radius: number, color: string, fill: string) {
+      if (!visible(px, py, radius + 2)) return
       ctx.beginPath()
       ctx.arc(px - cameraX, py - cameraY, radius, 0, Math.PI * 2)
       ctx.fillStyle = fill
@@ -128,8 +153,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       ctx.save()
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
-      ctx.scale(size / 24, size / 24)
-      ctx.drawImage(sprites[enemy.kind][frame], -12, -20)
+      ctx.drawImage(sprites[enemy.kind][frame], -size / 2, Math.round(-size * 20 / 24), size, size)
       ctx.restore()
     }
 
@@ -144,12 +168,13 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     ctx.translate(screenX, screenY)
     ctx.scale(facing, 1)
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
-      ctx.filter = 'brightness(1.9) saturate(0.5)'
+      ctx.globalAlpha = 0.52
     }
     ctx.drawImage(mage, frame * frameSize, 0, frameSize, frameSize, -24, -42, frameSize, frameSize)
     ctx.restore()
 
     for (const shot of combat.shots) {
+      if (!visible(shot.x, shot.y, 17)) continue
       ctx.strokeStyle = '#ed477588'
       ctx.lineWidth = 3
       ctx.beginPath()
@@ -163,6 +188,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
     }
     for (const fx of combat.effects) {
+      if (!visible(fx.x, fx.y, 52)) continue
       const progress = 1 - fx.life / fx.duration
       ctx.globalAlpha = 1 - progress
       ctx.strokeStyle = fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
@@ -172,11 +198,9 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       ctx.stroke()
       if (fx.kind === 'kill' || fx.kind === 'collect') {
         ctx.fillStyle = ctx.strokeStyle
-        for (let i = 0; i < 6; i++) {
-          const angle = i * Math.PI / 3
-          const distance = 4 + progress * 24
-          ctx.fillRect(fx.x - cameraX + Math.cos(angle) * distance,
-            fx.y - cameraY + Math.sin(angle) * distance, 3, 3)
+        const distance = 4 + progress * 24
+        for (const [dx, dy] of sparks) {
+          ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, 3, 3)
         }
       }
       if (fx.damage !== undefined) {
@@ -187,28 +211,56 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       }
     }
     ctx.globalAlpha = 1
+    if (survival.immunity > 0.6) {
+      ctx.strokeStyle = '#ff668d'
+      ctx.globalAlpha = (survival.immunity - 0.6) * 2.5
+      ctx.lineWidth = 4
+      ctx.strokeRect(2, 2, viewWidth - 4, viewHeight - 4)
+      ctx.globalAlpha = 1
+    }
   }
 
   function select(id: Upgrade) {
-    if (!choose(match, id)) return
+    if (disposed || !choose(match, id)) return
+    clearTimeout(choiceTimer)
+    choiceTimer = 0
     replay.choices.push([match.tick, id])
     choiceDeadline = combat.offers.length ? performance.now() + survivalConfig.choiceSeconds * 1000 : 0
+    if (combat.offers.length) audio.play('level')
     reported = matchStatus(combat, survival)
     onStatus(reported)
     resetTime()
+    schedule()
   }
 
-  function tick(now: number) {
+  function schedule() {
+    if (disposed || document.hidden || survival.ended || request || choiceTimer) return
     if (combat.offers.length) {
-      const seconds = Math.ceil((choiceDeadline - performance.now()) / 1000)
-      if (seconds <= 0) select(combat.offers[0])
-      else if (seconds !== reported.choiceSeconds) {
+      const remaining = choiceDeadline - performance.now()
+      const seconds = Math.ceil(remaining / 1000)
+      choiceTimer = window.setTimeout(countdown, remaining <= 0 ? 0 : remaining - (seconds - 1) * 1000 + 4)
+      return
+    }
+    request = requestAnimationFrame(tick)
+  }
+
+  function countdown() {
+    choiceTimer = 0
+    if (disposed || document.hidden || !combat.offers.length) return
+    const seconds = Math.ceil((choiceDeadline - performance.now()) / 1000)
+    if (seconds <= 0) select(combat.offers[0])
+    else {
+      if (seconds !== reported.choiceSeconds) {
         reported = matchStatus(combat, survival, seconds)
         onStatus(reported)
       }
-      request = requestAnimationFrame(tick)
-      return
+      schedule()
     }
+  }
+
+  function tick(now: number) {
+    request = 0
+    if (disposed || document.hidden) return
     if (lastTime !== undefined) accumulator += Math.min((now - lastTime) / 1000, 0.1)
     lastTime = now
     while (accumulator >= step && !survival.ended && !combat.offers.length) {
@@ -217,14 +269,15 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     }
     render(survival.ended || combat.offers.length ? 1 : accumulator / step)
     if (combat.offers.length) choiceDeadline = performance.now() + survivalConfig.choiceSeconds * 1000
-    const status = matchStatus(combat, survival)
+    const boss = activeBoss(survival)
     if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
-      || reported.health !== survival.health || reported.seconds !== status.seconds
-      || reported.boss?.name !== status.boss?.name || reported.boss?.health !== status.boss?.health) {
-      reported = status
+      || reported.health !== survival.health || reported.seconds !== Math.floor(survival.elapsed)
+      || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
+      || (boss && reported.boss?.health !== Math.ceil(boss.health))) {
+      reported = matchStatus(combat, survival, survivalConfig.choiceSeconds, boss)
       onStatus(reported)
     }
-    if (!survival.ended) request = requestAnimationFrame(tick)
+    schedule()
   }
 
   const resetTime = () => {
@@ -232,14 +285,31 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     accumulator = 0
     previous = position
   }
-  document.addEventListener('visibilitychange', resetTime)
-  request = requestAnimationFrame(tick)
+  function suspend() {
+    cancelAnimationFrame(request)
+    clearTimeout(choiceTimer)
+    request = choiceTimer = 0
+    resetTime()
+    audio.stop()
+  }
+  function visibility() {
+    if (document.hidden) suspend()
+    else if (combat.offers.length && !choiceTimer) countdown()
+    else schedule()
+  }
+  document.addEventListener('visibilitychange', visibility)
+  window.addEventListener('pagehide', suspend)
+  window.addEventListener('pageshow', visibility)
+  schedule()
   return {
     choose: select,
     dispose() {
-      cancelAnimationFrame(request)
+      disposed = true
+      suspend()
       observer.disconnect()
-      document.removeEventListener('visibilitychange', resetTime)
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', suspend)
+      window.removeEventListener('pageshow', visibility)
     },
   }
 }

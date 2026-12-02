@@ -7,7 +7,7 @@ Desenvolver um survivor 2D top-down para competição acadêmica, inspirado em V
 React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes temporários; Docker e Render em deploy único. Sem banco de dados e sem Ruby WASM.
 
 ## Estado atual
-Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória, exibido em painel responsivo com atualização automática.
+Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efeitos sonoros originais e ajustes de renderização. Validação em smartphones físicos pendente.
 
 ## Marcos
 | Marco | Escopo | Status |
@@ -20,7 +20,7 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 | 6 | Ondas, chefões e conteúdo | Concluído |
 | 7 | Backend, partidas e pontuação oficial | Concluído |
 | 8 | Ranking e competição | Concluído |
-| 9 | A definir pelo usuário | Não iniciado |
+| 9 | Polimento e responsividade | Implementado, validação física pendente |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -38,4 +38,7 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 - Marco 7: build e replays compartilhados de morte (79 s) e vitória (180 s) passaram em Node, incluindo rejeição de ticks e escolhas inconsistentes. A suíte HTTP cobre fórmula, expiração, sessão desconhecida, adulteração e duplicatas; execução pendente por ausência de Ruby/Bundler no ambiente.
 - Limite: Ruby reproduz movimento e sorteios e calcula os pontos; o combate usa o motor TypeScript no servidor. O replay não distingue comandos humanos de automação nem comprova a duração individual das pausas.
 - Marco 8: ranking e limite de requisições protegidos por Mutex; testes cobrem concorrência, pontuação decrescente, desempates, melhor resultado por token, CSV seguro, exportação e reinício administrativos. Polling de 5 s é cancelado ao desmontar a tela.
+- Marco 9: build TypeScript/Vite e replays de morte e vitória passaram. As suítes Ruby de sessões e ranking passaram. Rack confirmou a página, os assets e o endpoint de saúde.
+- Marco 9: teste com APIs do navegador simuladas cobriu joystick (zona neutra, oito direções, multitoque, cancelamento e perda de captura), teclado (soltura e perda de foco), volume/mute, redimensionamento do Canvas, level up automático, suspensão e descarte de listeners, temporizadores e renderização. O navegador headless não ficou acessível neste ambiente.
+- Marco 9: testar em Chrome Android e Safari iOS físicos. Conferir retrato/paisagem, áreas seguras e barra do navegador, gesto de arrastar para fora do joystick, multitoque, pinch/scroll e retorno após trocar de app ou bloquear a tela. Testar volume, mute e retomada do som, e avaliar FPS e memória durante hordas e partidas consecutivas em aparelho de entrada.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

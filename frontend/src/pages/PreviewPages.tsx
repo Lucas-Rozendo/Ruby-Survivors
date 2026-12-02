@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
+import type { GameAudio } from '../game/audio'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
-export function MatchPage({ session, player, finish, home }: { session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void }) {
+export function MatchPage({ session, player, finish, home, audio, audioControls }: {
+  session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void
+  audio: GameAudio; audioControls: ReactNode
+}) {
   const [status, setStatus] = useState<MatchStatus>({
     health: survivalConfig.health, maxHealth: survivalConfig.health, seconds: 0,
     ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
@@ -20,8 +25,10 @@ export function MatchPage({ session, player, finish, home }: { session: Session;
   }, [finish])
 
   return (
-    <section className="screen" aria-labelledby="match-title">
-      <div className="screen-top"><h1 id="match-title">Arena</h1><button onClick={home}>Menu</button></div>
+    <section className="screen match-screen" aria-labelledby="match-title">
+      <div className="screen-top">
+        <h1 id="match-title">Arena</h1>{audioControls}<button type="button" onClick={home}>Menu</button>
+      </div>
       <div className="hud" aria-label="Indicadores da partida">
         <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>
           <meter id="life" min={0} max={status.maxHealth} value={status.health} /></div>
@@ -30,12 +37,8 @@ export function MatchPage({ session, player, finish, home }: { session: Session;
           <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
       </div>
-      {status.boss && <div className="boss-hud">
-        <label htmlFor="boss-life">{status.boss.name} · {status.boss.health}/{status.boss.maxHealth}</label>
-        <meter id="boss-life" min={0} max={status.boss.maxHealth} value={status.boss.health} />
-      </div>}
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
-        choiceSeconds={status.choiceSeconds} />
+        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} />
     </section>
   )
 }
