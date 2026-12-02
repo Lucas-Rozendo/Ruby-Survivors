@@ -8,23 +8,40 @@ const directions: Partial<Record<string, Vector>> = {
   KeyD: { x: 1, y: 0 }, ArrowRight: { x: 1, y: 0 },
 }
 
-export function bindKeyboard(canvas: HTMLCanvasElement) {
+function editing(target: EventTarget | null) {
+  return target instanceof HTMLElement && (target.isContentEditable
+    || Boolean(target.closest('input:not([type="range"]), textarea, select, [role="textbox"]')))
+}
+
+const onSlider = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type === 'range'
+
+export function bindKeyboard(enabled: () => boolean) {
   const held = new Set<string>()
   const press = (event: KeyboardEvent) => {
-    if (!directions[event.code] || event.altKey || event.metaKey || event.ctrlKey) return
+    if (!Object.hasOwn(directions, event.code) || !enabled() || editing(event.target)
+      || (event.code.startsWith('Arrow') && onSlider(event.target))
+      || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
     event.preventDefault()
-    held.add(event.code)
+    if (!event.repeat) held.add(event.code)
   }
   const release = (event: KeyboardEvent) => { held.delete(event.code) }
   const clear = () => held.clear()
   const visibility = () => { if (document.hidden) clear() }
+  const focus = (event: FocusEvent) => {
+    if (editing(event.target)) clear()
+    else if (onSlider(event.target))
+      for (const code of held) { if (code.startsWith('Arrow')) held.delete(code) }
+  }
 
-  canvas.addEventListener('keydown', press)
-  window.addEventListener('keyup', release)
-  canvas.addEventListener('blur', clear)
-  window.addEventListener('blur', clear)
-  window.addEventListener('pagehide', clear)
-  document.addEventListener('visibilitychange', visibility)
+  const listeners = new AbortController()
+  const options = { signal: listeners.signal }
+  const capture = { ...options, capture: true }
+  window.addEventListener('keydown', press, capture)
+  window.addEventListener('keyup', release, capture)
+  document.addEventListener('focusin', focus, options)
+  window.addEventListener('blur', clear, options)
+  window.addEventListener('pagehide', clear, options)
+  document.addEventListener('visibilitychange', visibility, options)
 
   const read: MovementInput = () => ({
     x: Number(held.has('KeyD') || held.has('ArrowRight')) - Number(held.has('KeyA') || held.has('ArrowLeft')),
@@ -32,13 +49,10 @@ export function bindKeyboard(canvas: HTMLCanvasElement) {
   })
   return {
     read,
+    clear,
     dispose() {
-      canvas.removeEventListener('keydown', press)
-      window.removeEventListener('keyup', release)
-      canvas.removeEventListener('blur', clear)
-      window.removeEventListener('blur', clear)
-      window.removeEventListener('pagehide', clear)
-      document.removeEventListener('visibilitychange', visibility)
+      clear()
+      listeners.abort()
     },
   }
 }

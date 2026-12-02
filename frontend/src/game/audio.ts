@@ -1,41 +1,111 @@
 const cues = {
-  attack: { from: 550, to: 265, seconds: 0.075, strength: 0.23 },
-  kill: { from: 245, to: 108, seconds: 0.13, strength: 0.32 },
-  damage: { from: 130, to: 64, seconds: 0.15, strength: 0.48 },
-  collect: { from: 740, to: 1100, seconds: 0.09, strength: 0.23 },
-  level: { from: 392, to: 784, seconds: 0.30, strength: 0.42 },
+  ready: { from: 440, to: 660, seconds: 0.13, strength: 0.36, gap: 0.18 },
+  attack: { from: 550, to: 265, seconds: 0.075, strength: 0.27, gap: 0.10 },
+  kill: { from: 300, to: 145, seconds: 0.13, strength: 0.36, gap: 0.14 },
+  damage: { from: 215, to: 105, seconds: 0.15, strength: 0.50, gap: 0.16 },
+  death: { from: 330, to: 105, seconds: 0.38, strength: 0.56, gap: 0.38 },
+  collect: { from: 740, to: 1100, seconds: 0.09, strength: 0.30, gap: 0.12 },
+  level: { from: 392, to: 784, seconds: 0.30, strength: 0.46, gap: 0.30 },
+  boss: { from: 145, to: 280, seconds: 0.42, strength: 0.52, gap: 0.42 },
 }
 
 export type SoundCue = keyof typeof cues
+const storageKey = 'ruby-survivors.audio'
 
-export function createGameAudio() {
+export function readAudioSettings(): { volume: number; muted: boolean } {
+  try {
+    const settings = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    if (settings && Number.isFinite(settings.volume) && typeof settings.muted === 'boolean')
+      return { volume: Math.max(0, Math.min(100, settings.volume)), muted: settings.muted }
+  } catch {
+    // Storage may be unavailable in private or embedded sessions.
+  }
+  return { volume: 50, muted: false }
+}
+
+export function saveAudioSettings(settings: ReturnType<typeof readAudioSettings>) {
+  try { localStorage.setItem(storageKey, JSON.stringify(settings)) } catch { /* Keep the in-memory setting. */ }
+}
+
+export function createGameAudio(settings = readAudioSettings()) {
   let context: AudioContext | undefined
   let output: GainNode | undefined
-  let volume = 0.5
-  let muted = false
-  const voices = new Set<OscillatorNode>()
+  let volume = settings.volume / 100
+  let muted = settings.muted
+  const voices = new Map<OscillatorNode, SoundCue>()
   const played: Partial<Record<SoundCue, number>> = {}
+  const gain = () => muted ? 0 : volume * 0.46
 
-  function applyVolume() {
-    if (context && output) output.gain.setTargetAtTime(muted ? 0 : volume * 0.18, context.currentTime, 0.015)
+  function stopVoice(voice: OscillatorNode) {
+    voice.disconnect()
+    voice.stop()
+    voices.delete(voice)
   }
 
-  function stop() {
-    for (const voice of voices) voice.stop()
-    voices.clear()
+  function stop(keepDeath = false) {
+    for (const [voice, cue] of voices) {
+      if (!keepDeath || cue !== 'death') stopVoice(voice)
+    }
     for (const cue of Object.keys(cues) as SoundCue[]) delete played[cue]
   }
 
+  function play(cue: SoundCue) {
+    if (!context || !output || context.state !== 'running' || muted || !volume || document.hidden) return
+    const now = context.currentTime
+    const { from, to, seconds, strength, gap } = cues[cue]
+    if (now - (played[cue] ?? -Infinity) < gap) return
+    if (voices.size >= 3) {
+      if (cue === 'attack' || cue === 'kill' || cue === 'collect') return
+      const quiet = [...voices].find(([, effect]) => effect === 'attack' || effect === 'kill' || effect === 'collect')
+      if (!quiet) return
+      stopVoice(quiet[0])
+    }
+    played[cue] = now
+    const voice = context.createOscillator()
+    const envelope = context.createGain()
+    voice.type = 'triangle'
+    voice.frequency.setValueAtTime(from, now)
+    voice.frequency.exponentialRampToValueAtTime(to, now + seconds)
+    envelope.gain.setValueAtTime(0.001, now)
+    envelope.gain.linearRampToValueAtTime(strength, now + 0.008)
+    envelope.gain.exponentialRampToValueAtTime(0.001, now + seconds)
+    voice.connect(envelope)
+    envelope.connect(output)
+    voice.onended = () => {
+      voices.delete(voice)
+      voice.disconnect()
+      envelope.disconnect()
+    }
+    voices.set(voice, cue)
+    voice.start(now)
+    voice.stop(now + seconds)
+  }
+
+  function resume(confirm = false) {
+    const current = context
+    if (!current || muted || !volume) return
+    if (current.state === 'running') {
+      if (confirm) play('ready')
+    } else {
+      void current.resume().then(() => {
+        if (confirm && context === current) play('ready')
+      }).catch(() => {})
+    }
+  }
+
   return {
-    unlock() {
+    unlock(confirm = false) {
+      if (muted || !volume) return
       try {
         if (!context) {
-          context = new AudioContext()
+          const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          if (!Audio) return
+          context = new Audio()
           output = context.createGain()
-          output.gain.value = muted ? 0 : volume * 0.18
+          output.gain.value = gain()
           output.connect(context.destination)
         }
-        if (context.state !== 'running') void context.resume().catch(() => {})
+        resume(confirm)
       } catch {
         // Audio is optional when the browser or device blocks playback.
       }
@@ -43,33 +113,11 @@ export function createGameAudio() {
     setVolume(value: number, silent: boolean) {
       volume = value
       muted = silent
-      applyVolume()
+      if (context && output) output.gain.setTargetAtTime(gain(), context.currentTime, 0.015)
+      if (muted || !volume) stop()
     },
-    play(cue: SoundCue) {
-      if (!context || !output || context.state !== 'running' || muted || !volume || document.hidden) return
-      const now = context.currentTime
-      if (now - (played[cue] ?? -Infinity) < 0.08 || voices.size >= 6) return
-      played[cue] = now
-      const { from, to, seconds, strength } = cues[cue]
-      const voice = context.createOscillator()
-      const envelope = context.createGain()
-      voice.type = 'triangle'
-      voice.frequency.setValueAtTime(from, now)
-      voice.frequency.exponentialRampToValueAtTime(to, now + seconds)
-      envelope.gain.setValueAtTime(0.001, now)
-      envelope.gain.linearRampToValueAtTime(strength, now + 0.008)
-      envelope.gain.exponentialRampToValueAtTime(0.001, now + seconds)
-      voice.connect(envelope)
-      envelope.connect(output)
-      voice.onended = () => {
-        voices.delete(voice)
-        voice.disconnect()
-        envelope.disconnect()
-      }
-      voices.add(voice)
-      voice.start(now)
-      voice.stop(now + seconds)
-    },
+    play,
+    resume,
     stop,
     dispose() {
       stop()

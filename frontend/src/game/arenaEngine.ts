@@ -27,7 +27,8 @@ export async function loadSprite(url: string) {
 }
 
 export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
-  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay, audio: GameAudio) {
+  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay, audio: GameAudio,
+  onPause: (paused: boolean) => void) {
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 2D indisponível')
   if (!assets) {
@@ -56,6 +57,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   let choiceTimer = 0
   let choiceDeadline = 0
   let disposed = false
+  let pausedAt = document.hidden || !document.hasFocus() ? performance.now() : null
 
   function resize() {
     const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect()
@@ -66,7 +68,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     if (canvas.width !== nextWidth) canvas.width = nextWidth
     if (canvas.height !== nextHeight) canvas.height = nextHeight
     ctx.imageSmoothingEnabled = false
-    if (combat.offers.length) render(1)
+    if (combat.offers.length || pausedAt !== null) render(1)
   }
   resize()
   const observer = new ResizeObserver(resize)
@@ -83,17 +85,21 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   function update() {
     const { cooldown, kills, collected, level } = combat
     const immunity = survival.immunity
+    const bossIndex = survival.bossIndex
+    const bossesDefeated = combat.bossesDefeated
     const input = readMovement()
     previous = position
     const last = replay.commands.at(-1)
     if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0))
       replay.commands.push([match.tick + 1, input.x, input.y])
     advance(match, input)
-    if (combat.cooldown > cooldown) audio.play('attack')
-    if (combat.kills > kills) audio.play('kill')
-    if (survival.immunity > immunity) audio.play('damage')
-    if (combat.collected > collected) audio.play('collect')
+    if (survival.health === 0) audio.play('death')
+    else if (survival.immunity > immunity) audio.play('damage')
+    if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
     if (combat.level > level) audio.play('level')
+    if (combat.collected > collected) audio.play('collect')
+    if (combat.kills > kills) audio.play('kill')
+    if (combat.cooldown > cooldown) audio.play('attack')
     replay.ticks = match.tick
     position = match.position
     if (input.x !== 0) facing = Math.sign(input.x)
@@ -221,7 +227,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
 
   function select(id: Upgrade) {
-    if (disposed || !choose(match, id)) return
+    if (disposed || pausedAt !== null || !choose(match, id)) return
     clearTimeout(choiceTimer)
     choiceTimer = 0
     replay.choices.push([match.tick, id])
@@ -234,7 +240,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
 
   function schedule() {
-    if (disposed || document.hidden || survival.ended || request || choiceTimer) return
+    if (disposed || pausedAt !== null || survival.ended || request || choiceTimer) return
     if (combat.offers.length) {
       const remaining = choiceDeadline - performance.now()
       const seconds = Math.ceil(remaining / 1000)
@@ -246,7 +252,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
 
   function countdown() {
     choiceTimer = 0
-    if (disposed || document.hidden || !combat.offers.length) return
+    if (disposed || pausedAt !== null || !combat.offers.length) return
     const seconds = Math.ceil((choiceDeadline - performance.now()) / 1000)
     if (seconds <= 0) select(combat.offers[0])
     else {
@@ -260,7 +266,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
 
   function tick(now: number) {
     request = 0
-    if (disposed || document.hidden) return
+    if (disposed || pausedAt !== null) return
     if (lastTime !== undefined) accumulator += Math.min((now - lastTime) / 1000, 0.1)
     lastTime = now
     while (accumulator >= step && !survival.ended && !combat.offers.length) {
@@ -285,30 +291,49 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     accumulator = 0
     previous = position
   }
-  function suspend() {
+  function stopLoop() {
     cancelAnimationFrame(request)
     clearTimeout(choiceTimer)
     request = choiceTimer = 0
     resetTime()
+  }
+  function pause() {
+    if (pausedAt !== null || disposed || survival.ended) return
+    pausedAt = performance.now()
+    stopLoop()
     audio.stop()
+    onPause(true)
   }
   function visibility() {
-    if (document.hidden) suspend()
-    else if (combat.offers.length && !choiceTimer) countdown()
-    else schedule()
+    if (document.hidden || !document.hasFocus()) {
+      pause()
+      return
+    }
+    if (pausedAt === null || disposed) return
+    if (combat.offers.length) choiceDeadline += performance.now() - pausedAt
+    pausedAt = null
+    audio.resume()
+    onPause(false)
+    schedule()
   }
   document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', suspend)
+  window.addEventListener('blur', pause)
+  window.addEventListener('focus', visibility)
+  window.addEventListener('pagehide', pause)
   window.addEventListener('pageshow', visibility)
+  onPause(pausedAt !== null)
   schedule()
   return {
     choose: select,
     dispose() {
       disposed = true
-      suspend()
+      stopLoop()
+      audio.stop(survival.health === 0)
       observer.disconnect()
       document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', suspend)
+      window.removeEventListener('blur', pause)
+      window.removeEventListener('focus', visibility)
+      window.removeEventListener('pagehide', pause)
       window.removeEventListener('pageshow', visibility)
     },
   }

@@ -29,6 +29,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
   const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
+  const [paused, setPaused] = useState(false)
   const choosing = offers.length > 0
 
   useEffect(() => {
@@ -37,8 +38,9 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     const thumb = thumbRef.current
     if (!canvas || !pad || !thumb) return
     let active = true
-    const keyboard = bindKeyboard(canvas)
+    const keyboard = bindKeyboard(() => !document.hidden && document.hasFocus() && !dialogRef.current?.open)
     const joystick = bindJoystick(pad, thumb)
+    const clearInput = () => { keyboard.clear(); joystick.clear() }
     const gestures = new AbortController()
     const options = { passive: false, signal: gestures.signal }
     const preventGesture = (event: Event) => event.preventDefault()
@@ -52,9 +54,12 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     loadSprite(mageUrl).then((mage) => {
       if (!active) return
       arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), status => {
-        if (status.offers.length) joystick.clear()
+        if (status.offers.length) clearInput()
         onStatus(status)
-      }, session.seed, session.replay, audio)
+      }, session.seed, session.replay, audio, value => {
+        if (value) clearInput()
+        setPaused(value)
+      })
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -80,8 +85,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
 
   return (
     <>
-      <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}
-        onPointerUp={audio.unlock} onKeyDown={audio.unlock}>
+      <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}>
         <canvas ref={canvasRef} tabIndex={0} aria-label="Arena do Ruby Mage" aria-describedby="arena-controls" />
         {boss && <div className="boss-hud">
           <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
@@ -93,7 +97,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
         </div>
       </div>
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
-        {failed ? 'Não foi possível carregar a arena.' : <>
+        {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
           <span className="keyboard-hint">Mova com WASD ou as setas.</span>
           <span className="touch-hint">Arraste o joystick para mover.</span>
         </>}

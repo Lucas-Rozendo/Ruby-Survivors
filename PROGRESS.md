@@ -8,6 +8,7 @@ React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes tempor
 
 ## Estado atual
 Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efeitos sonoros originais e ajustes de renderização. Validação em smartphones físicos pendente.
+Submarco 9.1 implementado: desbloqueio do áudio por interação, volume/mute persistentes, teclado global, pausa por perda de foco e tela cheia opcional.
 
 ## Planejamento antes do Marco 10
 - Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
@@ -27,7 +28,8 @@ Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efei
 | 7 | Backend, partidas e pontuação oficial | Concluído |
 | 8 | Ranking e competição | Concluído |
 | 9 | Polimento e responsividade | Implementado, validação física pendente |
-| 9.1–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
+| 9.1 | Correções de áudio, foco e controles | Implementado |
+| 9.2–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -48,4 +50,7 @@ Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efei
 - Marco 9: build TypeScript/Vite e replays de morte e vitória passaram. As suítes Ruby de sessões e ranking passaram. Rack confirmou a página, os assets e o endpoint de saúde.
 - Marco 9: teste com APIs do navegador simuladas cobriu joystick (zona neutra, oito direções, multitoque, cancelamento e perda de captura), teclado (soltura e perda de foco), volume/mute, redimensionamento do Canvas, level up automático, suspensão e descarte de listeners, temporizadores e renderização. O navegador headless não ficou acessível neste ambiente.
 - Marco 9: testar em Chrome Android e Safari iOS físicos. Conferir retrato/paisagem, áreas seguras e barra do navegador, gesto de arrastar para fora do joystick, multitoque, pinch/scroll e retorno após trocar de app ou bloquear a tela. Testar volume, mute e retomada do som, e avaliar FPS e memória durante hordas e partidas consecutivas em aparelho de entrada.
+- Marco 9.1: sons sintetizados, sem arquivos externos. O fluxo anterior descartava efeitos com o AudioContext suspenso e usava ganho baixo. O teste simulado cobriu nova tentativa após rejeição, limite do mix, volume/mute e os sete efeitos. Validou também campos, teclas presas, cancelamento de toque e pausa do cronômetro de level up. Build, replays e teste Ruby de sessões passaram.
+- Marco 9.1: Edge headless mediu sinal Web Audio (pico 0,080), silêncio em mute e retorno do som. Confirmou persistência após recarregar, teclado fora do Canvas e pausa/retomada ao trocar de aba. A tela cheia nativa foi recusada no headless; mensagem de recusa e alternância de estado foram verificadas. Validar tela cheia em janela visível e saída de áudio nos aparelhos físicos.
+- Marco 9.1: o relógio do gameplay pausa ao sair da janela ou aba; o prazo de expiração do servidor continua correndo.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
@@ -19,15 +19,42 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
   })
+  const screen = useRef<HTMLElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState('')
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === screen.current)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+
+  async function toggleFullscreen() {
+    const arena = screen.current
+    if (!arena) return
+    setFullscreenError('')
+    try {
+      if (document.fullscreenElement === arena) await document.exitFullscreen()
+      else await arena.requestFullscreen()
+    } catch {
+      setFullscreenError('O navegador não permitiu mudar para tela cheia.')
+    }
+  }
+
   const update = useCallback((next: MatchStatus) => {
     if (next.ended) finish(next)
     else setStatus(next)
   }, [finish])
 
   return (
-    <section className="screen match-screen" aria-labelledby="match-title">
+    <section ref={screen} className="screen match-screen" aria-labelledby="match-title"
+      onPointerUpCapture={() => audio.unlock()} onKeyDownCapture={event => { if (!event.repeat) audio.unlock() }}>
       <div className="screen-top">
-        <h1 id="match-title">Arena</h1>{audioControls}<button type="button" onClick={home}>Menu</button>
+        <h1 id="match-title">Arena</h1>{audioControls}
+        {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
+          aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
+        <button type="button" onClick={home}>Menu</button>
+        {fullscreenError && <span className="fullscreen-feedback" role="status">{fullscreenError}</span>}
       </div>
       <div className="hud" aria-label="Indicadores da partida">
         <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>

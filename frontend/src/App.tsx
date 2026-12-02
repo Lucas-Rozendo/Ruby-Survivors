@@ -4,7 +4,7 @@ import type { Session } from './services/matches'
 import { HomePage } from './pages/HomePage'
 import { MatchPage, RankingPage, ResultPage } from './pages/PreviewPages'
 import type { MatchStatus } from './game/combat'
-import { createGameAudio } from './game/audio'
+import { createGameAudio, readAudioSettings, saveAudioSettings } from './game/audio'
 
 export function App() {
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>('home')
@@ -15,21 +15,21 @@ export function App() {
   const [error, setError] = useState('')
   const busy = useRef(false)
   const [pending, setPending] = useState(false)
-  const [audio] = useState(createGameAudio)
-  const [volume, setVolume] = useState(50)
-  const [muted, setMuted] = useState(false)
+  const [{ volume, muted }, setAudioSettings] = useState(readAudioSettings)
+  const [audio] = useState(() => createGameAudio({ volume, muted }))
   useEffect(() => () => audio.dispose(), [audio])
 
   function changeAudio(value: number, silent: boolean) {
-    setVolume(value)
-    setMuted(silent)
+    const settings = { volume: value, muted: silent }
+    setAudioSettings(settings)
+    saveAudioSettings(settings)
     audio.setVolume(value / 100, silent)
-    if (!silent && value) audio.unlock()
+    if (!silent && value) audio.unlock(muted || volume === 0)
   }
 
   async function play() {
     if (busy.current) return
-    audio.unlock()
+    audio.unlock(true)
     busy.current = true
     setPending(true)
     setError('')
