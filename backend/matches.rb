@@ -15,7 +15,9 @@ class Matches
   RULES = JSON.parse(File.read(File.expand_path('../frontend/src/game/rules.json', __dir__), encoding: 'UTF-8'))
   HZ = RULES.fetch('hz')
   DURATION = RULES.dig('survival', 'duration')
-  TTL = DURATION + 19 * RULES.dig('survival', 'choiceSeconds') + 60
+  MAX_CHOICES = RULES.dig('survival', 'maxLevel') - 1
+  TTL = DURATION + MAX_CHOICES * RULES.dig('survival', 'choiceSeconds') + RULES.dig('survival', 'sessionGrace')
+  MAX_REPLAY_BYTES = 512 * 1024
 
   def initialize(rankings: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seed_source: -> { SecureRandom.random_number(2**32) })
     @rankings = rankings
@@ -53,7 +55,7 @@ class Matches
       invalid unless ticks.is_a?(Integer) && ticks.between?(1, HZ * DURATION)
       invalid if ticks > (@clock.call - session[:start] + 0.1) * HZ
       validate_events(commands, ticks, 3, ticks, true) { |_, x, y| [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } }
-      validate_events(choices, ticks, 2, 19, false) { |_, id| RULES['upgrades'].key?(id) }
+      validate_events(choices, ticks, 2, MAX_CHOICES, false) { |_, id| RULES['upgrades'].key?(id) }
       position = trace(session[:seed], ticks, commands, choices)
       output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
         seed: session[:seed], replay: { ticks: ticks, commands: commands, choices: choices }))
@@ -111,7 +113,7 @@ class Matches
         _, dx, dy = commands[ci]
         ci += 1
       end
-      distance = arena['speed'] * (1 + ranks['boots'] * 0.15) / HZ / [1, Math.hypot(dx, dy)].max
+      distance = arena['speed'] * (1 + ranks['boots'] * arena.fetch('bootsBonus')) / HZ / [1, Math.hypot(dx, dy)].max
       x = (x + dx * distance).clamp(arena['minX'], arena['maxX'])
       y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
       while choices.dig(ui, 0) == tick

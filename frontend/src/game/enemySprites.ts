@@ -41,13 +41,14 @@ export function makeEnemySprites() {
     sprite.width = 24
     sprite.height = 24
     const context = sprite.getContext('2d')!
-    const { pixels, colors } = art[kind === 'golem' ? 'miniboss' : kind]
+    const { pixels, colors } = art[kind === 'golem' ? 'miniboss' : kind === 'elite' ? 'guardian' : kind]
+    const palette = kind === 'elite' ? ['#271322', '#9c3059', '#ffc993', '#f75a84'] : colors
     pixels.forEach((row, y) => Array.from(row).forEach((pixel, x) => {
       if (pixel === '.') return
       const offset = alternate && kind === 'slime' && y < 5 ? 1
         : alternate && kind === 'bat' && (x < 3 || x > 8) ? 4
         : alternate && y > 8 && x < 5 ? -1 : 0
-      context.fillStyle = kind === 'golem' && pixel === '3' ? '#ff315d' : colors[Number(pixel)]
+      context.fillStyle = kind === 'golem' && pixel === '3' ? '#ff315d' : palette[Number(pixel)]
       context.fillRect(x * 2, y * 2 + offset + (24 - pixels.length * 2), 2, 2)
     }))
     return sprite
@@ -56,6 +57,7 @@ export function makeEnemySprites() {
     slime: [make('slime', false), make('slime', true)],
     bat: [make('bat', false), make('bat', true)],
     guardian: [make('guardian', false), make('guardian', true)],
+    elite: [make('elite', false), make('elite', true)],
     cultist: [make('cultist', false), make('cultist', true)],
     miniboss: [make('miniboss', false), make('miniboss', true)],
     golem: [make('golem', false), make('golem', true)],

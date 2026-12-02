@@ -21,17 +21,20 @@ export function paintArena(ctx: CanvasRenderingContext2D, cover = false) {
       ctx.fillStyle = color
       ctx.fill()
     }
-    rect(0, 0, width, height, '#0c101b')
-    for (let row = 0; row < 14; row++) {
-      for (let col = -1; col < 20; col++) {
+    const { width: floorWidth, height: floorHeight } = ctx.canvas
+    const tones = ['#232334', '#2b2939', '#252939', '#303041', '#202333']
+    rect(0, 0, floorWidth, floorHeight, '#0c101b')
+    for (let row = 0; row < Math.ceil(floorHeight / 14); row++) {
+      for (let col = -1; col < Math.ceil(floorWidth / 21); col++) {
         const x = col * 21 + (row % 2) * 10
         const y = row * 14
-        const tones = ['#232334', '#2b2939', '#252939', '#303041', '#202333']
         rect(x, y, 20, 13, tones[((col + 1) * 13 + row * 7) % tones.length])
         rect(x + 1, y + 1, 18, 1, '#383544')
         if ((col + row) % 3 === 0) rect(x + 4, y + 8, 7, 1, '#191b2a')
       }
     }
+    ctx.save()
+    ctx.translate((floorWidth - width) / 2 - (cover ? 0 : 38), (floorHeight - height) / 2 - (cover ? 0 : 9))
     ellipse(230, 101, 111, 70, '#453245')
     ellipse(230, 101, 104, 64, '#221725')
     ellipse(230, 101, 100, 61, '#56192d')
@@ -70,16 +73,20 @@ export function paintArena(ctx: CanvasRenderingContext2D, cover = false) {
       sprite.forEach((row, y) => [...row].forEach((pixel, x) => {
         if (colors[pixel]) rect(220 + x * 2, 83 + y * 2, 2, 2, colors[pixel])
       }))
-    } else {
+    }
+    ctx.restore()
+    if (!cover) {
       ctx.strokeStyle = '#624353'
-      ctx.strokeRect(9.5, 7.5, width - 19, height - 15)
+      ctx.strokeRect(9.5, 7.5, floorWidth - 19, floorHeight - 15)
       ctx.strokeStyle = '#0a0c17'
       ctx.lineWidth = 5
-      ctx.strokeRect(5, 3, width - 10, height - 6)
+      ctx.strokeRect(5, 3, floorWidth - 10, floorHeight - 6)
     }
-    const vignette = ctx.createRadialGradient(220, 89, 64, 220, 89, 222)
+    const cx = cover ? 220 : floorWidth / 2
+    const cy = cover ? 89 : floorHeight / 2
+    const vignette = ctx.createRadialGradient(cx, cy, 64, cx, cy, floorWidth * 222 / width)
     vignette.addColorStop(0, '#080a1300')
     vignette.addColorStop(1, '#080a13ec')
     ctx.fillStyle = vignette
-    ctx.fillRect(0, 0, width, height)
+    ctx.fillRect(0, 0, floorWidth, floorHeight)
 }

@@ -27,9 +27,13 @@ samples.each do |sample|
   path = "/api/partidas/#{id}/finalizar"
   post(client, '/api/partidas/ausente/finalizar', sample, 404)
   post(client, path, sample, 422) # faster than real time
-  now += sample['ticks'] / 60.0
+  now += sample['ticks'] / Matches::HZ.to_f
   post(client, path, sample.merge('commands' => [[0, 2, 0]]), 422)
   post(client, path, sample.merge('choices' => [[1, 'invalid']]), 422)
+  if sample['result']['seconds'] == Matches::DURATION
+    now += 1
+    post(client, path, sample.merge('ticks' => Matches::DURATION * Matches::HZ + 1), 422)
+  end
   post(client, path, sample.merge('ticks' => sample['ticks'] - 1), 422)
   post(client, path, sample.merge('result' => sample['result'].merge('kills' => 10000)), 422)
   check(rankings.list.empty?, 'resultado rejeitado fora do ranking')
@@ -41,4 +45,10 @@ samples.each do |sample|
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
 end
+check(Matches::DURATION == 480 && Matches::TTL == 692, 'duração e prazo oficiais')
+max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, i.even? ? -1 : 1] }
+check(JSON.generate(commands: max_input).bytesize < Matches::MAX_REPLAY_BYTES, 'limite aceita 480 s de comandos')
+client = Rack::MockRequest.new(RubySurvivorsApi)
+oversize = client.post('/api/partidas', 'CONTENT_TYPE' => 'application/json', input: 'x' * (Matches::MAX_REPLAY_BYTES + 1))
+check(oversize.status == 413, 'proteção de tamanho do payload')
 puts 'OK: criação, expiração, inconsistências, pontuação e duplicatas.'

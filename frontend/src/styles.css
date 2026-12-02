@@ -114,7 +114,7 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .shell--playing {
   position: fixed;
   inset: 0 0 auto;
-  width: min(100%, 76rem);
+  width: min(100%, 112rem);
   height: 100vh;
   height: 100dvh;
   padding: max(.3rem, env(safe-area-inset-top)) max(.4rem, env(safe-area-inset-right))

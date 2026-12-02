@@ -28,8 +28,8 @@ class RubySurvivorsApi < Sinatra::Base
   helpers do
     def payload
       halt 415, { error: 'Envie JSON.' }.to_json unless request.media_type == 'application/json'
-      raw = request.body.read(262145) || ''
-      halt 413, { error: 'Registro muito grande.' }.to_json if raw.bytesize > 262144
+      raw = request.body.read(Matches::MAX_REPLAY_BYTES + 1) || ''
+      halt 413, { error: 'Registro muito grande.' }.to_json if raw.bytesize > Matches::MAX_REPLAY_BYTES
       data = JSON.parse(raw, max_nesting: 12)
       halt 422, { error: 'Objeto esperado.' }.to_json unless data.is_a?(Hash)
       data

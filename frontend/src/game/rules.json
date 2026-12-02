@@ -1,154 +1,129 @@
 {
-  "version": 1,
+  "version": 2,
   "hz": 60,
   "arena": {
-    "width": 768,
-    "height": 368,
-    "viewWidth": 648,
-    "viewHeight": 248,
+    "width": 1536,
+    "height": 736,
+    "viewWidth": 738,
+    "viewHeight": 283,
     "minX": 34,
     "minY": 38,
-    "maxX": 734,
-    "maxY": 344,
-    "startX": 460,
-    "startY": 210,
-    "speed": 132
+    "maxX": 1502,
+    "maxY": 712,
+    "startX": 768,
+    "startY": 368,
+    "speed": 132,
+    "bootsBonus": 0.15
   },
   "survival": {
     "health": 100,
     "radius": 9,
     "immunity": 0.85,
-    "duration": 180,
+    "duration": 480,
     "firstSpawn": 1,
-    "enemyLimit": 60,
-    "spawnPadding": 24,
+    "enemyLimit": 96,
+    "spawnPadding": 60,
     "choiceSeconds": 8,
-    "hostileShotLimit": 40
+    "hostileShotLimit": 48,
+    "spawnBand": 210,
+    "maxLevel": 20,
+    "sessionGrace": 60,
+    "repositionAt": 390,
+    "repositionMargin": 145,
+    "repositionCount": 1
   },
   "enemies": {
     "slime": {
       "name": "Ruby Slime",
       "speed": 34,
-      "health": 18,
+      "health": 24,
       "damage": 8,
       "radius": 9
     },
     "bat": {
       "name": "Shadow Bat",
-      "speed": 82,
-      "health": 12,
+      "speed": 77,
+      "health": 21,
       "damage": 11,
       "radius": 8
     },
     "guardian": {
       "name": "Skeleton Guardian",
       "speed": 43,
-      "health": 45,
+      "health": 58,
       "damage": 18,
       "radius": 11
     },
     "cultist": {
       "name": "Crimson Cultist",
       "speed": 46,
-      "health": 48,
+      "health": 52,
       "damage": 12,
       "radius": 10
     },
     "miniboss": {
       "name": "Ruby Golem Menor",
-      "speed": 33,
-      "health": 220,
+      "speed": 48,
+      "health": 285,
       "damage": 15,
       "radius": 16
     },
     "golem": {
       "name": "Ruby Golem",
-      "speed": 39,
-      "health": 620,
-      "damage": 24,
+      "speed": 82,
+      "health": 780,
+      "damage": 30,
       "radius": 24
+    },
+    "elite": {
+      "name": "Crimson Sentinel",
+      "speed": 64,
+      "health": 96,
+      "damage": 23,
+      "radius": 14
     }
   },
   "waves": [
-    {
-      "at": 0,
-      "interval": 1.9,
-      "pool": [
-        "slime"
-      ]
-    },
-    {
-      "at": 15,
-      "interval": 1.45,
-      "pool": [
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 30,
-      "interval": 1,
-      "pool": [
-        "slime",
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 60,
-      "interval": 0.9,
-      "pool": [
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 90,
-      "interval": 0.76,
-      "pool": [
-        "slime",
-        "bat",
-        "guardian",
-        "cultist"
-      ]
-    },
-    {
-      "at": 120,
-      "interval": 0.53,
-      "pool": [
-        "bat",
-        "guardian",
-        "cultist",
-        "slime"
-      ]
-    },
-    {
-      "at": 150,
-      "interval": 0.57,
-      "pool": [
-        "bat",
-        "guardian",
-        "cultist"
-      ]
-    }
+    {"at": 0, "interval": 2.5, "count": 1, "cap": 16, "health": 1, "damage": 1, "speed": 1, "pool": ["slime"]},
+    {"at": 30, "interval": 2, "count": 1, "cap": 24, "health": 1.02, "damage": 1.05, "speed": 1.02, "pool": ["slime", "slime", "bat"]},
+    {"at": 60, "interval": 1.8, "count": 2, "cap": 32, "health": 1.05, "damage": 1.1, "speed": 1.06, "pool": ["slime", "slime", "bat", "guardian"]},
+    {"at": 90, "interval": 1.4, "count": 2, "cap": 44, "health": 1.09, "damage": 1.15, "speed": 1.09, "pool": ["slime", "slime", "bat", "guardian"]},
+    {"at": 135, "interval": 1.25, "count": 2, "cap": 50, "health": 1.13, "damage": 1.22, "speed": 1.13, "pool": ["slime", "bat", "bat", "guardian"]},
+    {"at": 180, "interval": 1.1, "count": 2, "cap": 60, "health": 1.18, "damage": 1.27, "speed": 1.17, "pool": ["slime", "bat", "guardian", "cultist", "cultist", "elite"]},
+    {"at": 225, "interval": 1.3, "count": 3, "cap": 66, "health": 1.23, "damage": 1.32, "speed": 1.22, "pool": ["slime", "bat", "guardian", "cultist", "elite"]},
+    {"at": 270, "interval": 1, "count": 3, "cap": 74, "health": 1.27, "damage": 1.4, "speed": 1.25, "pool": ["slime", "bat", "bat", "guardian", "cultist", "elite"]},
+    {"at": 315, "interval": 0.85, "count": 3, "cap": 80, "health": 1.32, "damage": 1.47, "speed": 1.29, "pool": ["slime", "bat", "guardian", "cultist", "elite"]},
+    {"at": 360, "interval": 0.7, "count": 3, "cap": 86, "health": 1.37, "damage": 1.54, "speed": 1.34, "pool": ["bat", "bat", "guardian", "cultist", "elite", "elite"]},
+    {"at": 390, "interval": 0.8, "count": 4, "cap": 90, "health": 1.42, "damage": 1.61, "speed": 1.38, "pool": ["bat", "guardian", "cultist", "cultist", "elite", "elite"]},
+    {"at": 420, "interval": 0.65, "count": 4, "cap": 96, "health": 1.48, "damage": 1.68, "speed": 1.43, "pool": ["bat", "bat", "guardian", "cultist", "cultist", "elite", "elite"]},
+    {"at": 450, "interval": 0.55, "count": 5, "cap": 96, "health": 1.53, "damage": 1.75, "speed": 1.48, "pool": ["bat", "bat", "guardian", "cultist", "elite", "elite"]}
   ],
   "bosses": [
     {
-      "at": 60,
+      "at": 180,
       "kind": "miniboss"
     },
     {
-      "at": 150,
+      "at": 270,
+      "kind": "miniboss"
+    },
+    {
+      "at": 360,
+      "kind": "miniboss"
+    },
+    {
+      "at": 420,
       "kind": "golem"
     }
   ],
   "attacks": {
     "cultist": {
-      "range": 155,
-      "interval": 2.25,
-      "speed": 112,
+      "range": 165,
+      "interval": 1.85,
+      "speed": 134,
       "lifetime": 2.5,
-      "damage": 10
+      "damage": 10,
+      "windup": 0.36
     },
     "miniboss": {
       "range": 100,
@@ -159,10 +134,10 @@
     },
     "golem": {
       "range": 145,
-      "radius": 62,
-      "windup": 1.15,
-      "interval": 3.5,
-      "damage": 25
+      "radius": 68,
+      "windup": 1.05,
+      "interval": 2.8,
+      "damage": 29
     }
   },
   "upgrades": {

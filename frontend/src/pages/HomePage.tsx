@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
+import { survivalConfig } from '../game/survival'
 
 type Props = {
   player: string
@@ -40,7 +41,7 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas no teclado, ou arraste o joystick na tela.</p>
         <p>O mago ataca automaticamente o inimigo mais próximo. Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
-        <p>Evite o contato com os inimigos e sobreviva por até três minutos.</p>
+        <p>Evite o contato com os inimigos e sobreviva por até {survivalConfig.duration / 60} minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>
     </>

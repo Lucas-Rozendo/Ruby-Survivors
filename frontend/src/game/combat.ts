@@ -1,6 +1,6 @@
 import rules from './rules.json'
 import type { Vector } from './movement'
-import { createRandom, enemiesConfig, isBoss, survivalConfig } from './survival'
+import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
 
 export const upgrades = rules.upgrades
@@ -23,7 +23,7 @@ const shotSpeed = 350
 const castInterval = 0.82
 const xpForLevel = (level: number) => level + 2
 // At level 20, even a player who stacks upgrades still gets three choices.
-const maxLevel = 20
+const { maxLevel } = survivalConfig
 const limits = { effects: 64, crystals: 250, shots: 24 }
 
 export function createCombat(seed: number) {
@@ -58,10 +58,10 @@ export function activeBoss(survival: Survival) {
 export function matchStatus(combat: Progress, survival: Survival,
   choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
   const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
-    maxHealth: enemiesConfig[enemy.kind].health } : null
+    maxHealth: enemy.maxHealth } : null
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
-    seconds: Math.floor(survival.elapsed), kills: combat.kills, level: combat.level,
+    seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
     xp: combat.xp, xpNeeded: xpForLevel(combat.level),
     offers: combat.offers.map(id => ({ id, rank: combat.ranks[id] })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
@@ -114,7 +114,8 @@ function hit(combat: Progress, enemies: Enemy[], index: number, power: number) {
   combat.kills++
   if (isBoss(enemy.kind)) combat.bossesDefeated++
   if (combat.crystals.length >= limits.crystals) combat.crystals.shift()
-  const xp = isBoss(enemy.kind) ? 8 : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
+  const xp = isBoss(enemy.kind) ? 8 : enemy.kind === 'elite' ? 3
+    : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
   combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   effect(combat, enemy, 'kill', 0.42, power)
 }

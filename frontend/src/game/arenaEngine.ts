@@ -1,18 +1,16 @@
-import { clamp } from './movement'
-import { advance, choose, createMatch } from './match'
+import { advance, cameraView, choose, createMatch } from './match'
 import type { Replay } from './match'
 import rules from './rules.json'
 import type { MovementInput } from './movement'
-import { height, paintArena, width } from './paintArena'
+import { paintArena } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
-import { enemiesConfig, isBoss, survivalConfig } from './survival'
+import { elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import { activeBoss, matchStatus, orbitPositions } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
 import type { GameAudio } from './audio'
 
 const step = 1 / rules.hz
 const frameSize = 48
-const map = { x: width * 2, y: height * 2 }
 const sparks = Array.from({ length: 4 }, (_, i) => {
   const angle = Math.PI / 4 + i * Math.PI / 2
   return [Math.cos(angle), Math.sin(angle)]
@@ -33,8 +31,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   if (!context) throw new Error('Canvas 2D indisponível')
   if (!assets) {
     const background = document.createElement('canvas')
-    background.width = width
-    background.height = height
+    background.width = rules.arena.width / 2
+    background.height = rules.arena.height / 2
     const terrain = background.getContext('2d')
     if (!terrain) throw new Error('Canvas 2D indisponível')
     paintArena(terrain)
@@ -74,14 +72,6 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
 
-  function viewport(x: number, y: number) {
-    return {
-      x: Math.round(clamp(x - canvas.width / 2, 0, map.x - canvas.width)),
-      y: Math.round(clamp(y - canvas.height / 2, 0, map.y - canvas.height)),
-      width: canvas.width, height: canvas.height,
-    }
-  }
-
   function update() {
     const { cooldown, kills, collected, level } = combat
     const immunity = survival.immunity
@@ -112,7 +102,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   function render(blend: number) {
     const x = Math.round(previous.x + (position.x - previous.x) * blend)
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
-    const { x: cameraX, y: cameraY, width: viewWidth, height: viewHeight } = viewport(x, y)
+    const { x: cameraX, y: cameraY, width: viewWidth, height: viewHeight } = cameraView(x, y, canvas.width, canvas.height)
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
@@ -152,7 +142,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
       const enemyY = Math.round(enemy.y - cameraY)
-      const size = enemy.kind === 'golem' ? 56 : isBoss(enemy.kind) ? 36 : 24
+      const size = enemy.kind === 'golem' ? 56 : isBoss(enemy.kind) ? 36 : enemy.kind === 'elite' ? 30 : 24
       if (enemyX < -size || enemyX > viewWidth + size || enemyY < -size || enemyY > viewHeight + size) continue
       const pace = enemy.kind === 'bat' ? 11 : 5
       const frame = Math.floor((survival.elapsed + enemy.phase) * pace) % 2
@@ -161,6 +151,10 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
       ctx.scale(enemy.facing, 1)
       ctx.drawImage(sprites[enemy.kind][frame], -size / 2, Math.round(-size * 20 / 24), size, size)
       ctx.restore()
+      if (enemy.castAt !== undefined) {
+        const remaining = enemy.castAt - survival.elapsed
+        crystal(enemy.x, enemy.y - 20, remaining < 0.15 ? 5 : 3, '#fbd3ff')
+      }
     }
 
     const screenX = x - cameraX
@@ -277,7 +271,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     if (combat.offers.length) choiceDeadline = performance.now() + survivalConfig.choiceSeconds * 1000
     const boss = activeBoss(survival)
     if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
-      || reported.health !== survival.health || reported.seconds !== Math.floor(survival.elapsed)
+      || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
       || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
       || (boss && reported.boss?.health !== Math.ceil(boss.health))) {
       reported = matchStatus(combat, survival, survivalConfig.choiceSeconds, boss)
