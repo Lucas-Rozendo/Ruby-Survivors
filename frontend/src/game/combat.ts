@@ -1,5 +1,7 @@
 import rules from './rules.json'
 import { aimAngle } from './aim'
+import { classes, specialCost } from './classes'
+import type { ClassId } from './classes'
 import type { Vector } from './movement'
 import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
@@ -7,27 +9,36 @@ import type { Enemy, Survival, SurvivalStatus } from './survival'
 export const upgrades = rules.upgrades
 
 export type Upgrade = keyof typeof upgrades
-type Shot = Vector & { vx: number; vy: number; life: number; remaining: number; damage: number }
+type Shot = Vector & { vx: number; vy: number; life: number; remaining: number; damage: number; burst?: WeakSet<Enemy> }
 type Crystal = Vector & { xp: number }
-type Effect = Vector & { kind: 'hit' | 'kill' | 'collect' | 'level'; life: number; duration: number; damage?: number }
+type Effect = Vector & {
+  kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'storm' | 'whirlwind'
+  life: number; duration: number; damage?: number; radius?: number; angle?: number
+}
 type Progress = ReturnType<typeof createCombat>
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
   offers: { id: Upgrade; rank: number }[]
   bossesDefeated: number
+  classId: ClassId
+  specialCharge: number
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
 }
 
-const { damage, shotSpeed, castInterval, shotRange, shotLifetime, rangeBonus } = rules.combat
-export const attackPeriod = (rank: number) => castInterval * (1 - rank * 0.12)
+const { shotSpeed, shotLifetime, rangeBonus, eliteEnergy, bossEnergy } = rules.combat
+const knight = classes.knight
+export const swordArc = knight.arcDegrees * Math.PI / 180
+export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
+  classes[classId].attackInterval * (1 - rank * 0.12)
 const xpForLevel = (level: number) => level + 2
 // At level 20, even a player who stacks upgrades still gets three choices.
 const { maxLevel } = survivalConfig
-const limits = { effects: 64, crystals: 250, shots: 24 }
+const limits = { effects: 64, crystals: 250, shots: 36 }
 
-export function createCombat(seed: number) {
+export function createCombat(seed: number, classId: ClassId = 'mage') {
   return {
+    classId,
     random: createRandom(seed ^ 0x9e3779b9),
     ranks: { power: 0, boots: 0, cast: 0, vitality: 0, regen: 0, magnet: 0, double: 0, range: 0, orbit: 0 },
     shots: [] as Shot[],
@@ -41,8 +52,11 @@ export function createCombat(seed: number) {
     kills: 0,
     bossesDefeated: 0,
     cooldown: 0,
+    swing: null as { aim: number; started: number; struck: boolean } | null,
+    specialCharge: 0,
+    specialUses: 0,
     healing: 0,
-    maxHealth: Number(survivalConfig.health),
+    maxHealth: Number(classes[classId].health),
   }
 }
 
@@ -65,12 +79,14 @@ export function matchStatus(combat: Progress, survival: Survival,
     xp: combat.xp, xpNeeded: xpForLevel(combat.level),
     offers: combat.offers.map(id => ({ id, rank: combat.ranks[id] })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
+    classId: combat.classId, specialCharge: combat.specialCharge,
   }
 }
 
-function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number, damage?: number) {
+function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number,
+  details?: Pick<Effect, 'damage' | 'radius' | 'angle'>) {
   if (combat.effects.length >= limits.effects) combat.effects.shift()
-  combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, damage })
+  combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, ...details })
 }
 
 function offerLevel(combat: Progress, player: Vector) {
@@ -79,7 +95,8 @@ function offerLevel(combat: Progress, player: Vector) {
   combat.xp -= needed
   combat.level++
   if (combat.level === maxLevel) combat.xp = Math.min(combat.xp, xpForLevel(maxLevel))
-  const pool = (Object.keys(upgrades) as Upgrade[]).filter(id => combat.ranks[id] < upgrades[id].max)
+  const excluded: readonly string[] = classes[combat.classId].excludedUpgrades
+  const pool = (Object.keys(upgrades) as Upgrade[]).filter(id => combat.ranks[id] < upgrades[id].max && !excluded.includes(id))
   combat.offers = Array.from({ length: 3 }, () => pool.splice(Math.floor(combat.random() * pool.length), 1)[0])
   effect(combat, player, 'level', 0.65)
 }
@@ -103,21 +120,23 @@ export function orbitPositions(combat: Progress, player: Vector, time: number) {
   })
 }
 
-function hit(combat: Progress, enemies: Enemy[], index: number, power: number) {
+function hit(combat: Progress, enemies: Enemy[], index: number, power: number, charge = true) {
   const enemy = enemies[index]
   enemy.health -= power
   if (enemy.health > 0) {
-    effect(combat, enemy, 'hit', 0.42, power)
+    effect(combat, enemy, 'hit', 0.42, { damage: power })
     return
   }
   enemies.splice(index, 1)
   combat.kills++
   if (isBoss(enemy.kind)) combat.bossesDefeated++
+  if (charge) combat.specialCharge = Math.min(specialCost, combat.specialCharge +
+    (isBoss(enemy.kind) ? bossEnergy : enemy.kind === 'elite' ? eliteEnergy : 1))
   if (combat.crystals.length >= limits.crystals) combat.crystals.shift()
   const xp = isBoss(enemy.kind) ? 8 : enemy.kind === 'elite' ? 3
     : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
   combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
-  effect(combat, enemy, 'kill', 0.42, power)
+  effect(combat, enemy, 'kill', 0.42, { damage: power })
 }
 
 function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: Enemy[]) {
@@ -127,6 +146,7 @@ function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: 
   let closest = Infinity
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i]
+    if (shot.burst?.has(enemy)) continue
     const radius = enemiesConfig[enemy.kind].radius + 4
     const dx = enemy.x - x
     const dy = enemy.y - y
@@ -144,13 +164,62 @@ function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: 
   return target
 }
 
-export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number, aim: number, firing: boolean) {
+function strikeArea(combat: Progress, player: Vector, enemies: Enemy[], radius: number, power: number, angle?: number) {
+  const ux = angle === undefined ? 0 : Math.cos(angle)
+  const uy = angle === undefined ? 0 : Math.sin(angle)
+  const threshold = Math.cos(swordArc / 2)
+  for (let index = enemies.length - 1; index >= 0; index--) {
+    const dx = enemies[index].x - player.x
+    const dy = enemies[index].y - player.y
+    const distance = dx * dx + dy * dy
+    if (distance > radius * radius || (angle !== undefined && dx * ux + dy * uy < Math.sqrt(distance) * threshold)) continue
+    hit(combat, enemies, index, power, angle !== undefined)
+  }
+}
+
+export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number,
+  aim: number, firing: boolean, special = false) {
   if (combat.offers.length || survival.ended) return
   const { ranks, shots, crystals, effects } = combat
   const { enemies, elapsed } = survival
-  const power = damage * (1 + ranks.power * 0.25)
+  const classRule = classes[combat.classId]
+  const powerScale = 1 + ranks.power * 0.25
+  const power = classRule.damage * powerScale
+  const range = classRule.range * (1 + ranks.range * rangeBonus)
   combat.cooldown = Math.max(0, combat.cooldown - dt)
-  if (combat.cooldown === 0 && firing && shots.length < limits.shots) {
+  if (special && combat.specialCharge === specialCost) {
+    combat.specialCharge = 0
+    combat.specialUses++
+    combat.swing = null
+    combat.cooldown = Math.max(combat.cooldown, classRule.specialLock)
+    const specialPower = classRule.specialDamage * powerScale
+    if (combat.classId === 'knight') {
+      strikeArea(combat, player, enemies, classRule.specialRange, specialPower)
+      effect(combat, player, 'whirlwind', 0.42, { radius: classRule.specialRange })
+    } else {
+      const count = classes.mage.specialShots
+      if (shots.length + count > limits.shots) shots.splice(0, shots.length + count - limits.shots)
+      const burst = new WeakSet<Enemy>()
+      const direction = aimAngle(aim)
+      for (let i = 0; i < count; i++) {
+        const angle = direction + Math.PI * 2 * i / count
+        shots.push({ ...player, vx: Math.cos(angle) * shotSpeed, vy: Math.sin(angle) * shotSpeed,
+          life: shotLifetime, remaining: classRule.specialRange, damage: specialPower, burst })
+      }
+      effect(combat, player, 'storm', 0.4, { radius: 43 })
+    }
+  }
+  if (combat.swing && !combat.swing.struck && elapsed + 1e-8 >= combat.swing.started + knight.windup) {
+    combat.swing.struck = true
+    const angle = aimAngle(combat.swing.aim)
+    strikeArea(combat, player, enemies, range, power, angle)
+    effect(combat, player, 'slash', knight.swingDuration, { radius: range, angle })
+  }
+  if (combat.cooldown === 0) combat.swing = null
+  if (combat.cooldown === 0 && firing && combat.classId === 'knight') {
+    combat.swing = { aim, started: elapsed, struck: false }
+    combat.cooldown = attackPeriod(ranks.cast, combat.classId)
+  } else if (combat.cooldown === 0 && firing && shots.length < limits.shots - classes.mage.specialShots) {
     const angle = aimAngle(aim)
     const vx = Math.cos(angle)
     const vy = Math.sin(angle)
@@ -159,9 +228,9 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       const offset = (i - (count - 1) / 2) * 7
       shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
         vx: vx * shotSpeed, vy: vy * shotSpeed, life: shotLifetime,
-        remaining: shotRange * (1 + ranks.range * rangeBonus), damage: power })
+        remaining: range, damage: power })
     }
-    combat.cooldown = attackPeriod(ranks.cast)
+    combat.cooldown = attackPeriod(ranks.cast, combat.classId)
   }
 
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -172,7 +241,10 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     shot.y += shot.vy * travel / shotSpeed
     shot.life -= dt
     shot.remaining -= travel
-    if (target >= 0) hit(combat, enemies, target, shot.damage)
+    if (target >= 0) {
+      shot.burst?.add(enemies[target])
+      hit(combat, enemies, target, shot.damage, !shot.burst)
+    }
     if (target >= 0 || shot.life <= 0 || shot.remaining <= 0 || shot.x < 0 || shot.y < 0
       || shot.x > rules.arena.width || shot.y > rules.arena.height) shots.splice(i, 1)
   }

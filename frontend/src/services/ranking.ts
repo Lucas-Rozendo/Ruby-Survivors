@@ -1,3 +1,5 @@
+import type { ClassId } from '../game/classes'
+
 export type RankingEntry = {
   position: number
   name: string
@@ -6,6 +8,7 @@ export type RankingEntry = {
   kills: number
   level: number
   bosses: number
+  classId: ClassId
 }
 
 export async function loadRanking(signal?: AbortSignal): Promise<RankingEntry[]> {

@@ -26,20 +26,21 @@ class Matches
     @clock, @sessions, @lock, @worker = clock, {}, Mutex.new, Mutex.new
   end
 
-  def start(player, token = nil)
+  def start(player, token = nil, class_id = 'mage')
     name = player.is_a?(String) ? player.strip.gsub(/\s+/, ' ') : ''
     unless name.size.between?(1, 24) && name.bytesize <= 72 && !name.match?(/[[:cntrl:]]/)
       raise MatchError.new(422, 'Nome inválido.')
     end
     token ||= SecureRandom.hex(24)
     raise MatchError.new(422, 'Token inválido.') unless token.is_a?(String) && token.match?(/\A[A-Za-z0-9_-]{16,64}\z/)
+    raise MatchError.new(422, 'Classe inválida.') unless RULES.fetch('classes').key?(class_id)
     @lock.synchronize do
       now = @clock.call
       @sessions.delete_if { |_, session| now - session[:start] >= TTL }
       raise MatchError.new(503, 'Arena ocupada.') if @sessions.size >= 2048
       id, seed = SecureRandom.hex(16), @seed_source.call
-      @sessions[id] = { start: now, seed: seed, player: name, token: token, done: false }
-      { id: id, seed: seed, token: token, config: RULES, expires_in: TTL }
+      @sessions[id] = { start: now, seed: seed, player: name, token: token, class_id: class_id, done: false }
+      { id: id, seed: seed, token: token, classId: class_id, config: RULES, expires_in: TTL }
     end
   end
 
@@ -55,15 +56,15 @@ class Matches
       ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
       invalid unless ticks.is_a?(Integer) && ticks.between?(1, HZ * DURATION)
       invalid if ticks > (@clock.call - session[:start] + 0.1) * HZ
-      validate_events(commands, ticks, 5, ticks, true) do |_, x, y, aim, firing|
+      validate_events(commands, ticks, 6, ticks, true) do |_, x, y, aim, firing, special|
         [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } &&
           aim.is_a?(Integer) && aim.between?(0, AIM_STEPS - 1) &&
-          firing.is_a?(Integer) && firing.between?(0, 1)
+          [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
       end
       validate_events(choices, ticks, 2, MAX_CHOICES, false) { |_, id| RULES['upgrades'].key?(id) }
-      position = trace(session[:seed], ticks, commands, choices)
+      position = trace(session[:seed], session[:class_id], ticks, commands, choices)
       output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
-        seed: session[:seed], replay: { ticks: ticks, commands: commands, choices: choices }))
+        seed: session[:seed], classId: session[:class_id], replay: { ticks: ticks, commands: commands, choices: choices }))
       raise MatchError.new(503, 'Validador indisponível.') unless status.success?
       result = JSON.parse(output) or invalid
       invalid unless result['level'] == choices.size + 1
@@ -106,10 +107,11 @@ class Matches
   end
 
   # Replay keyboard transitions, seeded upgrade draws (Mulberry32) and movement independently.
-  def trace(seed, ticks, commands, choices)
+  def trace(seed, class_id, ticks, commands, choices)
     arena = RULES['arena']
     x, y = arena.values_at('startX', 'startY')
     ranks = RULES['upgrades'].keys.to_h { |id| [id, 0] }
+    excluded = RULES.fetch('classes').fetch(class_id).fetch('excludedUpgrades')
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
     ci = ui = dx = dy = 0
@@ -122,7 +124,7 @@ class Matches
       x = (x + dx * distance).clamp(arena['minX'], arena['maxX'])
       y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
       while choices.dig(ui, 0) == tick
-        pool = ranks.keys.select { |id| ranks[id] < RULES['upgrades'][id]['max'] }
+        pool = ranks.keys.select { |id| ranks[id] < RULES['upgrades'][id]['max'] && !excluded.include?(id) }
         offers = Array.new(3) do
           state = (state + 0x6d2b79f5) & mask
           v = ((state ^ (state >> 15)) * (state | 1)) & mask

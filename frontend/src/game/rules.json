@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -142,12 +142,48 @@
   },
   "combat": {
     "aimSteps": 64,
-    "damage": 18,
     "shotSpeed": 330,
-    "shotRange": 180,
     "shotLifetime": 0.9,
-    "castInterval": 0.62,
-    "rangeBonus": 0.18
+    "rangeBonus": 0.18,
+    "specialCost": 25,
+    "eliteEnergy": 3,
+    "bossEnergy": 5
+  },
+  "classes": {
+    "mage": {
+      "name": "Ruby Mage",
+      "weapon": "Cajado de rubi",
+      "description": "Mantenha distância e acerte as brechas com magia direcional.",
+      "special": "Ruby Storm",
+      "specialDescription": "Dispara doze projéteis de rubi em todas as direções.",
+      "health": 100,
+      "range": 180,
+      "damage": 18,
+      "attackInterval": 0.62,
+      "specialDamage": 34,
+      "specialRange": 150,
+      "specialShots": 12,
+      "specialLock": 0.35,
+      "excludedUpgrades": []
+    },
+    "knight": {
+      "name": "Crimson Knight",
+      "weapon": "Espada carmesim",
+      "description": "Aproxime-se e abra caminho com golpes que atingem vários inimigos.",
+      "special": "Crimson Whirlwind",
+      "specialDescription": "Gira a espada para atingir os inimigos ao redor.",
+      "health": 140,
+      "range": 72,
+      "damage": 20,
+      "attackInterval": 0.65,
+      "windup": 0.13,
+      "swingDuration": 0.13,
+      "arcDegrees": 132,
+      "specialDamage": 46,
+      "specialRange": 105,
+      "specialLock": 0.48,
+      "excludedUpgrades": ["double"]
+    }
   },
   "upgrades": {
     "power": {
@@ -164,7 +200,7 @@
     },
     "cast": {
       "name": "Rapid Cast",
-      "description": "−12% do intervalo base",
+      "description": "−12% do intervalo base entre ataques",
       "max": 4,
       "color": "#cfa4fd"
     },
@@ -194,7 +230,7 @@
     },
     "range": {
       "name": "Ruby Reach",
-      "description": "+18% de alcance base dos disparos",
+      "description": "+18% de alcance base da arma",
       "max": 3,
       "color": "#d8adfa"
     },

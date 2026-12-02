@@ -47,7 +47,7 @@ class RubySurvivorsApi < Sinatra::Base
 
   post '/api/partidas' do
     data = payload
-    result = settings.matches.start(data['player'], data['token'])
+    result = settings.matches.start(data['player'], data['token'], data.fetch('classId', 'mage'))
     status 201
     result.to_json
   rescue MatchError => e

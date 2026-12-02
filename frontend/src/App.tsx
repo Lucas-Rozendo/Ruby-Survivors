@@ -5,10 +5,12 @@ import { HomePage } from './pages/HomePage'
 import { MatchPage, RankingPage, ResultPage } from './pages/PreviewPages'
 import type { MatchStatus } from './game/combat'
 import { createGameAudio, readAudioSettings, saveAudioSettings } from './game/audio'
+import type { ClassId } from './game/classes'
 
 export function App() {
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>('home')
   const [player, setPlayer] = useState('')
+  const [classId, setClassId] = useState<ClassId>('mage')
   const [result, setResult] = useState<MatchStatus | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [score, setScore] = useState<number | null>(null)
@@ -34,7 +36,7 @@ export function App() {
     setPending(true)
     setError('')
     try {
-      setSession(await openMatch(player))
+      setSession(await openMatch(player, classId))
       setScore(null)
       setScreen('match')
     } catch (err) { setError(err instanceof Error ? err.message : 'API indisponível.') }
@@ -63,6 +65,7 @@ export function App() {
       {pending && <p role="status">{screen === 'result' ? 'Validando partida…' : 'Abrindo partida…'}</p>}
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
+        classId={classId} setClassId={setClassId}
         play={play} ranking={() => setScreen('ranking')} />}
       {screen === 'match' && session && <MatchPage session={session} player={player} finish={finish} home={home}
         audio={audio} audioControls={<div className="audio-controls">

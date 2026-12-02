@@ -1,15 +1,20 @@
 import { useRef } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
 import { survivalConfig } from '../game/survival'
+import { classes, specialCost } from '../game/classes'
+import type { ClassId } from '../game/classes'
+import { ClassPortrait } from '../components/ClassPortrait'
 
 type Props = {
   player: string
   setPlayer: (name: string) => void
   play: () => void
   ranking: () => void
+  classId: ClassId
+  setClassId: (classId: ClassId) => void
 }
 
-export function HomePage({ player, setPlayer, play, ranking }: Props) {
+export function HomePage({ player, setPlayer, play, ranking, classId, setClassId }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
 
   return (
@@ -31,6 +36,28 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
           <input required maxLength={24} pattern={'.*\\S.*'} value={player}
             onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
         </label>
+        <fieldset className="class-picker">
+          <legend>Escolha a classe</legend>
+          <div className="class-grid">
+            {(Object.keys(classes) as ClassId[]).map(id => {
+              const character = classes[id]
+              return (
+                <label className="class-option" key={id}>
+                  <input type="radio" name="classId" value={id} checked={classId === id} onChange={() => setClassId(id)} />
+                  <div className="class-card">
+                    <div className="class-card-heading">
+                      <ClassPortrait classId={id} />
+                      <div><strong>{character.name}</strong><small>{character.weapon}</small></div>
+                    </div>
+                    <small>{character.health} HP · {character.damage} de dano · {id === 'mage' ? 'Longo alcance' : 'Corpo a corpo'}</small>
+                    <p>{character.description}</p>
+                    <p><strong>{character.special}</strong><small>{character.specialDescription}</small></p>
+                  </div>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
         <button className="primary" type="submit">Jogar</button>
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
@@ -40,7 +67,8 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas no teclado, ou arraste o joystick na tela.</p>
-        <p>No computador, mire com o mouse e segure o botão esquerdo para disparar. No celular, use o joystick direito para mirar e disparar, ou toque em Atacar para usar a última mira.</p>
+        <p>No computador, mire com o mouse e segure o botão esquerdo para atacar. No celular, use o joystick direito para mirar e atacar, ou toque em Atacar para usar a última mira.</p>
+        <p>Abates comuns carregam 1 de {specialCost} pontos de energia. Elites e chefões carregam mais. Com a barra cheia, pressione Espaço ou toque em Especial. Abates do próprio especial não devolvem carga.</p>
         <p>Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
         <p>Evite o contato com os inimigos e sobreviva por até {survivalConfig.duration / 60} minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>

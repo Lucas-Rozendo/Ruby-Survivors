@@ -7,6 +7,7 @@ import type { MatchStatus } from '../game/combat'
 import type { GameAudio } from '../game/audio'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
+import { classes, specialCost } from '../game/classes'
 
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
@@ -15,9 +16,10 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>({
-    health: survivalConfig.health, maxHealth: survivalConfig.health, seconds: 0,
+    health: classes[session.classId].health, maxHealth: classes[session.classId].health, seconds: 0,
     ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
+    classId: session.classId, specialCharge: 0,
   })
   const screen = useRef<HTMLElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -63,9 +65,14 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         <div><label htmlFor="xp">XP <strong>{status.xp}/{status.xpNeeded}</strong></label>
           <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
+        <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
+          <label htmlFor="special-charge"><span>{classes[session.classId].special}</span>
+            <strong>{status.specialCharge === specialCost ? 'Pronto' : `${status.specialCharge}/${specialCost}`}</strong></label>
+          <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
+        </div>
       </div>
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
-        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} />
+        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
     </section>
   )
 }
@@ -75,7 +82,7 @@ export function ResultPage({ player, result, score, home, retry, ranking }: { pl
     <section className="screen result" aria-labelledby="result-title">
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
-      <p>{player.trim()}</p>
+      <p>{player.trim()} · {classes[result.classId].name}</p>
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>
       {score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
       <dl className="stats">
@@ -129,7 +136,7 @@ export function RankingPage({ home }: { home: () => void }) {
       {!loading && !error && rows.length === 0 && <p className="ranking-empty">Nenhum resultado oficial registrado.</p>}
       {podium.length > 0 && <div className="podium">
         {podium.map(entry => <article key={entry.position} className={`rank-${entry.position}`}>
-          <span>#{entry.position}</span><strong>{entry.name}</strong>
+          <span>#{entry.position}</span><strong>{entry.name}</strong><small>{classes[entry.classId]?.name ?? '—'}</small>
           <b>{entry.score.toLocaleString('pt-BR')}</b>
           <small>{formatTime(entry.seconds)} · {entry.kills} abates</small>
         </article>)}
@@ -138,7 +145,8 @@ export function RankingPage({ home }: { home: () => void }) {
         <caption>Demais sobreviventes</caption>
         <thead><tr><th scope="col">Pos.</th><th scope="col">Sobrevivente</th><th scope="col">Tempo</th><th scope="col">Abates</th><th scope="col">Pontos</th></tr></thead>
         <tbody>{remaining.map(entry => (
-          <tr key={entry.position}><td>{String(entry.position).padStart(2, '0')}</td><th scope="row">{entry.name}</th>
+          <tr key={entry.position}><td>{String(entry.position).padStart(2, '0')}</td>
+            <th scope="row">{entry.name}<small className="ranking-class">{classes[entry.classId]?.name ?? '—'}</small></th>
             <td>{formatTime(entry.seconds)}</td><td>{entry.kills}</td><td>{entry.score.toLocaleString('pt-BR')}</td></tr>
         ))}</tbody>
       </table>}

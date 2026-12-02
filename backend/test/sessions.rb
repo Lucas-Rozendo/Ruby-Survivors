@@ -20,19 +20,26 @@ samples.each do |sample|
   RubySurvivorsApi.set :limiter, RateLimiter.new(clock: -> { now })
   RubySurvivorsApi.set :matches, Matches.new(rankings: rankings, clock: -> { now }, seed_source: -> { sample.fetch('seed') })
   client = Rack::MockRequest.new(RubySurvivorsApi)
-  open = -> { post(client, '/api/partidas', { player: 'Mago', token: 'player_token_123456' }, 201)['id'] }
+  class_id = sample.fetch('result').fetch('classId')
+  open = lambda do
+    session = post(client, '/api/partidas', { player: 'Jogador', token: 'player_token_123456', classId: class_id }, 201)
+    check(session['classId'] == class_id, 'classe vinculada à sessão')
+    session['id']
+  end
   post(client, '/api/partidas', { player: '' }, 422)
   post(client, '/api/partidas', { player: 'Mago', token: 'curto' }, 422)
+  post(client, '/api/partidas', { player: 'Mago', classId: 'inválida' }, 422)
   id = open.call
   path = "/api/partidas/#{id}/finalizar"
   post(client, '/api/partidas/ausente/finalizar', sample, 404)
   post(client, path, sample, 422) # faster than real time
   now += sample['ticks'] / Matches::HZ.to_f
-  post(client, path, sample.merge('commands' => [[1, 2, 0, 0, 1]]), 422)
-  post(client, path, sample.merge('commands' => [[1, 0, 0, Matches::AIM_STEPS, 1]]), 422)
-  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 2]]), 422)
-  if sample['result']['health'].zero?
-    redirected = sample.fetch('commands').map { |tick, x, y, aim, firing| [tick, x, y, (aim + Matches::AIM_STEPS / 2) % Matches::AIM_STEPS, firing] }
+  post(client, path, sample.merge('commands' => [[1, 2, 0, 0, 1, 0]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, Matches::AIM_STEPS, 1, 0]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 2, 0]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 1, 2]]), 422)
+  if sample['result']['health'].zero? && class_id == 'mage'
+    redirected = sample.fetch('commands').map { |tick, x, y, aim, firing, special| [tick, x, y, (aim + Matches::AIM_STEPS / 2) % Matches::AIM_STEPS, firing, special] }
     post(client, path, sample.merge('commands' => redirected), 422)
   end
   post(client, path, sample.merge('choices' => [[1, 'invalid']]), 422)
@@ -42,17 +49,23 @@ samples.each do |sample|
   end
   post(client, path, sample.merge('ticks' => sample['ticks'] - 1), 422)
   post(client, path, sample.merge('result' => sample['result'].merge('kills' => 10000)), 422)
+  if class_id == 'knight'
+    post(client, path, sample.merge('classId' => 'mage', 'result' => sample['result'].merge('classId' => 'mage')), 422)
+    first_tick = sample.fetch('choices').first.fetch(0)
+    post(client, path, sample.merge('choices' => [[first_tick, 'double']]), 422)
+  end
   check(rankings.list.empty?, 'resultado rejeitado fora do ranking')
   answer = post(client, path, sample.merge('score' => 999999), 200)
   check(answer == sample.fetch('result').merge('score' => sample.fetch('score')), 'pontuação oficial')
   check(rankings.list.one? && rankings.list.first[:score] == sample.fetch('score'), 'resultado aceito no ranking')
+  check(rankings.list.first[:classId] == class_id, 'classe do ranking')
   post(client, path, sample, 409)
   expired = open.call
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
 end
 check(Matches::DURATION == 480 && Matches::TTL == 692, 'duração e prazo oficiais')
-max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2] }
+max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2, 1] }
 check(JSON.generate(commands: max_input).bytesize < Matches::MAX_REPLAY_BYTES, 'limite aceita 480 s de comandos')
 client = Rack::MockRequest.new(RubySurvivorsApi)
 oversize = client.post('/api/partidas', 'CONTENT_TYPE' => 'application/json', input: 'x' * (Matches::MAX_REPLAY_BYTES + 1))

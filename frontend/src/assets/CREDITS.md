@@ -7,6 +7,8 @@
 - Crimson Cultist e Ruby Golem: pixel art original do Marco 6 em `src/game/enemySprites.ts`.
 - O projeto pode usar e adaptar esses recursos. Nenhum sprite de terceiros foi incorporado.
 
+- Crimson Knight: sprites e espada originais desenhados em Canvas em `src/game/knightSprites.ts`.
+
 ## Efeitos sonoros
 
 As cinco vinhetas são originais, sintetizadas em tempo real com Web Audio em `src/game/audio.ts`.

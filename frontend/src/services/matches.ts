@@ -1,8 +1,10 @@
 import rules from '../game/rules.json'
 import type { MatchStatus } from '../game/combat'
 import type { Replay } from '../game/match'
+import { isClassId } from '../game/classes'
+import type { ClassId } from '../game/classes'
 
-export type Session = { id: string; seed: number; replay: Replay }
+export type Session = { id: string; seed: number; classId: ClassId; replay: Replay }
 
 function playerToken() {
   const stored = localStorage.getItem('ruby-survivors-player-token')
@@ -22,16 +24,17 @@ async function post(path: string, data: unknown) {
   return payload
 }
 
-export async function openMatch(player: string): Promise<Session> {
-  const session = await post('', { player, token: playerToken() })
+export async function openMatch(player: string, classId: ClassId): Promise<Session> {
+  const session = await post('', { player, token: playerToken(), classId })
   if (JSON.stringify(session.config) !== JSON.stringify(rules)) throw Error('Recarregue para atualizar as regras.')
-  return { id: session.id, seed: session.seed, replay: { ticks: 0, commands: [], choices: [] } }
+  if (!isClassId(session.classId) || session.classId !== classId) throw Error('Classe da partida inválida.')
+  return { id: session.id, seed: session.seed, classId: session.classId, replay: { ticks: 0, commands: [], choices: [] } }
 }
 
 export async function finalize(session: Session, status: MatchStatus): Promise<number> {
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
   const answer = await post('/' + session.id + '/finalizar', {
-    ...session.replay, result: { health, seconds, kills, level, bosses }
+    ...session.replay, result: { classId: session.classId, health, seconds, kills, level, bosses }
   })
   return answer.score
 }

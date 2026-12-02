@@ -7,9 +7,12 @@ import type { MovementInput } from './movement'
 import { paintArena } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
 import { elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
-import { activeBoss, attackPeriod, matchStatus, orbitPositions } from './combat'
+import { activeBoss, attackPeriod, matchStatus, orbitPositions, swordArc } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
 import type { GameAudio } from './audio'
+import { classes } from './classes'
+import type { ClassId } from './classes'
+import { drawKnightSword, knightSprites } from './knightSprites'
 
 const step = 1 / rules.hz
 const frameSize = 48
@@ -26,9 +29,9 @@ export async function loadSprite(url: string) {
   return image
 }
 
-export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
+export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement | null, readMovement: MovementInput,
   readAttack: ReturnType<typeof bindAttack>['read'],
-  onStatus: (status: MatchStatus) => void, seed: number, replay: Replay, audio: GameAudio,
+  onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void) {
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 2D indisponível')
@@ -43,7 +46,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   }
   const { background, sprites } = assets
   const ctx = context
-  const match = createMatch(seed)
+  const match = createMatch(seed, classId)
+  const knight = classId === 'knight' ? knightSprites() : null
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 
@@ -77,7 +81,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   observer.observe(canvas)
 
   function update() {
-    const { cooldown, kills, collected, level } = combat
+    const { cooldown, kills, collected, level, specialUses } = combat
+    const struck = combat.swing?.struck
     const immunity = survival.immunity
     const bossIndex = survival.bossIndex
     const bossesDefeated = combat.bossesDefeated
@@ -89,19 +94,22 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     previous = position
     const last = replay.commands.at(-1)
     if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0)
-      || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0))
-      replay.commands.push([match.tick + 1, input.x, input.y, aim, firing])
-    advance(match, input, aim, attack.firing)
+      || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special)
+      replay.commands.push([match.tick + 1, input.x, input.y, aim, firing, attack.special ? 1 : 0])
+    advance(match, input, aim, attack.firing, attack.special)
+    const usedSpecial = combat.specialUses > specialUses
+    if (usedSpecial) audio.play(knight ? 'whirlwind' : 'storm')
     if (survival.health === 0) audio.play('death')
     else if (survival.immunity > immunity) audio.play('damage')
     if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
     if (combat.level > level) audio.play('level')
     if (combat.collected > collected) audio.play('collect')
     if (combat.kills > kills) audio.play('kill')
-    if (combat.cooldown > cooldown) audio.play('attack')
+    if (!usedSpecial && knight && !struck && combat.swing?.struck) audio.play('sword')
+    else if (!usedSpecial && !knight && combat.cooldown > cooldown) audio.play('attack')
     replay.ticks = match.tick
     position = match.position
-    const aimX = Math.cos(aimAngle(aim))
+    const aimX = Math.cos(aimAngle(combat.swing?.aim ?? aim))
     if (Math.abs(aimX) > 0.05) facing = Math.sign(aimX)
     const moving = position.x !== previous.x || position.y !== previous.y
     animationTime = moving === walking ? animationTime + step : 0
@@ -170,7 +178,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     const screenX = x - cameraX
     const screenY = y - cameraY
     const angle = aimAngle(aim)
-    const ready = Math.max(0, 1 - combat.cooldown / attackPeriod(combat.ranks.cast))
+    const ready = Math.max(0, 1 - combat.cooldown / attackPeriod(combat.ranks.cast, classId))
     const aimingX = Math.round(screenX + Math.cos(angle) * 32)
     const aimingY = Math.round(screenY + Math.sin(angle) * 32)
     ctx.strokeStyle = ready >= 1 ? '#ffd490b0' : '#dd83a978'
@@ -188,47 +196,82 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     ctx.beginPath()
     ctx.ellipse(screenX, screenY, 12, 4, 0, 0, Math.PI * 2)
     ctx.fill()
-    const frame = walking ? 2 + Math.floor(animationTime * 10) % 4 : Math.floor(animationTime * 3) % 2
+    const stepFrame = Math.floor(animationTime * 10) % 4
+    const swing = combat.swing
+    const swingAge = swing ? survival.elapsed - swing.started : 0
+    const strikeProgress = swing
+      ? Math.max(0, Math.min(1, (swingAge - classes.knight.windup) / classes.knight.swingDuration)) : 0
+    const knightFrame = swing ? !swing.struck ? 5 : strikeProgress < 1 ? 6 : 7
+      : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     ctx.save()
     ctx.translate(screenX, screenY)
     ctx.scale(facing, 1)
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
-    // The rightmost columns are the baked staff. Render the weapon separately so it can aim.
-    ctx.drawImage(mage, frame * frameSize, 0, 34, frameSize, -24, -42, 34, frameSize)
+    if (knight) ctx.drawImage(knight[knightFrame], -24, -42, frameSize, frameSize)
+    else if (mage) {
+      const frame = walking ? 2 + stepFrame : Math.floor(animationTime * 3) % 2
+      // Render the staff separately so it can aim.
+      ctx.drawImage(mage, frame * frameSize, 0, 34, frameSize, -24, -42, 34, frameSize)
+    }
     ctx.restore()
     ctx.save()
     ctx.translate(screenX + facing * 7, screenY - 15)
-    ctx.rotate(angle)
-    ctx.fillStyle = '#342034'
-    ctx.fillRect(-4, -2, 20, 4)
-    ctx.fillStyle = '#be9068'
-    ctx.fillRect(-3, -1, 18, 2)
-    ctx.fillStyle = ready < 0.14 ? '#ffedbd' : '#e84f76'
-    ctx.fillRect(14, -3, 5, 6)
-    ctx.fillStyle = '#ffbec2'
-    ctx.fillRect(16, -2, 2, 2)
+    if (knight) {
+      const spin = combat.effects.find(fx => fx.kind === 'whirlwind')
+      const recovery = Math.max(0.01, attackPeriod(combat.ranks.cast, 'knight')
+        - classes.knight.windup - classes.knight.swingDuration)
+      const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
+      const swordAngle = swing ? aimAngle(swing.aim) + swordArc * (strikeProgress - 0.5) * resetBlade : angle
+      ctx.rotate(spin ? angle + 2 * Math.PI * (1 - spin.life / spin.duration) : swordAngle)
+      drawKnightSword(ctx)
+    } else {
+      ctx.rotate(angle)
+      ctx.fillStyle = '#342034'
+      ctx.fillRect(-4, -2, 20, 4)
+      ctx.fillStyle = '#be9068'
+      ctx.fillRect(-3, -1, 18, 2)
+      ctx.fillStyle = ready < 0.14 ? '#ffedbd' : '#e84f76'
+      ctx.fillRect(14, -3, 5, 6)
+      ctx.fillStyle = '#ffbec2'
+      ctx.fillRect(16, -2, 2, 2)
+    }
     ctx.restore()
 
     for (const shot of combat.shots) {
       if (!visible(shot.x, shot.y, 17)) continue
-      ctx.strokeStyle = '#ed477588'
+      ctx.strokeStyle = shot.burst ? '#ffae76c0' : '#ed477588'
       ctx.lineWidth = 3
       ctx.beginPath()
       ctx.moveTo(shot.x - cameraX - shot.vx * 0.035, shot.y - cameraY - shot.vy * 0.035)
       ctx.lineTo(shot.x - cameraX, shot.y - cameraY)
       ctx.stroke()
-      crystal(shot.x, shot.y, 5, '#f7548d')
+      crystal(shot.x, shot.y, shot.burst ? 6 : 5, shot.burst ? '#ff896f' : '#f7548d')
     }
     for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
     for (const orbit of orbitPositions(combat, { x, y }, survival.elapsed)) {
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
     }
     for (const fx of combat.effects) {
-      if (!visible(fx.x, fx.y, 52)) continue
+      if (!visible(fx.x, fx.y, (fx.radius ?? 50) + 8)) continue
       const progress = 1 - fx.life / fx.duration
       ctx.globalAlpha = 1 - progress
+      if (fx.radius !== undefined) {
+        const px = fx.x - cameraX, py = fx.y - cameraY
+        const radius = fx.kind === 'storm' ? fx.radius * (0.3 + progress * 0.7) : fx.radius
+        const from = fx.angle === undefined ? 0 : fx.angle - swordArc / 2
+        const to = fx.angle === undefined ? Math.PI * 2 : fx.angle + swordArc / 2
+        ctx.strokeStyle = fx.kind === 'storm' ? '#ffac83' : '#ffe0b6'
+        ctx.fillStyle = '#e8467068'
+        ctx.lineWidth = fx.kind === 'slash' ? 3 : 5
+        ctx.beginPath()
+        if (fx.angle !== undefined) ctx.moveTo(px, py)
+        ctx.arc(px, py, radius, from, to)
+        if (fx.kind === 'slash') { ctx.closePath(); ctx.fill() }
+        ctx.stroke()
+        continue
+      }
       ctx.strokeStyle = fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
       ctx.lineWidth = 2
       ctx.beginPath()
@@ -310,6 +353,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     const boss = activeBoss(survival)
     if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
       || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
+      || reported.specialCharge !== combat.specialCharge
       || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
       || (boss && reported.boss?.health !== Math.ceil(boss.health))) {
       reported = matchStatus(combat, survival, survivalConfig.choiceSeconds, boss)

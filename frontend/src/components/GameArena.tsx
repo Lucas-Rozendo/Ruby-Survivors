@@ -8,6 +8,7 @@ import type { GameAudio } from '../game/audio'
 import { upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
+import { classes } from '../game/classes'
 
 import type { Session } from '../services/matches'
 
@@ -20,15 +21,17 @@ type Props = {
   choiceSeconds: number
   audio: GameAudio
   boss: MatchStatus['boss']
+  specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, choiceSeconds, audio, boss }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, choiceSeconds, audio, boss, specialReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
   const aimPadRef = useRef<HTMLDivElement>(null)
   const aimThumbRef = useRef<HTMLSpanElement>(null)
   const attackRef = useRef<HTMLButtonElement>(null)
+  const specialRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
@@ -43,11 +46,13 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     const aimPad = aimPadRef.current
     const aimThumb = aimThumbRef.current
     const attackButton = attackRef.current
-    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton) return
+    const specialButton = specialRef.current
+    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton) return
     let active = true
-    const keyboard = bindKeyboard(() => !document.hidden && document.hasFocus() && !dialogRef.current?.open)
+    const enabled = () => !document.hidden && document.hasFocus() && !dialogRef.current?.open
+    const keyboard = bindKeyboard(enabled)
     const joystick = bindJoystick(pad, thumb)
-    const attack = bindAttack(canvas, aimPad, aimThumb, attackButton)
+    const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled)
     const clearInput = () => { keyboard.clear(); joystick.clear(); attack.clear() }
     const gestures = new AbortController()
     const options = { passive: false, signal: gestures.signal }
@@ -59,12 +64,13 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
       if ((event as WheelEvent).ctrlKey) event.preventDefault()
     }, options)
     canvas.focus({ preventScroll: true })
-    loadSprite(mageUrl).then((mage) => {
+    const sprite = session.classId === 'mage' ? loadSprite(mageUrl) : Promise.resolve(null)
+    sprite.then((mage) => {
       if (!active) return
       arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), attack.read, status => {
         if (status.offers.length) clearInput()
         onStatus(status)
-      }, session.seed, session.replay, audio, value => {
+      }, session.seed, session.classId, session.replay, audio, value => {
         if (value) clearInput()
         setPaused(value)
       })
@@ -95,7 +101,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
   return (
     <>
       <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}>
-        <canvas ref={canvasRef} tabIndex={0} aria-label="Arena do Ruby Mage" aria-describedby="arena-controls" />
+        <canvas ref={canvasRef} tabIndex={0} aria-label={`Arena de ${classes[session.classId].name}`} aria-describedby="arena-controls" />
         {boss && <div className="boss-hud">
           <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
           <meter id="boss-life" min={0} max={boss.maxHealth} value={boss.health} />
@@ -109,11 +115,13 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
         </div>
         <div className="attack-actions" hidden={choosing || failed}>
           <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
+          <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
+            aria-label={classes[session.classId].special}>Especial</button>
         </div>
       </div>
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
-          <span className="keyboard-hint">WASD ou setas para mover. Clique ou segure para atacar.</span>
+          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Espaço para usar o especial.</span>
           <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
         </>}
       </p>

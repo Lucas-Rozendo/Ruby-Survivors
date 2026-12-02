@@ -34,10 +34,10 @@ export function createRandom(seed: number) {
   }
 }
 
-export function createSurvival(seed: number) {
+export function createSurvival(seed: number, health = Number(survivalConfig.health)) {
   return {
     enemies: [] as Enemy[],
-    health: Number(survivalConfig.health),
+    health,
     elapsed: 0,
     immunity: 0,
     nextSpawn: Number(survivalConfig.firstSpawn),

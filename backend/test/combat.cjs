@@ -2,7 +2,8 @@ const assert = require('node:assert/strict')
 const { createMatch, advance, cameraView } = require('../build/match.js')
 const { aimFromVector, aimFromPointer } = require('../build/aim.js')
 const { updateCombat, attackPeriod } = require('../build/combat.js')
-const { combat, hz, arena } = require('../build/rules.json')
+const { combat, classes, hz, arena } = require('../build/rules.json')
+const mage = classes.mage
 
 const origin = { x: arena.startX, y: arena.startY }
 const view = cameraView(origin.x, origin.y, 233, 283)
@@ -38,23 +39,23 @@ const far = aimed.enemy(55, 0)
 const first = aimed.enemy(32, 0)
 aimed.tickCombat(0, true, 0.2)
 assert.equal(wrongSide.health, 60)
-assert.equal(first.health, 60 - combat.damage)
+assert.equal(first.health, 60 - mage.damage)
 assert.equal(far.health, 60)
 assert.equal(aimed.combat.cooldown, attackPeriod(0))
 for (let i = 0; i < 10; i++) aimed.tickCombat(0, true)
-assert.equal(first.health, 60 - combat.damage)
+assert.equal(first.health, 60 - mage.damage)
 for (let i = 0; i < hz; i++) aimed.tickCombat(0, true)
-assert(first.health < 60 - combat.damage)
+assert(first.health < 60 - mage.damage)
 
 for (const rank of [0, 1]) {
   const m = setup()
   m.combat.ranks.range = rank
-  const victim = m.enemy(combat.shotRange + 20, 0)
+  const victim = m.enemy(mage.range + 20, 0)
   m.tickCombat(0, true)
   assert.equal(m.combat.shots[0].vx, combat.shotSpeed)
-  assert.equal(m.combat.shots[0].damage, combat.damage)
+  assert.equal(m.combat.shots[0].damage, mage.damage)
   for (let i = 0; i < hz; i++) m.tickCombat(0, false)
-  assert.equal(victim.health, rank ? 60 - combat.damage : 60)
+  assert.equal(victim.health, rank ? 60 - mage.damage : 60)
   assert.equal(m.combat.shots.length, 0)
 }
 const rapid = setup()
@@ -62,7 +63,7 @@ rapid.combat.ranks.cast = 1
 rapid.combat.ranks.power = 1
 rapid.tickCombat(0, true)
 assert(rapid.combat.cooldown < attackPeriod(0))
-assert(rapid.combat.shots[0].damage > combat.damage)
+assert(rapid.combat.shots[0].damage > mage.damage)
 const movement = createMatch(321)
 advance(movement, {x: -1, y: 0}, combat.aimSteps / 4, true)
 assert(movement.position.x < origin.x && movement.combat.shots[0].vy > 0)

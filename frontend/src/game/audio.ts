@@ -1,6 +1,9 @@
 const cues = {
   ready: { from: 440, to: 660, seconds: 0.13, strength: 0.36, gap: 0.18 },
   attack: { from: 550, to: 265, seconds: 0.075, strength: 0.27, gap: 0.10 },
+  sword: { from: 260, to: 118, seconds: 0.14, strength: 0.34, gap: 0.14 },
+  storm: { from: 490, to: 1040, seconds: 0.32, strength: 0.49, gap: 0.32 },
+  whirlwind: { from: 208, to: 72, seconds: 0.39, strength: 0.55, gap: 0.39 },
   kill: { from: 300, to: 145, seconds: 0.13, strength: 0.36, gap: 0.14 },
   damage: { from: 215, to: 105, seconds: 0.15, strength: 0.50, gap: 0.16 },
   death: { from: 330, to: 105, seconds: 0.38, strength: 0.56, gap: 0.38 },
@@ -55,8 +58,12 @@ export function createGameAudio(settings = readAudioSettings()) {
     const { from, to, seconds, strength, gap } = cues[cue]
     if (now - (played[cue] ?? -Infinity) < gap) return
     if (voices.size >= 3) {
-      if (cue === 'attack' || cue === 'kill' || cue === 'collect') return
-      const quiet = [...voices].find(([, effect]) => effect === 'attack' || effect === 'kill' || effect === 'collect')
+      const lowPriority = (effect: SoundCue) =>
+        effect === 'attack' || effect === 'sword' || effect === 'kill' || effect === 'collect'
+      if (lowPriority(cue)) return
+      const special = cue === 'storm' || cue === 'whirlwind'
+      const quiet = [...voices].find(([, effect]) => lowPriority(effect)
+        || (special && effect !== 'death' && effect !== 'storm' && effect !== 'whirlwind'))
       if (!quiet) return
       stopVoice(quiet[0])
     }

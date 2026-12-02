@@ -12,7 +12,7 @@ class Rankings
     @lock.synchronize do
       @sequence += 1
       entry = {
-        token: token, name: name, score: result.fetch('score'),
+        token: token, name: name, score: result.fetch('score'), classId: result.fetch('classId', 'mage'),
         seconds: result.fetch('seconds'), kills: result.fetch('kills'),
         level: result.fetch('level'), bosses: result.fetch('bosses'),
         order: @sequence
@@ -29,10 +29,10 @@ class Rankings
 
   def csv
     rows = list
-    CSV.generate(write_headers: true, headers: %w[position name score seconds kills level bosses]) do |output|
+    CSV.generate(write_headers: true, headers: %w[position name score seconds kills level bosses classId]) do |output|
       rows.each do |entry|
         output << [entry[:position], safe_cell(entry[:name]), entry[:score], entry[:seconds],
-                   entry[:kills], entry[:level], entry[:bosses]]
+                   entry[:kills], entry[:level], entry[:bosses], entry[:classId]]
       end
     end
   end
