@@ -1,13 +1,19 @@
 # Ruby Survivors — progresso
 
 ## Objetivo
-Desenvolver um survivor 2D top-down para competição acadêmica, inspirado em Vampire Survivors e Brotato, com partidas de até 3 minutos, ataques automáticos, hordas, XP, níveis, upgrades, chefões, pontuação, ranking global e painel para apresentação. Suporte a desktop e celular; pixel art refinado dark fantasy com cristais Ruby, conforme referências anexadas.
+Desenvolver um survivor 2D para competição acadêmica, com hordas, melhorias, chefões, ranking global competitivo e painel para apresentação. Priorizar desktop e manter suporte completo a smartphones.
 
 ## Stack
 React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes temporários; Docker e Render em deploy único. Sem banco de dados e sem Ruby WASM.
 
 ## Estado atual
 Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efeitos sonoros originais e ajustes de renderização. Validação em smartphones físicos pendente.
+
+## Planejamento antes do Marco 10
+- Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
+- Gameplay planejado: até 480 segundos (8 minutos) por partida, dificuldade progressiva elevada, combate manual e direcional, classes Ruby Mage e Crimson Knight, especiais carregados por eliminações e XP mais lento e estratégico.
+- Arte: Death Must Die como referência principal e imagens do usuário como orientação. Pixel art refinado, dark fantasy, personagens detalhados, cenários ricos, perspectiva top-down levemente inclinada e animações de combate fluidas. Identidade própria, sem cópia de assets protegidos.
+- Manter o ranking global competitivo, a compatibilidade TypeScript/Ruby e as funcionalidades existentes. Registrar testes relevantes após cada submarco.
 
 ## Marcos
 | Marco | Escopo | Status |
@@ -21,6 +27,7 @@ Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efei
 | 7 | Backend, partidas e pontuação oficial | Concluído |
 | 8 | Ranking e competição | Concluído |
 | 9 | Polimento e responsividade | Implementado, validação física pendente |
+| 9.1–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
