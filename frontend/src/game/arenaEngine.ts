@@ -1,11 +1,13 @@
 import { advance, cameraView, choose, createMatch } from './match'
+import { aimAngle } from './aim'
 import type { Replay } from './match'
 import rules from './rules.json'
+import type { bindAttack } from './attackInput'
 import type { MovementInput } from './movement'
 import { paintArena } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
 import { elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
-import { activeBoss, matchStatus, orbitPositions } from './combat'
+import { activeBoss, attackPeriod, matchStatus, orbitPositions } from './combat'
 import type { MatchStatus, Upgrade } from './combat'
 import type { GameAudio } from './audio'
 
@@ -25,6 +27,7 @@ export async function loadSprite(url: string) {
 }
 
 export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, readMovement: MovementInput,
+  readAttack: ReturnType<typeof bindAttack>['read'],
   onStatus: (status: MatchStatus) => void, seed: number, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void) {
   const context = canvas.getContext('2d', { alpha: false })
@@ -47,6 +50,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
   let position = match.position
   let previous = position
   let facing = 1
+  let aim = 0
   let walking = false
   let animationTime = 0
   let lastTime: number | undefined
@@ -78,11 +82,16 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     const bossIndex = survival.bossIndex
     const bossesDefeated = combat.bossesDefeated
     const input = readMovement()
+    const view = cameraView(position.x, position.y, canvas.width, canvas.height)
+    const attack = readAttack({ x: position.x - view.x, y: position.y - view.y }, view.width, view.height)
+    aim = attack.aim
+    const firing = attack.firing ? 1 : 0
     previous = position
     const last = replay.commands.at(-1)
-    if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0))
-      replay.commands.push([match.tick + 1, input.x, input.y])
-    advance(match, input)
+    if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0)
+      || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0))
+      replay.commands.push([match.tick + 1, input.x, input.y, aim, firing])
+    advance(match, input, aim, attack.firing)
     if (survival.health === 0) audio.play('death')
     else if (survival.immunity > immunity) audio.play('damage')
     if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
@@ -92,7 +101,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     if (combat.cooldown > cooldown) audio.play('attack')
     replay.ticks = match.tick
     position = match.position
-    if (input.x !== 0) facing = Math.sign(input.x)
+    const aimX = Math.cos(aimAngle(aim))
+    if (Math.abs(aimX) > 0.05) facing = Math.sign(aimX)
     const moving = position.x !== previous.x || position.y !== previous.y
     animationTime = moving === walking ? animationTime + step : 0
     walking = moving
@@ -159,6 +169,21 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
 
     const screenX = x - cameraX
     const screenY = y - cameraY
+    const angle = aimAngle(aim)
+    const ready = Math.max(0, 1 - combat.cooldown / attackPeriod(combat.ranks.cast))
+    const aimingX = Math.round(screenX + Math.cos(angle) * 32)
+    const aimingY = Math.round(screenY + Math.sin(angle) * 32)
+    ctx.strokeStyle = ready >= 1 ? '#ffd490b0' : '#dd83a978'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.arc(aimingX, aimingY, 4, 0, Math.PI * 2)
+    ctx.stroke()
+    if (ready < 1) {
+      ctx.strokeStyle = '#ffd490'
+      ctx.beginPath()
+      ctx.arc(aimingX, aimingY, 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ready)
+      ctx.stroke()
+    }
     ctx.fillStyle = '#100a17bb'
     ctx.beginPath()
     ctx.ellipse(screenX, screenY, 12, 4, 0, 0, Math.PI * 2)
@@ -170,7 +195,20 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement, re
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
-    ctx.drawImage(mage, frame * frameSize, 0, frameSize, frameSize, -24, -42, frameSize, frameSize)
+    // The rightmost columns are the baked staff. Render the weapon separately so it can aim.
+    ctx.drawImage(mage, frame * frameSize, 0, 34, frameSize, -24, -42, 34, frameSize)
+    ctx.restore()
+    ctx.save()
+    ctx.translate(screenX + facing * 7, screenY - 15)
+    ctx.rotate(angle)
+    ctx.fillStyle = '#342034'
+    ctx.fillRect(-4, -2, 20, 4)
+    ctx.fillStyle = '#be9068'
+    ctx.fillRect(-3, -1, 18, 2)
+    ctx.fillStyle = ready < 0.14 ? '#ffedbd' : '#e84f76'
+    ctx.fillRect(14, -3, 5, 6)
+    ctx.fillStyle = '#ffbec2'
+    ctx.fillRect(16, -2, 2, 2)
     ctx.restore()
 
     for (const shot of combat.shots) {

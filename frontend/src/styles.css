@@ -164,10 +164,11 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .audio-controls { display: flex; align-items: center; gap: .25rem; margin-inline-start: auto; }
 .audio-controls input { width: clamp(3rem, 14vw, 8rem); margin: 0; padding: 0; accent-color: #ee7994; }
 .audio-controls button[aria-pressed="true"] { color: var(--muted); border-color: #947180; }
-.touch-hint, .joystick { display: none; }
+.touch-hint, .joystick, .attack-actions { display: none; }
+.arena { --stick-size: clamp(80px, 23vmin, 114px); }
 .joystick {
   position: absolute; inset: auto auto .55rem .55rem; z-index: 1;
-  width: clamp(80px, 23vmin, 114px); aspect-ratio: 1;
+  width: var(--stick-size); aspect-ratio: 1;
   place-items: center; border: 2px solid #f6c198aa; border-radius: 50%; background: #140d1ebf;
   box-shadow: inset 0 0 0 4px #af547835; touch-action: none;
 }
@@ -176,10 +177,24 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
   border: 1px solid #ffbbba; background: radial-gradient(circle at 35% 30%, #ed849a, #8a2849 75%);
 }
 .joystick.engaged { border-color: #ffd4aa; }
+.joystick.aim-joystick { inset: auto .55rem .55rem auto; border-color: #f49ab0aa; }
+.joystick.aim-joystick.engaged { border-color: #ffd4aa; }
+.attack-actions {
+  position: absolute; inset: auto .55rem calc(var(--stick-size) + .85rem) auto; z-index: 1;
+  grid-template-columns: repeat(2, minmax(44px, auto)); gap: .25rem; pointer-events: none;
+}
+.attack-actions button {
+  padding: .4rem .55rem; border-color: #f49ab0aa; font-size: .8rem;
+  pointer-events: auto; touch-action: none;
+}
+.attack-actions button.engaged { background: #743148; border-color: #ffd4aa; }
 @media (any-pointer: coarse) {
   .joystick:not([hidden]) { display: grid; }
+  .attack-actions:not([hidden]) { display: grid; }
+  .match-screen .tag { inset: auto auto .4rem 50%; transform: translateX(-50%); max-width: 33%; }
   .touch-hint { display: inline; }
 }
+@media (pointer: fine) { .arena canvas { cursor: crosshair; } }
 @media (pointer: coarse) {
   .keyboard-hint { display: none; }
 }

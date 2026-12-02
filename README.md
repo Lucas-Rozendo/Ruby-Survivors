@@ -34,7 +34,7 @@ Abra `http://localhost:5173`. Durante o desenvolvimento, chamadas para `/api` s�
 
 ## Partidas oficiais
 
-O Sinatra cria sessões em memória com seed e regras. Um processo Puma atende as requisições. A finalização recebe mudanças de direção e escolhas por tick. Ruby reproduz movimento e sorteios; um processo Node temporário reproduz colisões, combate e XP com o motor do navegador. Ruby confere o resultado e calcula os pontos. Reenvios após conclusão recebem HTTP 409 com o recibo anterior.
+O Sinatra cria sessões em memória com seed e regras. Um processo Puma atende as requisições. A finalização recebe mudanças de movimento, mira quantizada, estado do disparo e escolhas por tick. Ruby reproduz movimento e sorteios; um processo Node temporário reproduz colisões, combate e XP com o motor do navegador. Ruby confere o resultado e calcula os pontos. Reenvios após conclusão recebem HTTP 409 com o recibo anterior.
 
 A partida tem até 480 segundos de gameplay. A sessão expira após 692 segundos de relógio, incluindo a margem para escolhas e pausas. O replay comprova que os comandos produzem o resultado. Comandos automatizados também podem ser válidos. O navegador controla o tempo individual das escolhas.
 

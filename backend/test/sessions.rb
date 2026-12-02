@@ -28,7 +28,13 @@ samples.each do |sample|
   post(client, '/api/partidas/ausente/finalizar', sample, 404)
   post(client, path, sample, 422) # faster than real time
   now += sample['ticks'] / Matches::HZ.to_f
-  post(client, path, sample.merge('commands' => [[0, 2, 0]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 2, 0, 0, 1]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, Matches::AIM_STEPS, 1]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 2]]), 422)
+  if sample['result']['health'].zero?
+    redirected = sample.fetch('commands').map { |tick, x, y, aim, firing| [tick, x, y, (aim + Matches::AIM_STEPS / 2) % Matches::AIM_STEPS, firing] }
+    post(client, path, sample.merge('commands' => redirected), 422)
+  end
   post(client, path, sample.merge('choices' => [[1, 'invalid']]), 422)
   if sample['result']['seconds'] == Matches::DURATION
     now += 1
@@ -46,7 +52,7 @@ samples.each do |sample|
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
 end
 check(Matches::DURATION == 480 && Matches::TTL == 692, 'duração e prazo oficiais')
-max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, i.even? ? -1 : 1] }
+max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2] }
 check(JSON.generate(commands: max_input).bytesize < Matches::MAX_REPLAY_BYTES, 'limite aceita 480 s de comandos')
 client = Rack::MockRequest.new(RubySurvivorsApi)
 oversize = client.post('/api/partidas', 'CONTENT_TYPE' => 'application/json', input: 'x' * (Matches::MAX_REPLAY_BYTES + 1))

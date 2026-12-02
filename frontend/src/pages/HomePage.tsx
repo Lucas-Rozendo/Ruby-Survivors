@@ -40,7 +40,8 @@ export function HomePage({ player, setPlayer, play, ranking }: Props) {
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas no teclado, ou arraste o joystick na tela.</p>
-        <p>O mago ataca automaticamente o inimigo mais próximo. Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
+        <p>No computador, mire com o mouse e segure o botão esquerdo para disparar. No celular, use o joystick direito para mirar e disparar, ou toque em Atacar para usar a última mira.</p>
+        <p>Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
         <p>Evite o contato com os inimigos e sobreviva por até {survivalConfig.duration / 60} minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>

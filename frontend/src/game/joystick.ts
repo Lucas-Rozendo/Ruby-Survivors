@@ -6,7 +6,7 @@ const directions: Vector[] = [
   { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 },
 ]
 
-export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement) {
+export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement, onAim?: (direction: Vector) => void) {
   let pointer: number | null = null
   let center = neutral
   let radius = 1
@@ -31,6 +31,7 @@ export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement) {
     // The official replay accepts integer axes; the motor normalizes diagonals.
     const sector = Math.round(Math.atan2(y, x) / (Math.PI / 4))
     direction = distance < radius * 0.24 ? neutral : directions[(sector + 8) % 8]
+    if (onAim) onAim(distance < radius * 0.24 ? neutral : { x, y })
   }
 
   function down(event: PointerEvent) {

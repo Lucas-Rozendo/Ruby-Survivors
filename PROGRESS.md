@@ -10,6 +10,7 @@ React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes tempor
 Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efeitos sonoros originais e ajustes de renderização. Validação em smartphones físicos pendente.
 Submarco 9.1 implementado: desbloqueio do áudio por interação, volume/mute persistentes, teclado global, pausa por perda de foco e tela cheia opcional.
 Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área máxima, 480 s de gameplay e ondas progressivas até o chefão final.
+Submarco 9.3 implementado: combate manual com mouse ou joystick de mira, alcance limitado e replay com direção e estado do disparo.
 
 ## Planejamento antes do Marco 10
 - Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
@@ -31,7 +32,8 @@ Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área
 | 9 | Polimento e responsividade | Implementado, validação física pendente |
 | 9.1 | Correções de áudio, foco e controles | Implementado |
 | 9.2 | Mapa, câmera e dificuldade | Implementado |
-| 9.3–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
+| 9.3 | Combate manual e controles | Implementado |
+| 9.4–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -57,4 +59,6 @@ Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área
 - Marco 9.1: o relógio do gameplay pausa ao sair da janela ou aba; o prazo de expiração do servidor continua correndo.
 - Marco 9.2: regras compartilhadas incluem ondas, limites, 28.800 ticks e sessão de 692 s. Spawn determinístico fora da maior câmera, até 96 inimigos e 48 projéteis hostis. Cultistas sinalizam o disparo, elites entram aos 180 s e o chefão final aos 420 s. O solo reutiliza a arte existente e fica pronto para detalhamento no 9.6. Referência de enquadramento: [Death Must Die](https://store.steampowered.com/app/2334730/Death_Must_Die/).
 - Marco 9.2: Edge renderizou a arena em 1600 × 900 e 390 × 844 sem distorção. Testes cobriram câmera, spawn nos limites, todas as fases, esquiva e encerramento em 08:00. Simulação local: 0,44 ms/tick no cenário com pico de 96 inimigos. Uma de 15 rotas-sementes automatizadas chegou ao fim sem invulnerabilidade. Falta playtest humano e medição de FPS em aparelhos físicos.
+- Marco 9.3: mouse e toque usam 64 direções, mesmas regras de cooldown e mesmo alcance. Sem mira automática. Projéteis acertam o primeiro alvo cruzado e expiram por alcance, tempo ou borda. O móvel tem dois joysticks, botão de ataque com última mira e espaço para o especial. Ruby valida formato, direção e disparo; o motor determinístico reproduz o combate.
+- Marco 9.3: build, mira/câmera, alcance, colisão, cooldown e regressão de balanceamento passaram. Edge confirmou WASD com mouse e multitouch em 390 × 844, incluindo botão e cancelamento. Ruby validou os replays de morte e de vitória aos 08:00 (20 HP), e rejeitou disparos e miras inválidos e um replay com a direção adulterada. Falta testar os controles em aparelhos físicos.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

@@ -3,6 +3,7 @@ import mageUrl from '../assets/ruby-mage.png'
 import { loadSprite, startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
 import { bindJoystick } from '../game/joystick'
+import { bindAttack } from '../game/attackInput'
 import type { GameAudio } from '../game/audio'
 import { upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
@@ -25,6 +26,9 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
+  const aimPadRef = useRef<HTMLDivElement>(null)
+  const aimThumbRef = useRef<HTMLSpanElement>(null)
+  const attackRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
@@ -36,11 +40,15 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     const canvas = canvasRef.current
     const pad = padRef.current
     const thumb = thumbRef.current
-    if (!canvas || !pad || !thumb) return
+    const aimPad = aimPadRef.current
+    const aimThumb = aimThumbRef.current
+    const attackButton = attackRef.current
+    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton) return
     let active = true
     const keyboard = bindKeyboard(() => !document.hidden && document.hasFocus() && !dialogRef.current?.open)
     const joystick = bindJoystick(pad, thumb)
-    const clearInput = () => { keyboard.clear(); joystick.clear() }
+    const attack = bindAttack(canvas, aimPad, aimThumb, attackButton)
+    const clearInput = () => { keyboard.clear(); joystick.clear(); attack.clear() }
     const gestures = new AbortController()
     const options = { passive: false, signal: gestures.signal }
     const preventGesture = (event: Event) => event.preventDefault()
@@ -53,7 +61,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     canvas.focus({ preventScroll: true })
     loadSprite(mageUrl).then((mage) => {
       if (!active) return
-      arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), status => {
+      arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), attack.read, status => {
         if (status.offers.length) clearInput()
         onStatus(status)
       }, session.seed, session.replay, audio, value => {
@@ -69,6 +77,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
       arenaRef.current = null
       keyboard.dispose()
       joystick.dispose()
+      attack.dispose()
       gestures.abort()
     }
   }, [audio, onStatus, session])
@@ -95,11 +104,17 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
         <div ref={padRef} className="joystick" aria-hidden="true" hidden={choosing || failed}>
           <span ref={thumbRef} />
         </div>
+        <div ref={aimPadRef} className="joystick aim-joystick" aria-hidden="true" hidden={choosing || failed}>
+          <span ref={aimThumbRef} />
+        </div>
+        <div className="attack-actions" hidden={choosing || failed}>
+          <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
+        </div>
       </div>
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
-          <span className="keyboard-hint">Mova com WASD ou as setas.</span>
-          <span className="touch-hint">Arraste o joystick para mover.</span>
+          <span className="keyboard-hint">WASD ou setas para mover. Clique ou segure para atacar.</span>
+          <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
         </>}
       </p>
       <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"

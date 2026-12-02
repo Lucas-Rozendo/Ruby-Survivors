@@ -1,4 +1,5 @@
 import rules from './rules.json'
+import { aimAngle } from './aim'
 import type { Vector } from './movement'
 import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
@@ -6,7 +7,7 @@ import type { Enemy, Survival, SurvivalStatus } from './survival'
 export const upgrades = rules.upgrades
 
 export type Upgrade = keyof typeof upgrades
-type Shot = Vector & { vx: number; vy: number; life: number; damage: number }
+type Shot = Vector & { vx: number; vy: number; life: number; remaining: number; damage: number }
 type Crystal = Vector & { xp: number }
 type Effect = Vector & { kind: 'hit' | 'kill' | 'collect' | 'level'; life: number; duration: number; damage?: number }
 type Progress = ReturnType<typeof createCombat>
@@ -18,9 +19,8 @@ export type MatchStatus = SurvivalStatus & {
   choiceSeconds: number
 }
 
-const damage = 18
-const shotSpeed = 350
-const castInterval = 0.82
+const { damage, shotSpeed, castInterval, shotRange, shotLifetime, rangeBonus } = rules.combat
+export const attackPeriod = (rank: number) => castInterval * (1 - rank * 0.12)
 const xpForLevel = (level: number) => level + 2
 // At level 20, even a player who stacks upgrades still gets three choices.
 const { maxLevel } = survivalConfig
@@ -29,7 +29,7 @@ const limits = { effects: 64, crystals: 250, shots: 24 }
 export function createCombat(seed: number) {
   return {
     random: createRandom(seed ^ 0x9e3779b9),
-    ranks: { power: 0, boots: 0, cast: 0, vitality: 0, regen: 0, magnet: 0, double: 0, orbit: 0 },
+    ranks: { power: 0, boots: 0, cast: 0, vitality: 0, regen: 0, magnet: 0, double: 0, range: 0, orbit: 0 },
     shots: [] as Shot[],
     crystals: [] as Crystal[],
     effects: [] as Effect[],
@@ -120,47 +120,61 @@ function hit(combat: Progress, enemies: Enemy[], index: number, power: number) {
   effect(combat, enemy, 'kill', 0.42, power)
 }
 
-export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number) {
+function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: Enemy[]) {
+  const ux = shot.vx / shotSpeed
+  const uy = shot.vy / shotSpeed
+  let target = -1
+  let closest = Infinity
+  for (let i = 0; i < enemies.length; i++) {
+    const enemy = enemies[i]
+    const radius = enemiesConfig[enemy.kind].radius + 4
+    const dx = enemy.x - x
+    const dy = enemy.y - y
+    const along = dx * ux + dy * uy
+    if (along < -radius || along > travel + radius) continue
+    const side = dx * uy - dy * ux
+    if (Math.abs(side) > radius) continue
+    const reach = Math.sqrt(radius * radius - side * side)
+    if (along + reach < 0) continue
+    const entry = Math.max(0, along - reach)
+    if (entry > travel || entry >= closest) continue
+    target = i
+    closest = entry
+  }
+  return target
+}
+
+export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number, aim: number, firing: boolean) {
   if (combat.offers.length || survival.ended) return
   const { ranks, shots, crystals, effects } = combat
   const { enemies, elapsed } = survival
   const power = damage * (1 + ranks.power * 0.25)
   combat.cooldown = Math.max(0, combat.cooldown - dt)
-  if (combat.cooldown === 0 && enemies.length) {
-    let nearest = enemies[0]
-    let closest = Infinity
-    for (const enemy of enemies) {
-      const distance = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2
-      if (distance >= closest) continue
-      closest = distance
-      nearest = enemy
-    }
-    const angle = Math.atan2(nearest.y - player.y, nearest.x - player.x)
+  if (combat.cooldown === 0 && firing && shots.length < limits.shots) {
+    const angle = aimAngle(aim)
     const vx = Math.cos(angle)
     const vy = Math.sin(angle)
     const count = 1 + ranks.double
     for (let i = 0; i < count && shots.length < limits.shots; i++) {
       const offset = (i - (count - 1) / 2) * 7
       shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
-        vx: vx * shotSpeed, vy: vy * shotSpeed, life: 2.4, damage: power })
+        vx: vx * shotSpeed, vy: vy * shotSpeed, life: shotLifetime,
+        remaining: shotRange * (1 + ranks.range * rangeBonus), damage: power })
     }
-    combat.cooldown = castInterval * (1 - ranks.cast * 0.12)
+    combat.cooldown = attackPeriod(ranks.cast)
   }
 
   for (let i = shots.length - 1; i >= 0; i--) {
     const shot = shots[i]
+    const travel = Math.min(shotSpeed * Math.min(dt, shot.life), shot.remaining)
+    const target = struckEnemy(shot, shot.x, shot.y, travel, enemies)
+    shot.x += shot.vx * travel / shotSpeed
+    shot.y += shot.vy * travel / shotSpeed
     shot.life -= dt
-    if (shot.life <= 0) {
-      shots.splice(i, 1)
-      continue
-    }
-    shot.x += shot.vx * dt
-    shot.y += shot.vy * dt
-    const target = enemies.findIndex(enemy =>
-      (enemy.x - shot.x) ** 2 + (enemy.y - shot.y) ** 2 <= (enemiesConfig[enemy.kind].radius + 4) ** 2)
-    if (target < 0) continue
-    hit(combat, enemies, target, shot.damage)
-    shots.splice(i, 1)
+    shot.remaining -= travel
+    if (target >= 0) hit(combat, enemies, target, shot.damage)
+    if (target >= 0 || shot.life <= 0 || shot.remaining <= 0 || shot.x < 0 || shot.y < 0
+      || shot.x > rules.arena.width || shot.y > rules.arena.height) shots.splice(i, 1)
   }
 
   for (const orbit of orbitPositions(combat, player, elapsed)) {

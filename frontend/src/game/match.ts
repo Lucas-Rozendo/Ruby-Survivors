@@ -5,7 +5,8 @@ import { createSurvival, elapsedSeconds, updateSurvival } from './survival'
 import { createCombat, updateCombat, chooseUpgrade } from './combat'
 import type { Upgrade } from './combat'
 
-export type Replay = { ticks: number; commands: [number, number, number][]; choices: [number, Upgrade][] }
+type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1]
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Upgrade][] }
 const a = rules.arena
 const min = { x: a.minX, y: a.minY }, max = { x: a.maxX, y: a.maxY }
 export function cameraView(x: number, y: number, width = a.viewWidth, height = a.viewHeight) {
@@ -19,26 +20,34 @@ export function createMatch(seed: number) {
     position: { x: a.startX, y: a.startY } }
 }
 type Match = ReturnType<typeof createMatch>
-export function advance(m: Match, input: Vector) {
+export function advance(m: Match, input: Vector, aim = 0, firing = false) {
   const dt = 1 / rules.hz
   m.tick++
   m.position = move(m.position, input, a.speed * (1 + m.combat.ranks.boots * a.bootsBonus) * dt, min, max)
   // Use the largest supported viewport for spawning on every device.
   const view = cameraView(m.position.x, m.position.y)
   updateSurvival(m.survival, m.position, view, { min, max }, dt)
-  updateCombat(m.combat, m.survival, m.position, dt)
+  updateCombat(m.combat, m.survival, m.position, dt, aim, firing)
 }
 export function choose(m: Match, id: Upgrade) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
 }
 export function reproduce(seed: number, replay: Replay) {
   const m = createMatch(seed)
-  let ci = 0, ui = 0, input = { x: 0, y: 0 }
+  let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   while (m.tick < replay.ticks) {
     if (m.survival.ended) throw Error('ticks after end')
     const cmd = replay.commands[ci]
-    if (cmd && cmd[0] === m.tick + 1) { input = { x: cmd[1], y: cmd[2] }; ci++ }
-    advance(m, input)
+    if (cmd && cmd[0] === m.tick + 1) {
+      if (cmd.length !== 5 || !cmd.slice(1, 3).every(value => Number.isInteger(value) && Math.abs(value) <= 1)
+        || !Number.isInteger(cmd[3]) || cmd[3] < 0 || cmd[3] >= rules.combat.aimSteps
+        || (cmd[4] !== 0 && cmd[4] !== 1)) throw Error('invalid command')
+      input = { x: cmd[1], y: cmd[2] }
+      aim = cmd[3]
+      firing = cmd[4] === 1
+      ci++
+    }
+    advance(m, input, aim, firing)
     while (m.combat.offers.length) {
       const pick = replay.choices[ui++]
       if (!pick || pick[0] !== m.tick || !choose(m, pick[1])) throw Error('invalid choice')

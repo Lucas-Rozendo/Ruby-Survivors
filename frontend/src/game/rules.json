@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -140,6 +140,15 @@
       "damage": 29
     }
   },
+  "combat": {
+    "aimSteps": 64,
+    "damage": 18,
+    "shotSpeed": 330,
+    "shotRange": 180,
+    "shotLifetime": 0.9,
+    "castInterval": 0.62,
+    "rangeBonus": 0.18
+  },
   "upgrades": {
     "power": {
       "name": "Ruby Power",
@@ -182,6 +191,12 @@
       "description": "+1 projétil por ataque",
       "max": 2,
       "color": "#ff9db7"
+    },
+    "range": {
+      "name": "Ruby Reach",
+      "description": "+18% de alcance base dos disparos",
+      "max": 3,
+      "color": "#d8adfa"
     },
     "orbit": {
       "name": "Crystal Orbit",
