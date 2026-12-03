@@ -17,13 +17,13 @@ export const isUpgrade = (id: Choice): id is Upgrade => Object.hasOwn(upgrades, 
 type Shot = Vector & {
   vx: number; vy: number; life: number; remaining: number; damage: number
   blast?: number; speed?: number
-  burst?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
+  burst?: WeakSet<Enemy>; stormHits?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
 }
 type Crystal = Vector & { xp: number }
 type Effect = Vector & {
   kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'whirlwind'
   life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
-  defeated?: EnemyKind; facing?: number
+  defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
 }
 type Progress = ReturnType<typeof createCombat>
 export type MatchStatus = SurvivalStatus & {
@@ -53,7 +53,7 @@ export function upgradeLimit(id: Upgrade, level: number) {
   const rule = upgrades[id]
   return level > progression.advancedAt && 'lateMax' in rule ? rule.lateMax : rule.max
 }
-const limits = { effects: 64, crystals: 250, shots: 36 }
+const limits = { effects: 64, crystals: 250, shots: 48 }
 const upgradeIds = Object.keys(upgrades) as Upgrade[]
 const reserveIds = Object.keys(reserves) as (keyof typeof reserves)[]
 
@@ -80,6 +80,8 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     specialCharge: 0,
     energyReserve: 0,
     specialUses: 0,
+    lastSpecialAt: -Infinity,
+    whirlwind: null as { started: number; next: number; power: number; angle: number } | null,
     healing: 0,
     maxHealth: Number(classes[classId].health),
   }
@@ -111,8 +113,11 @@ export function matchStatus(combat: Progress, survival: Survival,
 }
 
 function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number,
-  details?: Pick<Effect, 'damage' | 'radius' | 'angle' | 'arc' | 'critical' | 'defeated' | 'facing'>) {
-  if (combat.effects.length >= limits.effects) combat.effects.shift()
+  details?: Omit<Effect, keyof Vector | 'kind' | 'life' | 'duration'>) {
+  if (combat.effects.length >= limits.effects) {
+    const expendable = combat.effects.findIndex(fx => fx.powered && !fx.major)
+    combat.effects.splice(Math.max(0, expendable), 1)
+  }
   combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, ...details })
 }
 
@@ -190,7 +195,8 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   if (critical) power *= progression.criticalDamage + combat.ranks.critPower * upgrades.critPower.bonus
   enemy.health -= power
   if (enemy.health > 0) {
-    effect(combat, enemy, 'hit', 0.42, { damage: power, critical })
+    effect(combat, enemy, 'hit', 0.42, { damage: power, critical, powered: !charge,
+      major: !charge && targetGroup(enemy) !== 'common' })
     return
   }
   enemies.splice(index, 1)
@@ -210,10 +216,22 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
     combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   }
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
-    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing })
+    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite) })
 }
 
-function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: Enemy[]) {
+function contactDistance(shot: Shot, enemy: Enemy, ux: number, uy: number, travel: number) {
+  const radius = enemiesConfig[enemy.kind].radius + 4
+  const dx = enemy.x - shot.x, dy = enemy.y - shot.y
+  const along = dx * ux + dy * uy
+  if (along < -radius || along > travel + radius) return Infinity
+  const side = dx * uy - dy * ux
+  if (Math.abs(side) > radius) return Infinity
+  const reach = Math.sqrt(radius * radius - side * side)
+  const entry = Math.max(0, along - reach)
+  return along + reach < 0 || entry > travel ? Infinity : entry
+}
+
+function struckEnemy(shot: Shot, travel: number, enemies: Enemy[]) {
   const speed = shot.speed ?? shotSpeed
   const ux = shot.vx / speed
   const uy = shot.vy / speed
@@ -221,18 +239,9 @@ function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: 
   let closest = Infinity
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i]
-    if (shot.burst?.has(enemy) || shot.pierced?.has(enemy)) continue
-    const radius = enemiesConfig[enemy.kind].radius + 4
-    const dx = enemy.x - x
-    const dy = enemy.y - y
-    const along = dx * ux + dy * uy
-    if (along < -radius || along > travel + radius) continue
-    const side = dx * uy - dy * ux
-    if (Math.abs(side) > radius) continue
-    const reach = Math.sqrt(radius * radius - side * side)
-    if (along + reach < 0) continue
-    const entry = Math.max(0, along - reach)
-    if (entry > travel || entry >= closest) continue
+    if (shot.pierced?.has(enemy)) continue
+    const entry = contactDistance(shot, enemy, ux, uy, travel)
+    if (entry >= closest) continue
     target = i
     closest = entry
   }
@@ -277,6 +286,53 @@ function explode(combat: Progress, survival: Survival, position: Vector, radius:
   effect(combat, position, 'explosion', .32, { radius })
 }
 
+const { specialResistance, stormRepeatDamage } = rules.combat
+const targetGroup = (enemy: Enemy) => isBoss(enemy.kind) ? 'boss' : enemy.kind === 'elite' ? 'elite' : 'common'
+
+function strikeStorm(combat: Progress, survival: Survival, shot: Shot, travel: number) {
+  const { burst, stormHits } = shot
+  if (!burst || !stormHits) return
+  const ux = shot.vx / shotSpeed, uy = shot.vy / shotSpeed
+  for (let i = survival.enemies.length - 1; i >= 0; i--) {
+    const enemy = survival.enemies[i]
+    if (burst.has(enemy) || contactDistance(shot, enemy, ux, uy, travel) === Infinity) continue
+    const group = targetGroup(enemy)
+    const scale = stormHits.has(enemy) ? stormRepeatDamage[group]
+      : group === 'common' ? 1 : specialResistance[group]
+    burst.add(enemy)
+    stormHits.add(enemy)
+    hit(combat, survival, i, shot.damage * scale, false)
+  }
+}
+
+function updateWhirlwind(combat: Progress, survival: Survival, player: Vector) {
+  const spin = combat.whirlwind
+  if (!spin) return
+  const config = classes.knight
+  while (spin.next < config.specialRings.length
+    && survival.elapsed + 1e-8 >= spin.started + spin.next * config.specialPulseInterval) {
+    const pulse = spin.next++
+    const radius = config.specialRings[pulse]
+    for (let i = survival.enemies.length - 1; i >= 0; i--) {
+      const enemy = survival.enemies[i]
+      const dx = enemy.x - player.x, dy = enemy.y - player.y
+      const squared = dx * dx + dy * dy
+      if (squared > radius * radius) continue
+      const group = targetGroup(enemy)
+      hit(combat, survival, i, spin.power * (group === 'common' ? 1 : specialResistance[group]), false)
+      if (group !== 'common' || enemy.health <= 0) continue
+      const length = Math.sqrt(squared)
+      const nx = length ? dx / length : Math.cos(spin.angle)
+      const ny = length ? dy / length : Math.sin(spin.angle)
+      const a = rules.arena
+      enemy.x = Math.max(a.minX, Math.min(a.maxX, enemy.x + nx * config.specialPush))
+      enemy.y = Math.max(a.minY, Math.min(a.maxY, enemy.y + ny * config.specialPush))
+    }
+    effect(combat, player, 'whirlwind', 0.26, { radius, angle: spin.angle, pulse })
+  }
+  if (spin.next === config.specialRings.length) combat.whirlwind = null
+}
+
 export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number,
   aim: number, firing: boolean, special = false) {
   if (combat.offers.length || survival.ended) return
@@ -287,29 +343,32 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const { weapon } = combat
   const { damage: power, range, interval, windup, sweep, arc, width, speed, blast } = equippedStats(combat)
   combat.cooldown = Math.max(0, combat.cooldown - dt)
-  if (special && combat.specialCharge === specialCost) {
+  if (special && combat.specialCharge === specialCost && !combat.whirlwind
+    && elapsed >= combat.lastSpecialAt + classRule.specialLock) {
     combat.specialCharge = Math.min(combat.energyReserve, specialCost)
     combat.energyReserve -= combat.specialCharge
     combat.specialUses++
+    combat.lastSpecialAt = elapsed
     combat.swing = null
     combat.cooldown = Math.max(combat.cooldown, classRule.specialLock)
     const specialPower = classRule.specialDamage * powerScale
     if (combat.classId === 'knight') {
-      strikeArea(combat, player, survival, classRule.specialRange, specialPower)
-      effect(combat, player, 'whirlwind', 0.42, { radius: classRule.specialRange })
+      combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim) }
     } else {
       const count = classes.mage.specialShots
       if (shots.length + count > limits.shots) shots.splice(0, shots.length + count - limits.shots)
-      const burst = new WeakSet<Enemy>()
+      const stormHits = new WeakSet<Enemy>()
       const direction = aimAngle(aim)
       for (let i = 0; i < count; i++) {
         const angle = direction + Math.PI * 2 * i / count
         shots.push({ ...player, vx: Math.cos(angle) * shotSpeed, vy: Math.sin(angle) * shotSpeed,
-          life: shotLifetime, remaining: classRule.specialRange, damage: specialPower, burst })
+          life: classes.mage.specialLifetime, remaining: classRule.specialRange, damage: specialPower,
+          burst: new WeakSet(), stormHits })
       }
-      effect(combat, player, 'storm', 0.4, { radius: 43 })
+      effect(combat, player, 'storm', 0.43, { radius: 108 })
     }
   }
+  updateWhirlwind(combat, survival, player)
   if (combat.swing && !combat.swing.struck && elapsed + 1e-8 >= combat.swing.started + windup) {
     combat.swing.struck = true
     const angle = aimAngle(combat.swing.aim)
@@ -351,17 +410,18 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     const speed = shot.speed ?? shotSpeed
     const travel = Math.min(speed * Math.min(dt, shot.life), shot.remaining)
     let consumed = false
-    while (!consumed) {
-      const target = struckEnemy(shot, shot.x, shot.y, travel, enemies)
+    if (shot.burst) strikeStorm(combat, survival, shot, travel)
+    while (!shot.burst && !consumed) {
+      const target = struckEnemy(shot, travel, enemies)
       if (target < 0) break
       if (shot.blast) {
         explode(combat, survival, enemies[target], shot.blast, shot.damage)
         consumed = true
         break
       }
-      shot.burst?.add(enemies[target])
-      shot.pierced?.add(enemies[target])
-      hit(combat, survival, target, shot.damage, !shot.burst)
+      const enemy = enemies[target]
+      shot.pierced?.add(enemy)
+      hit(combat, survival, target, shot.damage)
       if (shot.extraHits) shot.extraHits--
       else consumed = true
     }

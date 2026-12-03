@@ -12,6 +12,7 @@ import type { MatchStatus, Choice } from './combat'
 import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import { drawEnergyLine, drawWeapon } from './weaponArt'
+import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
 
 const step = 1 / rules.hz
 const sparks = Array.from({ length: 12 }, (_, i) => {
@@ -23,7 +24,7 @@ let terrainArt: HTMLCanvasElement | undefined
 export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, readMovement: MovementInput,
   readAttack: ReturnType<typeof bindAttack>['read'],
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void) {
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false) {
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 2D indisponível')
   if (!terrainArt) {
@@ -50,6 +51,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let animationTime = 0
   let castStarted = -1
   let channeling = false
+  let shakeX = 0, shakeY = 0
+  let specialAngle = 0
   let lastTime: number | undefined
   let accumulator = 0
   let request = 0
@@ -75,13 +78,14 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
 
   function update() {
     const { cooldown, kills, collected, level, specialUses } = combat
+    const spinPulse = combat.whirlwind?.next
     const struck = combat.swing?.struck
     const immunity = survival.immunity
     const bossIndex = survival.bossIndex
     const bossesDefeated = combat.bossesDefeated
     const input = readMovement()
     const view = cameraView(position.x, position.y, canvas.width, canvas.height)
-    const attack = readAttack({ x: position.x - view.x, y: position.y - view.y }, view.width, view.height)
+    const attack = readAttack({ x: position.x - view.x - shakeX, y: position.y - view.y - shakeY }, view.width, view.height)
     channeling = attack.firing
     aim = attack.aim
     const firing = attack.firing ? 1 : 0
@@ -92,13 +96,17 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       replay.commands.push([match.tick + 1, input.x, input.y, aim, firing, attack.special ? 1 : 0])
     advance(match, input, aim, attack.firing, attack.special)
     const usedSpecial = combat.specialUses > specialUses
-    if (usedSpecial) audio.play(knight ? 'whirlwind' : 'storm')
+    if (usedSpecial) {
+      specialAngle = aimAngle(aim)
+      audio.play(knight ? 'whirlwind' : 'storm')
+    } else if (spinPulse !== undefined && combat.whirlwind?.next !== spinPulse) audio.play('sweep')
     if (survival.health === 0) audio.play('death')
     else if (survival.immunity > immunity) audio.play('damage')
     if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
     if (combat.level > level) audio.play('level')
     if (combat.collected > collected) audio.play('collect')
-    if (combat.kills > kills) audio.play('kill')
+    if (combat.kills - kills >= 3) audio.play('shatter')
+    else if (combat.kills > kills) audio.play('kill')
     if (!usedSpecial && knight && !struck && combat.swing?.struck) audio.play('sword')
     else if (!usedSpecial && !knight && combat.cooldown > cooldown) {
       castStarted = survival.elapsed
@@ -117,7 +125,16 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function render(blend: number) {
     const x = Math.round(previous.x + (position.x - previous.x) * blend)
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
-    const { x: cameraX, y: cameraY, width: viewWidth, height: viewHeight } = cameraView(x, y, canvas.width, canvas.height)
+    const view = cameraView(x, y, canvas.width, canvas.height)
+    const { width: viewWidth, height: viewHeight } = view
+    const specialAge = survival.elapsed - combat.lastSpecialAt
+    const decay = shakeEnabled() && specialAge < .28 ? 1 - specialAge / .28 : 0
+    const cameraX = Math.max(0, Math.min(rules.arena.width - viewWidth,
+      view.x + (decay ? Math.round(Math.sin(specialAge * 97) * decay * 3) : 0)))
+    const cameraY = Math.max(0, Math.min(rules.arena.height - viewHeight,
+      view.y + (decay ? Math.round(Math.sin(specialAge * 71) * decay * 2) : 0)))
+    shakeX = cameraX - view.x
+    shakeY = cameraY - view.y
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
@@ -239,7 +256,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ? Math.max(0, Math.min(1, (swingAge - stats.windup) / stats.sweep)) : 0
     const knightFrame = swing ? !swing.struck ? 5 : strikeProgress < 1 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
-    const spin = combat.effects.find(fx => fx.kind === 'whirlwind')
+    const spin = knight && specialAge < rules.classes.knight.specialLock
     const storm = combat.effects.find(fx => fx.kind === 'storm')
     const castAge = survival.elapsed - castStarted
     const rayOn = weapon === 'ray' && !storm && (castAge < .08 || (channeling && castAge <= stats.interval + step))
@@ -251,16 +268,17 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
-    drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(spin.life * 18) % 3 : knightFrame : mageFrame, 0, 0, 55)
+    drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : mageFrame, 0, 0, 55)
     ctx.restore()
     ctx.save()
-    ctx.translate(screenX + facing * 9, screenY - 16)
+    const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / rules.classes.knight.specialPulseInterval : angle
+    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : facing) * 9, screenY - 16)
     if (knight) {
       const recovery = Math.max(0.01, stats.interval - stats.windup - stats.sweep)
       const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
       const sweep = weapon === 'spear' ? 0 : stats.arc
       const swordAngle = swing ? aimAngle(swing.aim) + sweep * (strikeProgress - 0.5) * resetBlade : angle
-      ctx.rotate(spin ? angle + 2 * Math.PI * (1 - spin.life / spin.duration) : swordAngle)
+      ctx.rotate(spin ? spinAngle : swordAngle)
       if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) : -7, 0)
     } else {
       ctx.rotate(angle)
@@ -271,19 +289,24 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     if (rayOn) drawEnergyLine(ctx, screenX, screenY, angle, stats.range, stats.width, 1 - ready, true)
 
     for (const shot of combat.shots) {
-      if (!visible(shot.x, shot.y, 17)) continue
-      ctx.strokeStyle = shot.blast ? '#ff824cbb' : shot.burst ? '#ffae76c0' : '#ed477588'
+      if (!visible(shot.x, shot.y, shot.burst ? 31 : 17)) continue
+      if (shot.burst) {
+        drawStormShard(ctx, shot.x - cameraX, shot.y - cameraY, Math.atan2(shot.vy, shot.vx), shot.life)
+        continue
+      }
+      ctx.strokeStyle = shot.blast ? '#ff824cbb' : '#ed477588'
       ctx.lineWidth = shot.blast ? 6 : 3
       ctx.beginPath()
       ctx.moveTo(shot.x - cameraX - shot.vx * 0.035, shot.y - cameraY - shot.vy * 0.035)
       ctx.lineTo(shot.x - cameraX, shot.y - cameraY)
       ctx.stroke()
-      crystal(shot.x, shot.y, shot.blast ? 9 : shot.burst ? 6 : 5, shot.blast || shot.burst ? '#ff896f' : '#f7548d')
+      crystal(shot.x, shot.y, shot.blast ? 9 : 5, shot.blast ? '#ff896f' : '#f7548d')
     }
     for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
     for (const orbit of orbitPositions(combat, { x, y }, survival.elapsed)) {
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
     }
+    let specialDamageLabels = 0
     for (const fx of combat.effects) {
       if (!visible(fx.x, fx.y, (fx.radius ?? 50) + 8)) continue
       const progress = 1 - fx.life / fx.duration
@@ -297,6 +320,14 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       }
       if (fx.radius !== undefined) {
         const px = fx.x - cameraX, py = fx.y - cameraY
+        if (fx.kind === 'whirlwind') {
+          drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress)
+          continue
+        }
+        if (fx.kind === 'storm') {
+          drawStormSeal(ctx, px, py, fx.radius, progress)
+          continue
+        }
         if (fx.kind === 'thrust' && fx.angle !== undefined) {
           drawEnergyLine(ctx, px, py, fx.angle, fx.radius, 7, progress, false)
           continue
@@ -314,11 +345,11 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
           for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
           continue
         }
-        const radius = fx.kind === 'storm' ? fx.radius * (0.3 + progress * 0.7) : fx.radius
+        const radius = fx.radius
         const arc = fx.arc ?? 0
         const from = fx.angle === undefined ? 0 : fx.angle - arc / 2
         const to = fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
-        ctx.strokeStyle = fx.kind === 'storm' ? '#ffac83' : '#ffd9ac'
+        ctx.strokeStyle = '#ffd9ac'
         ctx.fillStyle = '#c14c63bf'
         ctx.lineWidth = 2
         ctx.beginPath()
@@ -329,25 +360,28 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
           ctx.fill()
         }
         ctx.stroke()
-        ctx.strokeStyle = fx.kind === 'whirlwind' ? '#ce506c' : '#fff3da'
+        ctx.strokeStyle = '#fff3da'
         ctx.beginPath()
         ctx.arc(px, py, radius * .94, from + (to - from) * .09, to - (to - from) * .1)
         ctx.stroke()
         continue
       }
-      ctx.strokeStyle = fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
-      ctx.stroke()
-      if (fx.kind === 'kill' || fx.kind === 'collect') {
+      ctx.strokeStyle = fx.powered ? '#ffb28d' : fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
+      if (!fx.powered || fx.major) {
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      if (fx.kind === 'kill' || fx.kind === 'collect' || (fx.powered && progress < .35)) {
         ctx.fillStyle = ctx.strokeStyle
-        const distance = 4 + progress * 24
-        for (const [dx, dy] of sparks) {
-          ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, 3, 3)
+        const distance = 4 + progress * (fx.powered ? 35 : 24)
+        for (let i = 0; i < sparks.length; i += fx.powered ? 2 : 1) {
+          const [dx, dy] = sparks[i]
+          ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, fx.powered ? 4 : 3, 2)
         }
       }
-      if (fx.damage !== undefined) {
+      if (fx.damage !== undefined && (!fx.powered || fx.major || specialDamageLabels++ < 6)) {
         ctx.fillStyle = fx.critical ? '#ffc260' : '#ffe0b6'
         ctx.font = 'bold 12px monospace'
         ctx.textAlign = 'center'

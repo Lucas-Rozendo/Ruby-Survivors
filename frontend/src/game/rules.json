@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -146,7 +146,9 @@
     "rangeBonus": 0.18,
     "specialCost": 25,
     "eliteEnergy": 3,
-    "bossEnergy": 5
+    "bossEnergy": 5,
+    "specialResistance": {"elite": 0.6, "boss": 0.26},
+    "stormRepeatDamage": {"common": 0.3, "elite": 0.025, "boss": 0.04}
   },
   "classes": {
     "mage": {
@@ -154,14 +156,15 @@
       "weapon": "Cajado de rubi",
       "description": "Mantenha distância e acerte as brechas com magia direcional.",
       "special": "Ruby Storm",
-      "specialDescription": "Dispara doze projéteis de rubi em todas as direções.",
+      "specialDescription": "Dispara 24 estilhaços de longo alcance em todas as direções. Cada estilhaço atravessa os inimigos.",
       "health": 100,
       "range": 180,
       "damage": 18,
       "attackInterval": 0.62,
-      "specialDamage": 34,
-      "specialRange": 150,
-      "specialShots": 12,
+      "specialDamage": 57,
+      "specialRange": 320,
+      "specialShots": 24,
+      "specialLifetime": 1.18,
       "specialLock": 0.35,
       "excludedUpgrades": ["arc"]
     },
@@ -170,7 +173,7 @@
       "weapon": "Espada carmesim",
       "description": "Aproxime-se e abra caminho com golpes que atingem vários inimigos.",
       "special": "Crimson Whirlwind",
-      "specialDescription": "Gira a espada para atingir os inimigos ao redor.",
+      "specialDescription": "Executa três giros com alcance crescente, repelindo inimigos comuns.",
       "health": 140,
       "range": 72,
       "damage": 20,
@@ -178,9 +181,12 @@
       "windup": 0.13,
       "swingDuration": 0.13,
       "arcDegrees": 132,
-      "specialDamage": 46,
-      "specialRange": 105,
-      "specialLock": 0.48,
+      "specialDamage": 34,
+      "specialRange": 148,
+      "specialRings": [112, 130, 148],
+      "specialPulseInterval": 0.16,
+      "specialPush": 16,
+      "specialLock": 0.52,
       "excludedUpgrades": ["double", "pierce"]
     }
   },

@@ -16,6 +16,7 @@ Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com naveg
 Submarco 9.6 implementado: cripta reformulada, sprites PNG animados e relíquias ilustradas no modal de melhorias.
 Submarco 9.6.1 implementado: progressão contínua, curva avançada e novos patamares de upgrades.
 Submarco 9.6.2 implementado: seis armas, escolha permanente no nível 10 e evoluções nos níveis 20 e 30.
+Submarco 9.6.3 implementado: especiais reforçados, efeitos de impacto e tremor de câmera opcional.
 Submarco 9.7 implementado: revisão competitiva, testes de integração e ajustes no início de partidas e no polling.
 
 ## Planejamento antes do Marco 10
@@ -44,6 +45,7 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 | 9.6 | Reformulação artística, sprites, cenário e animações | Implementado |
 | 9.6.1 | Progressão avançada | Implementado |
 | 9.6.2 | Armas e evoluções permanentes | Implementado |
+| 9.6.3 | Ataques especiais e sensação de poder | Implementado |
 | 9.7 | Revisão competitiva e integração final | Implementado, testes físicos pendentes |
 | 10 | A definir pelo usuário | Não iniciado |
 
@@ -83,6 +85,9 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Marco 9.6.1: build, combate, classes, balanceamento, replays e sessões Ruby passaram. Testes controlados cobriram níveis acima de 30 e paridade das curvas e sorteios. Edge confirmou 21–23 com setas/Enter, mouse e toque emulado. Pendente avaliar o ritmo avançado em partidas humanas.
 - Marco 9.6.2: escolha definitiva entre três armas da classe no nível 10 e evoluções de impacto, alcance ou cadência nos níveis 20 e 30. A escolha ocupa o upgrade do nível. Armas têm sprites, efeitos e hitboxes próprios. O cajado pode alcançar seis projéteis em leque; melhorias incompatíveis ficam inativas e saem do sorteio. Regras v7 e escolhas de armas no replay, com pontuação oficial no Ruby.
 - Marco 9.6.2: build, combate, classes, progressão, replays e sessões Ruby passaram. Testes controlados cobriram as seis armas, os três marcos, alcance, cadência, compatibilidade e limite de projéteis. O Edge executou as seis animações e confirmou seleção por teclado, mouse e toque emulado a 390 × 844. Pendente playtest humano de equilíbrio e toque em Android/iOS físicos.
+- Marco 9.6.3: Ruby Storm dispara 24 estilhaços com perfuração por projétil e alcance de 320. Crimson Whirlwind aplica três pulsos com alcance crescente e repulsão de inimigos comuns. Elites e chefes têm resistência própria, inclusive a sobreposições da Tempestade. Abates do especial não recarregam a habilidade. Regras v8, sem alteração das ondas ou dos 480 s.
+- Marco 9.6.3: build e testes de combate, classes, armas, progressão e ondas passaram. Na horda controlada com 94 alvos e build avançada, cada especial eliminou 92 comuns sem gerar carga. Elite e chefe sobreviveram. Capturas no Edge orientaram a redução de números de dano e partículas sobre os golpes. Teclado, toque emulado, reprodução de sons e tremor opcional de até 3 px verificados. Pendente playtest humano e validação de áudio e toque em aparelho físico.
+- Marco 9.6.3: replays atualizados para as regras v8, incluindo uma vitória do cavaleiro aos 480 s. TypeScript e API Ruby reproduziram os resultados. A API validou expiração, pontuação oficial e rejeição de replays adulterados e duplicados.
 - Marco 9.7: token de jogador compatível com HTTP em rede local, comparação de regras tolerante à ordem de campos JSON fora das tabelas de sorteio, API sem cache e limites de 1 KiB para abertura e 768 KiB para replay. Limpeza de janelas vencidas e limites por IP de 720 leituras e 120 escritas por minuto para rede compartilhada. As regras mantêm 28.800 ticks, até 19 escolhas e 692 s de sessão.
 - Marco 9.7: 12 simulações roteirizadas sem invulnerabilidade, com uma chegada aos 480 s pelo Mage e duas pelo Knight após aproximar para atacar. Pontuação de 2.630 a 18.000; a última fase elevou a pressão e causou mortes nas duas classes. A amostra não justificou reajustar atributos antes do playtest humano.
 - Marco 9.7: build e testes de combate, classes, progressão, limites, replay, sessões, ranking concorrente, desempates e CSV passaram. Edge confirmou abertura das duas classes, áudio Web Audio, mouse, movimento fora do Canvas, navegação por setas e Enter, perda de foco, retomada, partidas consecutivas, encerramento do loop, polling, joysticks duplos e especial por toque. Comparação de capturas com 96 inimigos manteve silhuetas e aviso do golem legíveis. Referência local de 59–60 FPS em desktop e tela móvel emulada, em amostras curtas.

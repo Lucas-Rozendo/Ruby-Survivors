@@ -61,6 +61,7 @@ samples.each do |sample|
   check(rankings.list.first[:classId] == class_id, 'classe do ranking')
   duplicate = post(client, path, sample, 409)
   check(duplicate.fetch('result') == answer && rankings.list.one?, 'reenvio conserva recibo e ranking')
+  now = now.ceil
   expired = open.call
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)

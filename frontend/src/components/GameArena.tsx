@@ -42,6 +42,8 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [shake, setShake] = useState(false)
+  const shakeRef = useRef(false)
   const choosing = offers.length > 0
   const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
 
@@ -78,7 +80,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
       }, session.seed, session.classId, session.replay, audio, value => {
         if (value) clearInput()
         setPaused(value)
-      })
+      }, () => shakeRef.current)
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -149,6 +151,10 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
           <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Espaço para usar o especial.</span>
           <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
         </>}
+        {!failed && <button className="shake-toggle" type="button" aria-pressed={shake} onClick={() => {
+          shakeRef.current = !shakeRef.current
+          setShake(shakeRef.current)
+        }}>Tremor de câmera</button>}
       </p>
       <dialog ref={dialogRef} className={evolving ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>

@@ -132,6 +132,8 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .arena canvas:focus-visible { outline-offset: -3px; }
 .arena .tag { pointer-events: none; }
 .arena-controls { color: var(--muted); font-size: .85rem; }
+.shake-toggle { margin-inline-start: .5rem; padding: .35rem .55rem; font-size: .78rem; }
+.shake-toggle[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .tag { position: absolute; inset: 1rem auto auto 1rem; max-width: calc(100% - 2rem); overflow-wrap: anywhere; padding: .2rem .55rem; background: #100d19ed; border: 1px solid var(--line); }
 .shell--playing {
   position: fixed;
