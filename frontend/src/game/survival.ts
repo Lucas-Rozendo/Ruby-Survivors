@@ -1,6 +1,8 @@
 import rules from './rules.json'
 import { clamp } from './movement'
 import type { Vector } from './movement'
+import { updateGolem, updateGolemRock } from './golem'
+import type { GolemAttack, GolemCast, GolemRock } from './golem'
 
 export const survivalConfig = rules.survival
 
@@ -16,10 +18,11 @@ type Area = Vector & { remaining: number; radius: number; damage: number }
 export type Enemy = Vector & {
   kind: EnemyKind; health: number; maxHealth: number; speed: number; damage: number; power: number
   phase: number; facing: number; attackAt?: number; castAt?: number; area?: Area
+  golemCast?: GolemCast; lastGolemAttack?: GolemAttack; rageAt?: number
 }
 export type View = Vector & { width: number; height: number }
 export type SurvivalStatus = { health: number; seconds: number; ended: boolean }
-type Bounds = { min: Vector; max: Vector }
+export type Bounds = { min: Vector; max: Vector }
 type HostileShot = Vector & { vx: number; vy: number; life: number; damage: number }
 
 export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e-8)
@@ -47,7 +50,9 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
     wave: 0,
     bossIndex: 0,
     hostileShots: [] as HostileShot[],
-    impacts: [] as (Vector & { radius: number; life: number })[],
+    impacts: [] as (Vector & { radius: number; life: number; golem?: GolemAttack })[],
+    golemRock: undefined as GolemRock | undefined,
+    golemSound: undefined as 'golemRage' | 'golemThrow' | 'golemQuake' | 'golemCrystal' | 'golemCrash' | undefined,
     ended: false,
     random: createRandom(seed),
   }
@@ -107,7 +112,7 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
     return true
   }
   const kind = enemy.kind
-  if (kind !== 'cultist' && kind !== 'miniboss' && kind !== 'golem') return false
+  if (kind !== 'cultist' && kind !== 'miniboss') return false
   if (kind === 'cultist' && enemy.castAt !== undefined) {
     if (state.elapsed < enemy.castAt) return true
     delete enemy.castAt
@@ -135,6 +140,7 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
 
 export function updateSurvival(state: Survival, player: Vector, view: View, bounds: Bounds, dt: number) {
   if (state.ended) return
+  state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
   state.immunity = Math.max(0, state.immunity - dt)
   const next = waves[state.wave + 1]
@@ -171,9 +177,12 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
     const dx = player.x - enemy.x
     const dy = player.y - enemy.y
     const distance = Math.hypot(dx, dy)
-    if (Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
-    if (attack(state, enemy, player, dx, dy, distance, dt) || distance === 0) continue
-    const progress = Math.min(1, enemy.speed * dt / distance)
+    if (!enemy.golemCast && Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
+    const casting = enemy.kind === 'golem' ? updateGolem(state, enemy, player, distance, bounds, hurt)
+      : attack(state, enemy, player, dx, dy, distance, dt)
+    if (casting || distance === 0) continue
+    const speed = enemy.rageAt === undefined ? enemy.speed : enemy.speed * attacks.golem.rageSpeed
+    const progress = Math.min(1, speed * dt / distance)
     enemy.x += dx * progress
     enemy.y += dy * progress
   }
@@ -193,10 +202,12 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
       const push = (gap - distance) / 2
       const offsetX = distance ? dx / distance * push : push
       const offsetY = distance ? dy / distance * push : 0
-      enemy.x -= offsetX
-      enemy.y -= offsetY
-      other.x += offsetX
-      other.y += offsetY
+      const firstWeight = enemy.golemCast ? 0 : other.golemCast ? 2 : 1
+      const secondWeight = 2 - firstWeight
+      enemy.x -= offsetX * firstWeight
+      enemy.y -= offsetY * firstWeight
+      other.x += offsetX * secondWeight
+      other.y += offsetY * secondWeight
     }
   }
 
@@ -209,6 +220,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
     const gap = radius + survivalConfig.radius
     if (dx * dx + dy * dy <= gap * gap) hurt(state, enemy.damage)
   }
+  updateGolemRock(state, player, hurt)
   for (let i = state.hostileShots.length - 1; i >= 0; i--) {
     const shot = state.hostileShots[i]
     shot.x += shot.vx * dt

@@ -2,7 +2,7 @@
 
 ## Marco 9.6
 
-- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 9 linhas, células de 96 × 96 px. O projeto pode usar e adaptar a folha e seu código-fonte.
+- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 10 linhas, células de 96 × 96 px. A última linha inclui seis poses do Ruby Golem criadas no Marco 9.6.4. O projeto pode usar e adaptar a folha e seu código-fonte.
 - `crypt-upgrades.png`: relíquias originais geradas com OpenAI ImageGen para Ruby Survivors, selecionadas e preparadas para o atlas RGBA de 4 × 4. Inclui ícones reutilizados no HUD e variações de cor para reservas. O projeto pode usar e adaptar as imagens.
 - Cenário da cripta, arma e efeitos: arte original desenhada para o jogo. As imagens do usuário e Death Must Die serviram de referência para a direção artística. Nenhuma imagem de referência ou sprite de terceiros foi incorporado.
 
@@ -18,4 +18,4 @@
 
 ## Efeitos sonoros
 
-As cinco vinhetas são originais, sintetizadas em tempo real com Web Audio em `src/game/audio.ts`.
+Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.

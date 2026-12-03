@@ -22,7 +22,8 @@ export function loadActors() {
 
 export function drawActor(ctx: CanvasRenderingContext2D, image: HTMLImageElement, actor: keyof typeof rows,
   frame: number, x: number, y: number, size: number) {
-  ctx.drawImage(image, frame * cell, rows[actor] * cell, cell, cell,
+  const extraGolemFrame = actor === 'golem' && frame >= 12
+  ctx.drawImage(image, (extraGolemFrame ? frame - 12 : frame) * cell, (extraGolemFrame ? 9 : rows[actor]) * cell, cell, cell,
     Math.round(x - size / 2), Math.round(y - size * 83 / cell), size, size)
 }
 

@@ -12,6 +12,11 @@ const cues = {
   collect: { from: 740, to: 1100, seconds: 0.09, strength: 0.30, gap: 0.12 },
   level: { from: 392, to: 784, seconds: 0.30, strength: 0.46, gap: 0.30 },
   boss: { from: 145, to: 280, seconds: 0.42, strength: 0.52, gap: 0.42 },
+  golemQuake: { from: 96, to: 35, seconds: 0.38, strength: 0.66, gap: 0.35 },
+  golemCrystal: { from: 540, to: 1220, seconds: 0.28, strength: 0.39, gap: 0.28 },
+  golemThrow: { from: 155, to: 290, seconds: 0.19, strength: 0.39, gap: 0.19 },
+  golemCrash: { from: 192, to: 47, seconds: 0.27, strength: 0.58, gap: 0.25 },
+  golemRage: { from: 55, to: 227, seconds: 0.53, strength: 0.53, gap: 0.53 },
 }
 
 export type SoundCue = keyof typeof cues

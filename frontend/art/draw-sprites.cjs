@@ -5,7 +5,7 @@ const { deflateSync } = require('node:zlib')
 
 const cell = 96
 const columns = 12
-const rows = 9
+const rows = 10
 const width = cell * columns
 const height = cell * rows
 const stride = width * 4 + 1
@@ -84,7 +84,16 @@ function gem(x, y, w, h, hot = false) {
   line(x + 2, y + 2, x + 1, y + h - 4, hot ? '#ffe4b0' : '#e6506d')
 }
 
-function golem(frame, mini) {
+const golemPoses = [
+  { base: 7, left: [-2, 10], right: [-11, 8] }, // Plant both fists for the eruption.
+  { base: 5, left: [2, -9], right: [-1, -8] },
+  { base: 8, left: [-2, 8], right: [8, -22] },
+  { base: 7, left: [2, -5], right: [3, 14] }, // Dig, lift and release with the leading arm.
+  { base: 5, left: [3, 26], right: [0, -3] },
+  { base: 8, left: [1, 8], right: [12, -19] },
+]
+
+function golem(frame, mini, pose) {
   const [shift, rise] = [[0, 0], [-2, -1], [-4, 1], [1, -2], [4, 0], [0, -4],
     [-1, -10], [2, 8], [0, 1], [0, 12], [0, 20], [0, 26]][frame]
   const fallen = frame >= 9
@@ -116,9 +125,11 @@ function golem(frame, mini) {
     plate(arm - 12, top, 25, 20, palette, 5 + sign)
     gem(arm - sign * 3, top - 10, 12, 20, raised)
     gem(arm + sign * 5, top - 5, 7, 12)
-    const fistX = arm + sign * (raised ? 2 : frame === 7 ? 6 : 3)
-    const fistY = top + (raised ? -11 : fallen ? 13 : 28)
+    const [reach, lift] = (sign < 0 ? pose?.left : pose?.right) ?? [0, 0]
+    const fistX = arm + sign * (raised ? 2 : frame === 7 ? 6 : 3) + reach
+    const fistY = top + (raised ? -11 : fallen ? 13 : 28) + lift
     plate(arm - 9, top + 11, 18, 19, palette, sign + 8)
+    if (pose) line(arm, top + 13, fistX, fistY + 9, palette[1], 10)
     plate(fistX - 11, fistY, 24, 21, palette, 6)
     for (let j = 0; j < 3; j++) line(fistX - 5 + j * 5, fistY + 15, fistX - 5 + j * 5, fistY + 19, ink)
     gem(fistX + sign * 4, fistY - 3, 8, 13, raised)
@@ -247,8 +258,11 @@ function bat(frame) {
 }
 
 const painters = [slime, bat, f => humanoid(f, 'guardian'), f => humanoid(f, 'cultist'),
-  f => humanoid(f, 'elite'), f => golem(f, true), f => golem(f, false),
-  f => humanoid(f, 'mage'), f => humanoid(f, 'knight')]
+  f => humanoid(f, 'elite'), f => golem(f, true), f => golem(f, false), f => humanoid(f, 'mage'),
+  f => humanoid(f, 'knight'), f => {
+    const pose = golemPoses[f]
+    if (pose) golem(pose.base, false, pose)
+  }]
 for (let row = 0; row < rows; row++) {
   oy = row * cell
   for (let f = 0; f < columns; f++) {

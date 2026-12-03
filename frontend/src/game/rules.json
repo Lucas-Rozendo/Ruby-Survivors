@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -132,11 +132,14 @@
       "damage": 16
     },
     "golem": {
-      "range": 145,
-      "radius": 68,
-      "windup": 1.05,
-      "interval": 2.8,
-      "damage": 29
+      "seismic": {"range": 98, "radius": 73, "windup": 0.95, "damage": 33},
+      "eruption": {"range": 560, "radius": 37, "windup": 0.8, "damage": 27, "spread": 77},
+      "rock": {"range": 480, "minRange": 98, "radius": 39, "windup": 0.62, "damage": 31, "speed": 365, "minFlight": 0.36, "maxFlight": 1.18},
+      "recovery": 0.34,
+      "interval": 2.45,
+      "rageThreshold": 0.3,
+      "rageSpeed": 1.19,
+      "rageInterval": 0.78
     }
   },
   "combat": {

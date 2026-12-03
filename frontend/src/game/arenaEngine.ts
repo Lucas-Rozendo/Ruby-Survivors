@@ -13,6 +13,9 @@ import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import { drawEnergyLine, drawWeapon } from './weaponArt'
 import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
+import { golemImpactDuration } from './golem'
+import type { GolemAttack } from './golem'
+import { drawBoulder, drawGolemImpact, drawGolemWarning, drawThrownBoulder } from './golemArt'
 
 const step = 1 / rules.hz
 const sparks = Array.from({ length: 12 }, (_, i) => {
@@ -103,6 +106,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     if (survival.health === 0) audio.play('death')
     else if (survival.immunity > immunity) audio.play('damage')
     if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
+    if (survival.golemSound) audio.play(survival.golemSound)
     if (combat.level > level) audio.play('level')
     if (combat.collected > collected) audio.play('collect')
     if (combat.kills - kills >= 3) audio.play('shatter')
@@ -170,11 +174,31 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ctx.lineWidth = 2
       ctx.stroke()
     }
+    function warnGolem(px: number, py: number, kind: GolemAttack, progress: number) {
+      const { radius } = rules.attacks.golem[kind]
+      if (visible(px, py, radius + 2)) drawGolemWarning(ctx, px - cameraX, py - cameraY, radius, kind, progress)
+    }
     for (const enemy of survival.enemies) {
       const area = enemy.area
       if (area) areaRing(area.x, area.y, area.radius, '#ff8b75', area.remaining < 0.35 ? '#ff624f66' : '#ff624f33')
+      const cast = enemy.golemCast
+      if (!cast || cast.released) continue
+      const progress = (survival.elapsed - cast.startedAt) / (cast.strikeAt - cast.startedAt)
+      warnGolem(cast.center.x, cast.center.y, cast.kind, progress * (cast.kind === 'rock' ? .5 : 1))
+      if (cast.extra) warnGolem(cast.extra.x, cast.extra.y, cast.kind, progress)
+    }
+    const rock = survival.golemRock
+    if (rock) {
+      const flight = (survival.elapsed - rock.startedAt) / (rock.impactAt - rock.startedAt)
+      warnGolem(rock.center.x, rock.center.y, 'rock', .5 + flight * .5)
     }
     for (const impact of survival.impacts) {
+      if (impact.golem) {
+        if (visible(impact.x, impact.y, impact.radius + 55)) drawGolemImpact(ctx,
+          impact.x - cameraX, impact.y - cameraY, impact.radius, impact.golem,
+          1 - impact.life / golemImpactDuration[impact.golem])
+        continue
+      }
       const progress = Math.max(0, 1 - impact.life / .28)
       ctx.globalAlpha = 1 - progress
       areaRing(impact.x, impact.y, impact.radius, '#ffdaaa', '#d168503f')
@@ -200,15 +224,22 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       const enemyY = Math.round(enemy.y - cameraY)
       const size = enemyArtSize(enemy.kind)
       if (enemyX < -size || enemyX > viewWidth + size || enemyY < -size || enemyY > viewHeight + size) continue
-      const pace = enemy.kind === 'bat' ? 13 : isBoss(enemy.kind) ? 5 : 9
+      const pace = enemy.kind === 'bat' ? 13 : enemy.rageAt !== undefined ? 7 : isBoss(enemy.kind) ? 5 : 9
       const time = survival.elapsed
       const walkingFrame = 1 + Math.floor((time + enemy.phase) * pace) % 4
       let frame = walkingFrame
-      if (enemy.area) {
-        const windup = enemy.kind === 'golem' ? rules.attacks.golem.windup : rules.attacks.miniboss.windup
+      const cast = enemy.golemCast
+      const charge = cast ? Math.min(1, (time - cast.startedAt) / (cast.strikeAt - cast.startedAt)) : 0
+      if (cast) {
+        const recoil = time - cast.strikeAt
+        if (cast.kind === 'seismic') frame = cast.released ? (recoil < .14 ? 7 : 8) : charge < .42 ? 5 : 6
+        if (cast.kind === 'eruption') frame = cast.released ? (recoil < .24 ? 14 : 8) : charge < .42 ? 12 : 13
+        if (cast.kind === 'rock') frame = cast.released ? (recoil < .24 ? 17 : 8) : charge < .47 ? 15 : 16
+      } else if (enemy.area) {
+        const windup = rules.attacks.miniboss.windup
         frame = enemy.area.remaining > windup * .55 ? 5 : 6
-      } else if (isBoss(enemy.kind) && enemy.attackAt !== undefined) {
-        const config = enemy.kind === 'golem' ? rules.attacks.golem : rules.attacks.miniboss
+      } else if (enemy.kind === 'miniboss' && enemy.attackAt !== undefined) {
+        const config = rules.attacks.miniboss
         const impactAge = time - (enemy.attackAt - config.interval + config.windup)
         if (impactAge >= -step && impactAge < .26) frame = impactAge < .12 ? 7 : 8
       } else if (enemy.castAt !== undefined) {
@@ -222,6 +253,22 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
       drawActor(ctx, actors, enemy.kind, frame, 0, 0, size)
+      if (enemy.rageAt !== undefined) {
+        const pulse = .48 + .23 * Math.sin((time - enemy.rageAt) * 11)
+        const height = frame === 6 ? -52 : frame === 7 || frame === 12 || frame === 15 ? -34 : -42
+        ctx.globalAlpha = pulse
+        ctx.fillStyle = '#ff715e'
+        ctx.fillRect(-4, height, 9, 6)
+        ctx.fillRect(-30, height - 16, 4, 4)
+        ctx.fillRect(29, height - 16, 4, 4)
+        ctx.fillStyle = '#ffddac'
+        ctx.fillRect(-1, height + 1, 3, 3)
+        ctx.globalAlpha = 1
+      }
+      if (cast?.kind === 'rock' && !cast.released) {
+        const lift = Math.max(0, (charge - .18) / .82)
+        drawBoulder(ctx, 31, -4 - 50 * lift, .62 + .38 * lift, .28 * lift)
+      }
       ctx.restore()
       if (enemy.castAt !== undefined) {
         const remaining = enemy.castAt - survival.elapsed
@@ -302,6 +349,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ctx.stroke()
       crystal(shot.x, shot.y, shot.blast ? 9 : 5, shot.blast ? '#ff896f' : '#f7548d')
     }
+    if (rock) drawThrownBoulder(ctx, rock, survival.elapsed, cameraX, cameraY)
     for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
     for (const orbit of orbitPositions(combat, { x, y }, survival.elapsed)) {
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
