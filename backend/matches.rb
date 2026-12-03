@@ -15,7 +15,35 @@ class Matches
   RULES = JSON.parse(File.read(File.expand_path('../frontend/src/game/rules.json', __dir__), encoding: 'UTF-8'))
   HZ = RULES.fetch('hz')
   DURATION = RULES.dig('survival', 'duration')
-  MAX_CHOICES = RULES.dig('survival', 'maxLevel') - 1
+  PROGRESSION = RULES.fetch('progression')
+  XP_BY_KIND = PROGRESSION.fetch('xpByKind')
+  WAVES = RULES.fetch('waves')
+  BOSSES = RULES.fetch('bosses')
+  MAX_REGULAR_XP = WAVES.flat_map { |wave| wave.fetch('pool') }.map { |kind| XP_BY_KIND.fetch(kind) }.max
+  MAX_BOSS_XP = BOSSES.map { |boss| XP_BY_KIND.fetch(boss.fetch('kind')) }.max
+
+  def self.xp_for_level(level)
+    early = [level, PROGRESSION.fetch('advancedAt')].min - 1
+    late = [0, level - PROGRESSION.fetch('advancedAt')].max
+    PROGRESSION.fetch('firstLevelXp') + early + (early**2).div(PROGRESSION.fetch('curveDivisor')) +
+      late * PROGRESSION.fetch('advancedStep') + (late**2).div(PROGRESSION.fetch('advancedCurveDivisor'))
+  end
+
+  # Bound transport and session time by the XP the scheduled waves could produce.
+  MAX_TOTAL_XP = WAVES.each_with_index.sum do |wave, i|
+    seconds = (WAVES[i + 1]&.fetch('at') || DURATION) - wave.fetch('at')
+    batches = (seconds.to_f / wave.fetch('interval')).ceil + 1
+    batches * wave.fetch('count') * wave.fetch('pool').map { |kind| XP_BY_KIND.fetch(kind) }.max
+  end + BOSSES.sum { |boss| XP_BY_KIND.fetch(boss.fetch('kind')) }
+  MAX_CHOICES = begin
+    xp = MAX_TOTAL_XP
+    level = 1
+    while xp >= (cost = xp_for_level(level))
+      xp -= cost
+      level += 1
+    end
+    level - 1
+  end
   TTL = DURATION + MAX_CHOICES * RULES.dig('survival', 'choiceSeconds') + RULES.dig('survival', 'sessionGrace')
   MAX_TICKS = HZ * DURATION
   MAX_START_BYTES = 1024
@@ -72,6 +100,8 @@ class Matches
       raise MatchError.new(503, 'Validador indisponível.') unless status.success?
       result = JSON.parse(output) or invalid
       invalid unless result['level'] == choices.size + 1
+      spent_xp = (1...result['level']).sum { |level| self.class.xp_for_level(level) }
+      invalid if spent_xp > (result['kills'] - result['bosses']) * MAX_REGULAR_XP + result['bosses'] * MAX_BOSS_XP
       actual = result.delete('position')
       invalid unless %w[x y].each_with_index.all? { |axis, i| (position[i] - actual[axis]).abs < 0.00001 }
       invalid unless data['result'].is_a?(Hash) && result.all? { |k, v| data['result'][k].eql?(v) }
@@ -128,7 +158,13 @@ class Matches
       x = (x + dx * distance).clamp(arena['minX'], arena['maxX'])
       y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
       while choices.dig(ui, 0) == tick
-        pool = ranks.keys.select { |id| ranks[id] < RULES['upgrades'][id]['max'] && !excluded.include?(id) }
+        level = ui + 2
+        pool = ranks.keys.select do |id|
+          upgrade = RULES.fetch('upgrades').fetch(id)
+          cap = upgrade.fetch('max')
+          cap = upgrade.fetch('lateMax', cap) if level > PROGRESSION.fetch('advancedAt')
+          ranks[id] < cap && !excluded.include?(id)
+        end
         fallback = RULES.fetch('reserves').keys
         offers = Array.new(3) do
           state = (state + 0x6d2b79f5) & mask

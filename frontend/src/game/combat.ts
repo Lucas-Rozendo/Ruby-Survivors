@@ -39,9 +39,17 @@ const knight = classes.knight
 export const swordArc = (rank: number) => knight.arcDegrees * Math.PI / 180 * (1 + rank * upgrades.arc.bonus)
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
-export const xpForLevel = (level: number) =>
-  progression.firstLevelXp + level - 1 + Math.floor((level - 1) ** 2 / progression.curveDivisor)
-const { maxLevel } = survivalConfig
+export function xpForLevel(level: number) {
+  const early = Math.min(level, progression.advancedAt) - 1
+  const late = Math.max(0, level - progression.advancedAt)
+  return progression.firstLevelXp + early + Math.floor(early ** 2 / progression.curveDivisor)
+    + late * progression.advancedStep + Math.floor(late ** 2 / progression.advancedCurveDivisor)
+}
+
+export function upgradeLimit(id: Upgrade, level: number) {
+  const rule = upgrades[id]
+  return level > progression.advancedAt && 'lateMax' in rule ? rule.lateMax : rule.max
+}
 const limits = { effects: 64, crystals: 250, shots: 36 }
 const upgradeIds = Object.keys(upgrades) as Upgrade[]
 const reserveIds = Object.keys(reserves) as (keyof typeof reserves)[]
@@ -104,7 +112,7 @@ function effect(combat: Progress, position: Vector, kind: Effect['kind'], durati
 
 export function drawUpgrades(combat: Progress): Choice[] {
   const excluded: readonly string[] = classes[combat.classId].excludedUpgrades
-  const pool = upgradeIds.filter(id => combat.ranks[id] < upgrades[id].max && !excluded.includes(id))
+  const pool = upgradeIds.filter(id => combat.ranks[id] < upgradeLimit(id, combat.level) && !excluded.includes(id))
   const fallback = reserveIds.slice()
   return Array.from({ length: 3 }, () => {
     const options: Choice[] = pool.length ? pool : fallback
@@ -114,10 +122,9 @@ export function drawUpgrades(combat: Progress): Choice[] {
 
 function offerLevel(combat: Progress, player: Vector) {
   const needed = xpForLevel(combat.level)
-  if (combat.level >= maxLevel || combat.xp < needed) return
+  if (combat.xp < needed) return
   combat.xp -= needed
   combat.level++
-  if (combat.level === maxLevel) combat.xp = Math.min(combat.xp, xpForLevel(maxLevel))
   combat.offers = drawUpgrades(combat)
   effect(combat, player, 'level', 0.65)
 }
@@ -186,8 +193,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   if (combat.ranks.leech > 0) heal(combat, survival, combat.maxHealth * combat.ranks.leech * upgrades.leech.bonus)
   if (boss || elite || combat.dropRandom() < progression.commonDropChance) {
     if (combat.crystals.length >= limits.crystals) combat.crystals.shift()
-    const xp = boss ? progression.bossXp : elite ? progression.eliteXp
-      : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
+    const xp = progression.xpByKind[enemy.kind]
     combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   }
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
@@ -330,7 +336,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     if (Math.abs(dx) > magnetRange || Math.abs(dy) > magnetRange) continue
     const distance = Math.hypot(dx, dy)
     if (distance <= 13) {
-      combat.xp = Math.min(combat.xp + crystal.xp, combat.level === maxLevel ? xpForLevel(maxLevel) : Infinity)
+      combat.xp += crystal.xp
       combat.collected++
       effect(combat, crystal, 'collect', 0.25)
       crystals.splice(i, 1)

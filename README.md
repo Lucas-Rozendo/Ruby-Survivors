@@ -36,7 +36,7 @@ Abra `http://localhost:5173`. Durante o desenvolvimento, chamadas para `/api` s�
 
 O Sinatra cria sessões em memória com seed, classe e regras. Um processo Puma atende as requisições. A finalização recebe mudanças de movimento, mira, ataque normal, acionamentos do especial e escolhas por tick. Ruby valida a classe da sessão, reproduz movimento e sorteios. Um processo Node temporário reproduz colisões, combate e XP com o mesmo motor do navegador. A pontuação segue a mesma fórmula para ambas as classes; o ranking e o CSV registram a classe. Reenvios após conclusão recebem HTTP 409 com o recibo anterior.
 
-A partida tem até 480 segundos de gameplay. A sessão expira após 692 segundos de relógio, incluindo a margem para escolhas e pausas. O replay comprova que os comandos produzem o resultado. Comandos automatizados também podem ser válidos. O navegador controla o tempo individual das escolhas.
+A partida tem até 480 segundos de gameplay. O prazo da sessão é calculado pelo limite de XP que as ondas podem produzir e inclui margem para escolhas e pausas. O replay comprova que os comandos produzem o resultado. Comandos automatizados também podem ser válidos. O navegador controla o tempo individual das escolhas.
 
 ## Ranking da competição
 

@@ -65,9 +65,38 @@ samples.each do |sample|
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
 end
-check(Matches::DURATION == 480 && Matches::TTL == 692, 'duração e prazo oficiais')
+check(Matches::DURATION == 480 && Matches::MAX_TICKS == 28_800 && Matches::MAX_CHOICES >= 30, 'duração e escolhas')
+check(Matches::TTL == 540 + Matches::MAX_CHOICES * 8, 'prazo inclui escolhas avançadas')
+check([20, 30, 40].map { |level| Matches.xp_for_level(level) } == [44, 72, 117], 'curva avançada')
+check(Matches.score('kills' => 100, 'seconds' => 480, 'level' => 31, 'bosses' => 0, 'health' => 1) == 13_300,
+      'pontuação sem teto no nível 20')
+advanced_replay = <<~'JS'
+  const { createMatch, advance, choose } = require('./build/match.js')
+  const { xpForLevel } = require('./build/combat.js')
+  const match = createMatch(3)
+  const curve = Array.from({ length: 40 }, (_, i) => xpForLevel(i + 1))
+  const choices = []
+  match.combat.xp = curve.slice(0, 36).reduce((a, b) => a + b)
+  advance(match, { x: 0, y: 0 })
+  while (match.combat.offers.length) {
+    const id = match.combat.offers.includes('power') ? 'power' : match.combat.offers[0]
+    choices.push([match.tick, id])
+    if (!choose(match, id)) throw Error('invalid choice')
+  }
+  console.log(JSON.stringify({ curve, choices }))
+JS
+raw, status = Open3.capture2('node', '-e', advanced_replay, chdir: File.expand_path('..', __dir__))
+check(status.success?, 'geração das escolhas avançadas')
+advanced = JSON.parse(raw)
+check(advanced.fetch('curve') == (1..40).map { |level| Matches.xp_for_level(level) }, 'paridade da curva TS/Ruby')
+choices = advanced.fetch('choices')
+check(choices.size == 36 && choices.count { |_, id| id == 'power' } == 6, 'sorteio além dos limites iniciais')
+position = Matches.new.send(:trace, 3, 'mage', 1, [], choices)
+check(position == Matches::RULES.fetch('arena').values_at('startX', 'startY'), 'Ruby reproduz escolhas no mesmo tick')
 max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2, 1] }
-check(JSON.generate(commands: max_input).bytesize < Matches::MAX_REPLAY_BYTES, 'limite aceita 480 s de comandos')
+max_choices = Array.new(Matches::MAX_CHOICES) { [Matches::MAX_TICKS, 'critPower'] }
+check(JSON.generate(commands: max_input, choices: max_choices).bytesize < Matches::MAX_REPLAY_BYTES,
+      'limite aceita 480 s de comandos e escolhas')
 client = Rack::MockRequest.new(RubySurvivorsApi)
 { '/api/partidas' => Matches::MAX_START_BYTES,
   '/api/partidas/ausente/finalizar' => Matches::MAX_REPLAY_BYTES }.each do |route, limit|

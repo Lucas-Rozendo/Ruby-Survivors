@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -26,7 +26,6 @@
     "choiceSeconds": 8,
     "hostileShotLimit": 48,
     "spawnBand": 210,
-    "maxLevel": 20,
     "sessionGrace": 60,
     "repositionAt": 390,
     "repositionMargin": 145,
@@ -187,10 +186,21 @@
   },
   "progression": {
     "commonDropChance": 0.6,
-    "eliteXp": 3,
-    "bossXp": 8,
+    "xpByKind": {
+      "slime": 1,
+      "bat": 1,
+      "guardian": 2,
+      "cultist": 2,
+      "elite": 3,
+      "miniboss": 8,
+      "golem": 8
+    },
     "firstLevelXp": 3,
     "curveDivisor": 16,
+    "advancedAt": 20,
+    "advancedStep": 2,
+    "advancedCurveDivisor": 12,
+    "weaponEvolutionLevels": [10, 20, 30],
     "criticalChance": 0.05,
     "criticalDamage": 1.5
   },
@@ -200,6 +210,7 @@
       "description": "+15% de dano base",
       "bonus": 0.15,
       "max": 4,
+      "lateMax": 6,
       "color": "#ff7896"
     },
     "boots": {
@@ -234,6 +245,7 @@
       "description": "+20% de alcance de coleta base",
       "bonus": 0.2,
       "max": 3,
+      "lateMax": 4,
       "color": "#93deff"
     },
     "double": {
@@ -259,6 +271,7 @@
       "description": "+6 pontos percentuais de chance de crítico",
       "bonus": 0.06,
       "max": 3,
+      "lateMax": 4,
       "color": "#ffc391"
     },
     "critPower": {
@@ -266,6 +279,7 @@
       "description": "+25 pontos percentuais ao multiplicador crítico (base: 150%)",
       "bonus": 0.25,
       "max": 3,
+      "lateMax": 5,
       "color": "#ff9075"
     },
     "armor": {
@@ -300,6 +314,7 @@
       "description": "+12% de abertura base dos golpes de espada",
       "bonus": 0.12,
       "max": 3,
+      "lateMax": 4,
       "color": "#ff8e95"
     }
   },

@@ -6,7 +6,7 @@ import { bindKeyboard } from '../game/movement'
 import { bindJoystick } from '../game/joystick'
 import { bindAttack } from '../game/attackInput'
 import type { GameAudio } from '../game/audio'
-import { isUpgrade, reserves, upgrades } from '../game/combat'
+import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
 import { classes } from '../game/classes'
@@ -160,8 +160,8 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
                 <div className="upgrade-icon"><UpgradeIcon id={id} /></div>
                 <strong>{upgrade.name}</strong>
                 <small>{upgrade.description}</small>
-                <small className="upgrade-rank">{'max' in upgrade
-                  ? `Nível ${rank} → ${rank + 1} · Limite ${upgrade.max}` : 'Recompensa cumulativa'}</small>
+                <small className="upgrade-rank">{isUpgrade(id)
+                  ? `Nível ${rank} → ${rank + 1} · Limite ${upgradeLimit(id, level)}` : 'Recompensa cumulativa'}</small>
               </button>
             )
           })}

@@ -1,14 +1,21 @@
 const assert = require('node:assert/strict')
 const { createMatch, advance, choose } = require('../build/match.js')
-const { drawUpgrades, xpForLevel, attackPeriod, updateCombat } = require('../build/combat.js')
-const { classes, combat, progression, survival: config, upgrades, hz } = require('../build/rules.json')
+const { drawUpgrades, xpForLevel, upgradeLimit, attackPeriod, updateCombat } = require('../build/combat.js')
+const { classes, combat, progression, upgrades, hz } = require('../build/rules.json')
 const zero = { x: 0, y: 0 }
 const dt = 1 / hz
 
-const xp = Array.from({ length: config.maxLevel }, (_, i) => xpForLevel(i + 1))
+const xp = Array.from({ length: 61 }, (_, i) => xpForLevel(i + 1))
 assert.equal(xp[0], 3)
 assert(xp.every((value, i) => i === 0 || value > xp[i - 1]))
-assert(xp.at(-1) > config.maxLevel + 2)
+assert.deepEqual(xp.slice(0, 20), Array.from({ length: 20 }, (_, i) => 3 + i + Math.floor(i ** 2 / 16)))
+assert.deepEqual([xpForLevel(20), xpForLevel(30), xpForLevel(40)], [44, 72, 117])
+assert.deepEqual(progression.weaponEvolutionLevels, [10, 20, 30])
+assert.equal(upgradeLimit('power', 20), 4)
+assert.equal(upgradeLimit('power', 21), 6)
+for (const key of ['boots', 'cast', 'regen', 'armor', 'leech']) {
+  assert.equal(upgradeLimit(key, 61), upgradeLimit(key, 20))
+}
 assert.equal(progression.commonDropChance, 0.6)
 for (const id of ['mage', 'knight']) for (let seed = 0; seed < 64; seed++) {
   const { combat: c } = createMatch(seed, id)
@@ -36,6 +43,32 @@ assert.equal(m.combat.offers.length, 3)
 assert(choose(m, m.combat.offers[0]))
 assert.equal(m.combat.offers.length, 0)
 assert.equal(m.tick, 1)
+
+const lateGame = createMatch(8)
+lateGame.survival.nextSpawn = Infinity
+lateGame.combat.level = 19
+for (const key of Object.keys(upgrades)) lateGame.combat.ranks[key] = upgradeLimit(key, 31)
+lateGame.combat.ranks.power = 4
+lateGame.combat.xp = xp.slice(18, 30).reduce((total, amount) => total + amount, 7)
+advance(lateGame, zero)
+assert.equal(lateGame.combat.level, 20)
+assert(!lateGame.combat.offers.includes('power'))
+assert(choose(lateGame, 'ward'))
+assert.equal(lateGame.combat.level, 21)
+for (let level = 21; level <= 31; level++) {
+  assert.equal(lateGame.combat.level, level)
+  const offers = lateGame.combat.offers
+  assert.equal(new Set(offers).size, 3)
+  if (level <= 22) assert(choose(lateGame, 'power'))
+  else {
+    assert.deepEqual([...offers].sort(), ['mend', 'surge', 'ward'])
+    assert(choose(lateGame, 'ward'))
+  }
+}
+assert.equal(lateGame.combat.ranks.power, 6)
+assert.equal(lateGame.combat.xp, 7)
+assert.equal(lateGame.combat.offers.length, 0)
+assert.equal(lateGame.tick, 1)
 
 function arena(classId = 'mage') {
   const m = createMatch(9, classId)
@@ -95,7 +128,7 @@ assert(first.health <= 0 && elite.health <= 0 && third.health === 30)
 assert.equal(mage.c.kills, 2)
 assert.equal(mage.c.specialCharge, 4.8)
 assert.equal(mage.s.health, 24)
-assert.deepEqual(mage.c.crystals.map(drop => drop.xp), [progression.eliteXp])
+assert.deepEqual(mage.c.crystals.map(drop => drop.xp), [progression.xpByKind.elite])
 assert(mage.c.effects.filter(fx => fx.kind === 'kill').every(fx => fx.critical))
 assert.equal(attackPeriod(1) * (1 + upgrades.cast.bonus), classes.mage.attackInterval)
 
