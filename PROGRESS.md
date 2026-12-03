@@ -13,6 +13,7 @@ Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área
 Submarco 9.3 implementado: combate manual com mouse ou joystick de mira, alcance limitado e replay com direção e estado do disparo.
 Submarco 9.4 implementado: seleção de Ruby Mage e Crimson Knight, ataques de longo e curto alcance, especiais carregados por abates e classe vinculada ao resultado oficial.
 Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com navegação por teclado e ícones pixel art próprios.
+Submarco 9.6 implementado: cripta reformulada, sprites PNG animados e relíquias ilustradas no modal de melhorias.
 
 ## Planejamento antes do Marco 10
 - Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
@@ -37,7 +38,8 @@ Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com naveg
 | 9.3 | Combate manual e controles | Implementado |
 | 9.4 | Classes e ataques especiais | Implementado |
 | 9.5 | Progressão e upgrades | Implementado |
-| 9.6-9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
+| 9.6 | Reformulação artística, sprites, cenário e animações | Implementado |
+| 9.7 | Melhorias pré-Marco 10 | Planejado, aguardando escopo e autorização |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -69,4 +71,6 @@ Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com naveg
 - Marco 9.4: build, hitboxes, carga, upgrades, replays de ambas as classes, partida de 08:00 e ranking/CSV passaram. Edge validou retratos, seleção, HUD, Espaço sem repetição e botão por toque. Na amostra roteirizada sem movimento, mago e cavaleiro sobreviveram 85 s e 87 s; em rotas móveis o mago completou 480 s e o cavaleiro chegou a 469 s. Falta playtest humano de balanceamento e toque em aparelhos físicos.
 - Marco 9.5: inimigos comuns têm 60% de chance de soltar XP. Elites e chefões continuam com drops garantidos. Curva crescente e sorteio compartilhado por classe, com três escolhas distintas, limites de nível e recompensas de reserva.
 - Marco 9.5: build, progressão, efeitos, limites, níveis consecutivos, replays TypeScript e validação HTTP Ruby passaram. No Edge a 390 × 844, o modal passou com WASD, setas, Enter, foco e toque emulado. Uma rota automatizada completou 08:00 no nível 6. Pendentes playtest humano do ritmo de XP e toque em Android/iOS físicos.
+- Marco 9.6: cripta com caminhos de lajes, ruínas, vegetação e cristais, cenário pré-renderizado e sprites PNG originais. Golem de 96 × 96 px por quadro com quatro passadas distintas, preparação, impacto e queda. Relíquias ilustradas nos cards e no especial. Arena, câmera, hitboxes e regras competitivas preservadas.
+- Marco 9.6: build, progressão, replay TypeScript e validação HTTP Ruby passaram. Partida real abriu no Edge a 1366 × 820. Capturas de cenário, golem e inimigos em cena de teste e cards em desktop e 390 × 844 foram inspecionadas. Desempenho em aparelhos físicos e leitura visual em uma partida completa com hordas continuam pendentes.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

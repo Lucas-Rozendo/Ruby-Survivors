@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import mageUrl from '../assets/ruby-mage.png'
-import { loadSprite, startArena } from '../game/arenaEngine'
+import { loadActors } from '../game/actorArt'
+import { startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
 import { bindJoystick } from '../game/joystick'
 import { bindAttack } from '../game/attackInput'
@@ -65,10 +65,9 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
       if ((event as WheelEvent).ctrlKey) event.preventDefault()
     }, options)
     canvas.focus({ preventScroll: true })
-    const sprite = session.classId === 'mage' ? loadSprite(mageUrl) : Promise.resolve(null)
-    sprite.then((mage) => {
+    loadActors().then((actors) => {
       if (!active) return
-      arenaRef.current = startArena(canvas, mage, () => joystick.read() ?? keyboard.read(), attack.read, status => {
+      arenaRef.current = startArena(canvas, actors, () => joystick.read() ?? keyboard.read(), attack.read, status => {
         if (status.offers.length) clearInput()
         onStatus(status)
       }, session.seed, session.classId, session.replay, audio, value => {

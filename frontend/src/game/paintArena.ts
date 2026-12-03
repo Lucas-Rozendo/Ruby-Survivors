@@ -1,92 +1,140 @@
 export const width = 384
 export const height = 184
-const sprite = [
-  '....rr....', '...rRRr...', '..rRRRrr..', '..rRkvkr..',
-  '...rkkk...', '..rrrRRr..', '.rrvrRRrd.', '.r.vrrv.dj',
-  '...vrvv..d', '..rvvvvr.d', '..rrvvrr.d', '.rrvvvvrrd',
-  '...k..k...',
-]
-const colors: Record<string, string> = {
-  r: '#78263c', R: '#ce4960', k: '#100e19', v: '#382237', d: '#8b6a52', j: '#ffce83',
-}
 
 export function paintArena(ctx: CanvasRenderingContext2D, cover = false) {
-    const rect = (x: number, y: number, w: number, h: number, color: string) => {
-      ctx.fillStyle = color
-      ctx.fillRect(x, y, w, h)
+  const { width: w, height: h } = ctx.canvas
+  let seed = 63717
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  function shape(color: string, x: number, y: number, ...vertices: number[]) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.moveTo(x + vertices[0], y + vertices[1])
+    for (let i = 2; i < vertices.length; i += 2) ctx.lineTo(x + vertices[i], y + vertices[i + 1])
+    ctx.fill()
+  }
+  function pixel(color: string, x: number, y: number, size = 1) {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, size, 1)
+  }
+  function shadow(x: number, y: number, rx: number, ry: number) {
+    ctx.fillStyle = '#101117aa'
+    ctx.beginPath()
+    ctx.ellipse(x + 3, y + 1, rx, ry, 0.1, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  function lamp(x: number, y: number, radius: number, color: string) {
+    const light = ctx.createRadialGradient(x, y, 1, x, y, radius)
+    light.addColorStop(0, color)
+    light.addColorStop(1, color.slice(0, 7) + '00')
+    ctx.fillStyle = light
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+  }
+
+  const earth = ['#202724', '#252b26', '#293029', '#2d3229']
+  const stones = ['#2c3035', '#303638', '#343a3d', '#373b3b', '#2b3032']
+  const moss = ['#33392d', '#3d4431', '#49513a', '#2d3530']
+  ctx.fillStyle = earth[1]
+  ctx.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 3) {
+      const region = Math.sin(x * 0.030 + y * 0.020) + Math.sin(y * 0.07 - x * 0.025)
+      const tone = Math.max(0, Math.min(3, Math.floor(region * 0.7 + random() * 1.9 + 0.8)))
+      if (tone !== 1) pixel(earth[tone], x, y + (x % 2), 3)
     }
-    const ellipse = (x: number, y: number, rx: number, ry: number, color: string | CanvasGradient) => {
-      ctx.beginPath()
-      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-      ctx.fillStyle = color
-      ctx.fill()
-    }
-    const { width: floorWidth, height: floorHeight } = ctx.canvas
-    const tones = ['#232334', '#2b2939', '#252939', '#303041', '#202333']
-    rect(0, 0, floorWidth, floorHeight, '#0c101b')
-    for (let row = 0; row < Math.ceil(floorHeight / 14); row++) {
-      for (let col = -1; col < Math.ceil(floorWidth / 21); col++) {
-        const x = col * 21 + (row % 2) * 10
-        const y = row * 14
-        rect(x, y, 20, 13, tones[((col + 1) * 13 + row * 7) % tones.length])
-        rect(x + 1, y + 1, 18, 1, '#383544')
-        if ((col + row) % 3 === 0) rect(x + 4, y + 8, 7, 1, '#191b2a')
+  }
+  for (let j = -1; j <= h / 6 + 1; j++) {
+    for (let i = -1; i <= w / 20 + 1; i++) {
+      const x = i * 20 + (j & 1) * 10
+      const y = j * 6
+      const mainRoad = Math.abs(y - h * .47 - (x - w * .5) * .34)
+      const oldRoad = Math.abs(y - h * .58 + (x - w * .52) * .41)
+      const court = Math.hypot((x - w * .47) / 1.6, y - h * .49)
+      const wear = random() * 25
+      if (mainRoad > 36 + wear && oldRoad > 20 + wear && court > 52 + wear) continue
+      if (random() < (court < 53 ? .03 : .085)) continue
+      const chip = Math.round(random() * 3)
+      const skew = chip % 2 ? 1 : -1
+      shape('#14181d', x, y, 0, -6, 10, -1, 10, 2, 0, 8, -10, 2, -10, 0)
+      shape(stones[Math.floor(random() * stones.length)], x, y,
+        skew, -6, 5 + chip, -3, 9 - chip, 0, 3, 4, -skew, 6, -7 + skew, 2, -9, 0)
+      pixel('#414643', x - 2 + skew, y - 3, 3 + chip)
+      pixel('#242b2c', x + 1, y + 2, 4 - chip)
+      if (random() < .27) {
+        shape('#202625', x, y, -4, -3, -1, -1, -2, 1, 2, 4, -3, 1, -2, -1)
+        pixel(moss[1], x + 1, y + 3, 3)
       }
     }
-    ctx.save()
-    ctx.translate((floorWidth - width) / 2 - (cover ? 0 : 38), (floorHeight - height) / 2 - (cover ? 0 : 9))
-    ellipse(230, 101, 111, 70, '#453245')
-    ellipse(230, 101, 104, 64, '#221725')
-    ellipse(230, 101, 100, 61, '#56192d')
-    ellipse(230, 101, 97, 58, '#341522')
-    const glow = ctx.createRadialGradient(230, 96, 5, 230, 96, 96)
-    glow.addColorStop(0, '#a5274a99')
-    glow.addColorStop(1, '#69203a00')
-    ellipse(230, 101, 96, 57, glow)
-    for (let i = 0; i < 72; i++) {
-      const angle = (i / 72) * Math.PI * 2
-      const x = 230 + Math.cos(angle) * 107
-      const y = 101 + Math.sin(angle) * 67
-      rect(Math.round(x), Math.round(y), 2, 2, i % 6 ? '#775062' : '#d1a276')
+  }
+  for (let i = 0; i < w * h / 160; i++) {
+    const x = Math.floor(random() * w), y = Math.floor(random() * h)
+    const variant = Math.floor(random() * moss.length)
+    if (variant < 2) {
+      shape(moss[variant], x, y, -3, 1, -3, -2, 0, 0, 1, -5, 3, -2, 4, 0, 2, 2)
+      pixel(moss[2], x + 1, y - 3)
+    } else {
+      shape('#191d22', x, y, -4, 1, -2, -2, 2, -3, 5, 0, 3, 2, -2, 2)
+      shape(stones[variant], x, y, -3, 0, -2, -2, 2, -3, 4, 0, 0, 1)
     }
-    for (const [x, y] of [[105, 36], [154, 24], [306, 25], [351, 53], [135, 147], [330, 151]]) {
-      ellipse(x, y + 3, 20, 12, '#c6633a20')
-      rect(x - 4, y + 3, 9, 8, '#181a27')
-      rect(x - 3, y + 2, 7, 2, '#aa7358')
-      rect(x - 2, y - 3, 5, 5, '#b04b40')
-      rect(x, y - 5, 2, 6, '#f5bd76')
+  }
+
+  // Broken monuments and crystallized masonry are baked into the ground.
+  const sites = [[.14, .34], [.34, .72], [.37, .24], [.54, .42], [.67, .2],
+    [.72, .78], [.86, .48], [.91, .24], [.16, .83]]
+  sites.forEach(([u, v], i) => {
+    const x = Math.round(w * u), y = Math.round(h * v)
+    shadow(x, y, 26, 9)
+    shape('#20262b', x, y, -19, 0, 0, -9, 16, -3, 14, 4, -2, 9, -18, 4)
+    shape('#454b47', x, y, -18, -2, 0, -11, 16, -5, -1, 5)
+    if (i % 3 === 0) {
+      shape('#25282f', x, y, -10, 0, -11, -26, -8, -29, 1, -23, 8, -26, 9, -6, 4, 1)
+      shape('#444951', x, y, -9, -26, -3, -30, 1, -27, 1, -6, -8, -1)
+      shape('#65655e', x, y, -10, -27, -4, -32, 1, -30, 4, -27, 0, -23)
+      for (let j = 0; j < 5; j++) pixel(j % 2 ? '#555b56' : '#333b39', x - 8 + j % 3, y - 23 + j * 4, 5)
     }
-    if (cover) for (const [x, y] of [[171, 86], [281, 63], [306, 112], [188, 127], [272, 130]]) {
-      ellipse(x, y + 5, 8, 3, '#110f1b')
-      rect(x - 4, y - 3, 8, 8, '#3e344b')
-      rect(x - 2, y - 6, 4, 3, '#744d68')
-      rect(x - 3, y - 2, 2, 1, '#eca181')
-      rect(x + 1, y - 2, 2, 1, '#eca181')
+    if (i % 3 === 1 || i === 3) {
+      for (let j = 0; j < 4; j++) {
+        const px = x - 9 + j * 6
+        const size = [13, 23, 17, 8][j]
+        shape('#51293a', px, y, -5, -1, -2, -size + 3, 2, -size, 5, -size + 5, 4, 1)
+        shape('#854356', px, y, -4, -1, -2, -size + 3, 2, -size, 1, -2)
+        shape('#a55361', px, y, -2, -size + 3, 2, -size, 1, -size + 8, -3, -size + 12)
+        shape('#382535', px, y, 1, -size + 5, 3, -size + 7, 2, -size + 9, 3, -5, 1, -size + 9)
+        pixel('#bd6468', px, y - size + 4, 2)
+      }
+      lamp(x, y - 6, 29, '#b348552c')
     }
-    for (let i = 0; i < 29; i++) {
-      const x = 142 + (i * 67) % 176
-      const y = 53 + (i * 37) % 88
-      rect(x, y, 1, 1, i % 4 ? '#9b4460' : '#e5a77a')
+    if (i % 3 === 2) {
+      shape('#30302c', x, y, -3, 2, -1, -17, -4, -36, -1, -51, 1, -34, 3, -22, 3, 0)
+      for (let j = 0; j < 6; j++) {
+        const oy = -20 - j * 5, span = 17 - j * 2
+        shape('#232e2d', x, y, -span, oy + 6, -4, oy - 2, 0, oy - 11, 3, oy - 2,
+          span, oy + 5, 6, oy + 4, 0, oy + 1, -6, oy + 4)
+        shape('#36403b', x, y, -span, oy + 6, -4, oy - 2, 0, oy - 11, -3, oy, -8, oy + 3)
+      }
     }
-    if (cover) {
-      ellipse(230, 109, 13, 5, '#170f1c')
-      sprite.forEach((row, y) => [...row].forEach((pixel, x) => {
-        if (colors[pixel]) rect(220 + x * 2, 83 + y * 2, 2, 2, colors[pixel])
-      }))
-    }
-    ctx.restore()
-    if (!cover) {
-      ctx.strokeStyle = '#624353'
-      ctx.strokeRect(9.5, 7.5, floorWidth - 19, floorHeight - 15)
-      ctx.strokeStyle = '#0a0c17'
-      ctx.lineWidth = 5
-      ctx.strokeRect(5, 3, floorWidth - 10, floorHeight - 6)
-    }
-    const cx = cover ? 220 : floorWidth / 2
-    const cy = cover ? 89 : floorHeight / 2
-    const vignette = ctx.createRadialGradient(cx, cy, 64, cx, cy, floorWidth * 222 / width)
-    vignette.addColorStop(0, '#080a1300')
-    vignette.addColorStop(1, '#080a13ec')
-    ctx.fillStyle = vignette
-    ctx.fillRect(0, 0, floorWidth, floorHeight)
+  })
+  const altarX = Math.round(w * .34), altarY = Math.round(h * .48)
+  shadow(altarX, altarY, 42, 13)
+  for (let n = 0; n < 30; n++) {
+    if (n === 6 || n === 7 || n === 15 || n === 26 || n === 27) continue
+    const angle = n * Math.PI / 15
+    const x = Math.round(altarX + Math.cos(angle) * 41)
+    const y = Math.round(altarY + Math.sin(angle) * 17)
+    shape('#1b2025', x, y, -6, 0, 0, -3, 6, 0, 5, 3, 0, 5, -6, 2)
+    shape(n % 3 ? '#4e514d' : '#3b4640', x, y, -6, 0, 0, -4, 6, 0, 0, 3)
+    pixel('#696657', x - 2, y - 2, 3)
+  }
+  shape('#1e2527', altarX, altarY, -12, -1, 0, -8, 14, -3, 13, 4, 0, 9, -11, 4)
+  shape('#54574d', altarX, altarY, -11, -2, -10, -10, 1, -15, 12, -12, 12, -5, 1, 1)
+  shape('#787367', altarX, altarY, -10, -10, 1, -16, 12, -12, 1, -7)
+  pixel('#896a50', altarX - 2, altarY - 12, 6)
+  lamp(w * .52, h * .48, Math.min(w, h) * .5, '#a898601a')
+  const vignette = ctx.createRadialGradient(w * .5, h * .5, h * .14, w * .5, h * .5, w * .56)
+  vignette.addColorStop(0, '#090b1400')
+  vignette.addColorStop(1, cover ? '#090b14df' : '#090b1488')
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, w, h)
 }

@@ -241,13 +241,21 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 dialog { width: min(36rem, calc(100% - 2rem)); padding: clamp(1rem, 4vw, 2rem); color: inherit; }
 dialog::backdrop { background: #080710cc; }
 dialog p { margin-block: .75rem; }
-.upgrade-modal { width: min(48rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); text-align: center; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; }
-.upgrade-modal h2 { color: var(--gold); margin: .35rem 0; }
-.upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
-.upgrade-grid button { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: .3rem; padding: .6rem; }
-.upgrade-grid button:focus { outline: 2px solid #ffd893; outline-offset: 2px; background: #3b263a; border-color: #f3bf81; }
-.upgrade-icon { width: 100%; min-height: 4rem; display: grid; place-items: center; border-radius: .4rem; background: radial-gradient(ellipse at center, currentColor -75%, #17101e 75%); }
-.upgrade-icon canvas { width: clamp(3rem, 9vw, 6rem); aspect-ratio: 1; image-rendering: pixelated; }
+.upgrade-modal { width: min(48rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); text-align: center; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; background: radial-gradient(ellipse at top, #291922, #14131a 70%); border: 1px solid #82674e; box-shadow: inset 0 0 0 3px #19141c, inset 0 0 0 4px #463535, 0 14px 65px #09080cd9; }
+.upgrade-modal h2 { color: var(--gold); margin: .35rem 0; font-variant: small-caps; letter-spacing: .07em; }
+.upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.upgrade-grid button { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: .4rem; padding: .55rem; border: 1px solid #685044; border-radius: .32rem; background: linear-gradient(#24202a, #1a151e); }
+.upgrade-grid button:hover { border-color: #b2875e; }
+.upgrade-grid button:focus { outline: 2px solid #f5d48f; outline-offset: 2px; background: linear-gradient(#362530, #241923); border-color: #d2a268; }
+.upgrade-grid button strong { color: #f3ddbc; font: 700 1.05rem var(--display); }
+.upgrade-icon { width: 100%; height: clamp(6rem, 17vw, 11rem); display: grid; place-items: center; border: 1px solid #574139; border-radius: .18rem; box-shadow: inset 0 0 0 2px #100c14; background: radial-gradient(ellipse at 47% 43%, #4c3947, #24202b 61%, #121017 85%); }
+.upgrade-grid button:focus .upgrade-icon { border-color: #ba925b; background: radial-gradient(ellipse at 47% 43%, #5a414a, #2a212b 61%, #161118 85%); }
+.relic-art { display: inline-block; width: 1.5rem; aspect-ratio: 1; flex: none; background-size: 400% 400%; background-repeat: no-repeat; image-rendering: pixelated; }
+.upgrade-icon .relic-art { width: min(100%, clamp(5.6rem, 15.5vw, 10.25rem)); filter: drop-shadow(2px 4px 2px #120d17b0); }
+.upgrade-icon [data-relic="mend"] { filter: hue-rotate(42deg) drop-shadow(2px 4px 2px #120d17b0); }
+.upgrade-icon [data-relic="surge"] { filter: hue-rotate(-28deg) drop-shadow(2px 4px 2px #120d17b0); }
+.upgrade-icon [data-relic="ward"] { filter: saturate(.55) brightness(1.16) drop-shadow(2px 4px 2px #120d17b0); }
+.special-label { display: inline-flex; align-items: center; gap: .25rem; }
 .upgrade-grid small { color: var(--muted); }
 .upgrade-grid .upgrade-rank { color: var(--gold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dismiss { grid-column: 1 / -1; }
@@ -277,8 +285,8 @@ tbody tr:first-child { color: var(--gold); background: #392538; }
 
 @media (max-width: 440px) {
   .upgrade-grid { grid-template-columns: 1fr; }
-  .upgrade-grid button { grid-template: auto auto / 3.5rem 1fr auto; align-items: center; justify-items: start; text-align: left; }
-  .upgrade-icon { grid-row: span 2; min-height: 3rem; }
+  .upgrade-grid button { grid-template: auto auto / 4.25rem minmax(0, 1fr) minmax(0, auto); align-items: center; justify-items: start; text-align: left; }
+  .upgrade-icon { grid-row: span 2; height: 4.25rem; }
   .upgrade-grid small:not(.upgrade-rank) { grid-column: 2 / -1; grid-row: 2; }
   .upgrade-rank { grid-column: 3; grid-row: 1; }
   .ranking-board .screen-top { flex-wrap: wrap; }
@@ -291,8 +299,8 @@ tbody tr:first-child { color: var(--gold); background: #392538; }
 @media (max-height: 450px) and (orientation: landscape) {
   .upgrade-modal { padding: .6rem; }
   .upgrade-modal p { margin-block: .3rem; }
-  .upgrade-icon { min-height: 3rem; }
-  .upgrade-icon canvas { width: 3rem; }
+  .upgrade-icon { height: 4.5rem; }
+  .upgrade-icon .relic-art { width: 4rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: border-color 120ms ease, background-color 120ms ease; }

@@ -9,6 +9,7 @@ import type { GameAudio } from '../game/audio'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 import { classes, specialCost } from '../game/classes'
+import { UpgradeIcon } from '../components/UpgradeIcon'
 
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
@@ -67,7 +68,8 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
           <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
-          <label htmlFor="special-charge"><span>{classes[session.classId].special}</span>
+          <label htmlFor="special-charge"><span className="special-label">
+            <UpgradeIcon id={session.classId === 'knight' ? 'arc' : 'energy'} />{classes[session.classId].special}</span>
             <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>

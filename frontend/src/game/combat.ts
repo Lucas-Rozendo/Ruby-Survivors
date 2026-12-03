@@ -4,7 +4,7 @@ import { classes, specialCost } from './classes'
 import type { ClassId } from './classes'
 import type { Vector } from './movement'
 import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
-import type { Enemy, Survival, SurvivalStatus } from './survival'
+import type { Enemy, EnemyKind, Survival, SurvivalStatus } from './survival'
 
 export const upgrades = rules.upgrades
 export const reserves = rules.reserves
@@ -20,6 +20,7 @@ type Crystal = Vector & { xp: number }
 type Effect = Vector & {
   kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'storm' | 'whirlwind'
   life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
+  defeated?: EnemyKind; facing?: number
 }
 type Progress = ReturnType<typeof createCombat>
 export type MatchStatus = SurvivalStatus & {
@@ -96,7 +97,7 @@ export function matchStatus(combat: Progress, survival: Survival,
 }
 
 function effect(combat: Progress, position: Vector, kind: Effect['kind'], duration: number,
-  details?: Pick<Effect, 'damage' | 'radius' | 'angle' | 'arc' | 'critical'>) {
+  details?: Pick<Effect, 'damage' | 'radius' | 'angle' | 'arc' | 'critical' | 'defeated' | 'facing'>) {
   if (combat.effects.length >= limits.effects) combat.effects.shift()
   combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, ...details })
 }
@@ -189,7 +190,8 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
       : enemy.kind === 'guardian' || enemy.kind === 'cultist' ? 2 : 1
     combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   }
-  effect(combat, enemy, 'kill', 0.42, { damage: power, critical })
+  effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
+    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing })
 }
 
 function struckEnemy(shot: Shot, x: number, y: number, travel: number, enemies: Enemy[]) {

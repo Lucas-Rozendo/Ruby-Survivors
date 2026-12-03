@@ -1,15 +1,20 @@
 # Créditos de arte
 
+## Marco 9.6
+
+- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 9 linhas, células de 96 × 96 px. O projeto pode usar e adaptar a folha e seu código-fonte.
+- `crypt-upgrades.png`: relíquias originais geradas com OpenAI ImageGen para Ruby Survivors, selecionadas e preparadas para o atlas RGBA de 4 × 4. Inclui ícones reutilizados no HUD e variações de cor para reservas. O projeto pode usar e adaptar as imagens.
+- Cenário da cripta, arma e efeitos: arte original desenhada para o jogo. As imagens do usuário e Death Must Die serviram de referência para a direção artística. Nenhuma imagem de referência ou sprite de terceiros foi incorporado.
+
+## Arte de versões anteriores
+
 - `ruby-mage.png`: pixel art original criada para Ruby Survivors no Marco 3. A folha tem seis quadros de 48 × 48 px, com dois de repouso e quatro de caminhada. O espelhamento horizontal acontece no Canvas.
 - Cenário `src/game/paintArena.ts`: arte procedural original do projeto, adaptada a partir da cripta do Marco 2.
-- Ruby Slime, Shadow Bat e Skeleton Guardian: sprites em pixel art originais do Marco 4, com dois quadros desenhados em Canvas em `src/game/enemySprites.ts`.
-- Ícones de melhorias: pixel art original desenhada em Canvas em `src/components/UpgradeIcon.tsx`, com composição dos cards inspirada na referência fornecida para o Marco 5.
-- Crimson Cultist e Ruby Golem: pixel art original do Marco 6 em `src/game/enemySprites.ts`.
+- Ruby Slime, Shadow Bat e Skeleton Guardian: pixel art original do Marco 4. Crimson Cultist e Ruby Golem: pixel art original do Marco 6.
+- Ícones de melhorias: pixel art original dos Marcos 5 e 9.5.
 - O projeto pode usar e adaptar esses recursos. Nenhum sprite de terceiros foi incorporado.
 
-- Crimson Knight: sprites e espada originais desenhados em Canvas em `src/game/knightSprites.ts`.
-
-- Ícones de progressão: pixel art original desenhada em Canvas em `src/components/UpgradeIcon.tsx`.
+- Crimson Knight: sprites e espada originais desenhados em Canvas no Marco 9.4.
 
 ## Efeitos sonoros
 
