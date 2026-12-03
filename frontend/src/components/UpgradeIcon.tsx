@@ -1,13 +1,12 @@
 import sheetUrl from '../assets/crypt-upgrades.png'
-import type { Choice } from '../game/combat'
 
-const tiles: Record<Choice, number> = {
+const tiles = {
   power: 0, boots: 1, cast: 2, vitality: 3, regen: 4, magnet: 5, double: 6, range: 7,
   orbit: 8, crit: 9, critPower: 10, armor: 11, leech: 12, energy: 13, pierce: 14, arc: 15,
   mend: 4, surge: 13, ward: 11,
 }
 
-export function UpgradeIcon({ id }: { id: Choice }) {
+export function UpgradeIcon({ id }: { id: keyof typeof tiles }) {
   const tile = tiles[id]
   return <span aria-hidden="true" className="relic-art" data-relic={id} style={{
     backgroundImage: `url(${sheetUrl})`,

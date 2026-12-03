@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -182,6 +182,27 @@
       "specialRange": 105,
       "specialLock": 0.48,
       "excludedUpgrades": ["double", "pierce"]
+    }
+  },
+  "weaponsByClass": {
+    "mage": ["staff", "ray", "cataclysm"],
+    "knight": ["sword", "axe", "spear"]
+  },
+  "weapons": {
+    "staff": {"name": "Ruby Staff", "description": "Disparos precisos em leque. Ganha um projétil por evolução.", "excludedUpgrades": []},
+    "ray": {"name": "Crimson Ray", "description": "Segure para canalizar um feixe que atinge todos os alvos alinhados.", "damage": 8, "range": 181, "attackInterval": 0.28, "width": 7, "excludedUpgrades": ["double", "pierce"]},
+    "cataclysm": {"name": "Ruby Cataclysm", "description": "Projétil lento que explode no impacto ou ao atingir o alcance máximo.", "damage": 35, "range": 155, "attackInterval": 1.05, "speed": 230, "blastRadius": 34, "excludedUpgrades": ["double", "pierce"]},
+    "sword": {"name": "Crimson Sword", "description": "Golpe em arco com equilíbrio entre alcance e velocidade.", "excludedUpgrades": []},
+    "axe": {"name": "Executioner's Axe", "description": "Golpe pesado em arco amplo, com preparação mais longa.", "damage": 36, "range": 66, "attackInterval": 0.96, "windup": 0.24, "swingDuration": 0.17, "arcDegrees": 184, "excludedUpgrades": []},
+    "spear": {"name": "Ruby Spear", "description": "Estocada de longo alcance que atravessa inimigos alinhados.", "damage": 23, "range": 111, "attackInterval": 0.72, "windup": 0.16, "swingDuration": 0.12, "width": 6, "excludedUpgrades": ["arc"]}
+  },
+  "weaponEvolution": {
+    "tierDamage": 0.08,
+    "maxStaffProjectiles": 6,
+    "paths": {
+      "weaponForce": {"name": "Impacto", "description": "Aumenta o dano da arma.", "bonus": 0.14},
+      "weaponReach": {"name": "Alcance", "description": "Aumenta o alcance da arma. Expande também a explosão do Cataclysm.", "bonus": 0.16},
+      "weaponTempo": {"name": "Cadência", "description": "Reduz o intervalo entre ataques ou pulsos.", "bonus": 0.14}
     }
   },
   "progression": {

@@ -9,6 +9,8 @@ import type { GameAudio } from '../game/audio'
 import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
+import { WeaponIcon } from './WeaponIcon'
+import { evolveWeapon, isWeapon, isWeaponPath, staffProjectiles, weaponPaths, weapons, weaponStats } from '../game/weapons'
 import { classes } from '../game/classes'
 
 import type { Session } from '../services/matches'
@@ -19,13 +21,15 @@ type Props = {
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
   level: number
+  weapon: MatchStatus['weapon']
+  weaponRanks: MatchStatus['weaponRanks']
   choiceSeconds: number
   audio: GameAudio
   boss: MatchStatus['boss']
   specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, choiceSeconds, audio, boss, specialReady }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, weapon, weaponRanks, choiceSeconds, audio, boss, specialReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -39,6 +43,7 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
   const [failed, setFailed] = useState(false)
   const [paused, setPaused] = useState(false)
   const choosing = offers.length > 0
+  const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -145,14 +150,35 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
           <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
         </>}
       </p>
-      <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
+      <dialog ref={dialogRef} className={evolving ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
         <span className="eyebrow">Nível {level}</span>
-        <h2 id="upgrade-title">LEVEL UP!</h2>
+        <h2 id="upgrade-title">{evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        {evolving && <p>Equipada: <strong>{weapons[weapon.id].name}</strong>. A escolha vale até o fim da partida.</p>}
         <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
         <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
+            if (isWeapon(id) || isWeaponPath(id)) {
+              const next = evolveWeapon(weapon, id)
+              const stats = weaponStats(next, session.classId, weaponRanks.power, weaponRanks.cast, weaponRanks.range, weaponRanks.arc)
+              const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
+              const inactive = isWeapon(id) ? weapons[id].excludedUpgrades
+                .filter(key => weaponRanks[key as keyof typeof weaponRanks] > 0)
+                .map(key => upgrades[key as keyof typeof upgrades].name) : []
+              return (
+                <button key={`${level}:${id}`} type="button"
+                  onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
+                  <div className="upgrade-icon"><WeaponIcon id={next.id} /></div>
+                  <strong>{option.name}</strong>
+                  <small>{option.description}{inactive.length > 0 && ` Ficam inativos: ${inactive.join(', ')}.`}</small>
+                  <small className="upgrade-rank">
+                    Dano {Math.round(stats.damage)} · Alcance {Math.round(stats.range)} · {(1 / stats.interval).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/s
+                    {next.id === 'staff' && ` · ${staffProjectiles(next, weaponRanks.double)} proj.`}
+                  </small>
+                </button>
+              )
+            }
             const upgrade = isUpgrade(id) ? upgrades[id] : reserves[id]
             return (
               <button key={`${level}:${id}`} type="button"

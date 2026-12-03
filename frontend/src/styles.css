@@ -258,6 +258,9 @@ dialog p { margin-block: .75rem; }
 .special-label { display: inline-flex; align-items: center; gap: .25rem; }
 .upgrade-grid small { color: var(--muted); }
 .upgrade-grid .upgrade-rank { color: var(--gold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.equipped-weapon { color: var(--gold); font-size: .82rem; }
+.weapon-modal .upgrade-icon canvas { width: min(100%, 10rem); height: auto; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
+.weapon-modal .upgrade-rank { font-size: .76rem; }
 .dismiss { grid-column: 1 / -1; }
 .result { text-align: center; max-width: 38rem; margin: auto; }
 .result > .ruby { justify-self: center; width: 46px; height: 51px; }
@@ -284,6 +287,11 @@ tbody tr:first-child { color: var(--gold); background: #392538; }
 .ranking-board td { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 440px) {
+  .match-screen .screen-top { flex-wrap: wrap; }
+  .match-screen .equipped-weapon { order: 1; flex-basis: 100%; }
+  .weapon-modal .upgrade-grid button { grid-template: auto auto auto / 4.25rem minmax(0, 1fr); }
+  .weapon-modal .upgrade-grid small:not(.upgrade-rank) { grid-column: 2; }
+  .weapon-modal .upgrade-grid .upgrade-rank { grid-column: 2; grid-row: 3; }
   .upgrade-grid { grid-template-columns: 1fr; }
   .upgrade-grid button { grid-template: auto auto / 4.25rem minmax(0, 1fr) minmax(0, auto); align-items: center; justify-items: start; text-align: left; }
   .upgrade-icon { grid-row: span 2; height: 4.25rem; }

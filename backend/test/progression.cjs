@@ -53,13 +53,14 @@ lateGame.combat.xp = xp.slice(18, 30).reduce((total, amount) => total + amount, 
 advance(lateGame, zero)
 assert.equal(lateGame.combat.level, 20)
 assert(!lateGame.combat.offers.includes('power'))
-assert(choose(lateGame, 'ward'))
+assert(choose(lateGame, 'weaponReach'))
 assert.equal(lateGame.combat.level, 21)
 for (let level = 21; level <= 31; level++) {
   assert.equal(lateGame.combat.level, level)
   const offers = lateGame.combat.offers
   assert.equal(new Set(offers).size, 3)
   if (level <= 22) assert(choose(lateGame, 'power'))
+  else if (level === 30) assert(choose(lateGame, 'weaponTempo'))
   else {
     assert.deepEqual([...offers].sort(), ['mend', 'surge', 'ward'])
     assert(choose(lateGame, 'ward'))

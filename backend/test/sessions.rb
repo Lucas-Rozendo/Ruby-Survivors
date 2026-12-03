@@ -73,26 +73,47 @@ check(Matches.score('kills' => 100, 'seconds' => 480, 'level' => 31, 'bosses' =>
 advanced_replay = <<~'JS'
   const { createMatch, advance, choose } = require('./build/match.js')
   const { xpForLevel } = require('./build/combat.js')
-  const match = createMatch(3)
+  const { weaponsByClass } = require('./build/rules.json')
   const curve = Array.from({ length: 40 }, (_, i) => xpForLevel(i + 1))
-  const choices = []
-  match.combat.xp = curve.slice(0, 36).reduce((a, b) => a + b)
-  advance(match, { x: 0, y: 0 })
-  while (match.combat.offers.length) {
-    const id = match.combat.offers.includes('power') ? 'power' : match.combat.offers[0]
-    choices.push([match.tick, id])
-    if (!choose(match, id)) throw Error('invalid choice')
-  }
-  console.log(JSON.stringify({ curve, choices }))
+  const builds = Object.entries(weaponsByClass).flatMap(([classId, ids]) => ids.map(weapon => {
+    const match = createMatch(3, classId)
+    const choices = []
+    match.combat.xp = curve.slice(0, 36).reduce((a, b) => a + b)
+    advance(match, { x: 0, y: 0 })
+    while (match.combat.offers.length) {
+      const { level, offers } = match.combat
+      const id = level === 10 ? weapon : level === 20 ? 'weaponReach'
+        : level === 30 ? 'weaponTempo' : offers.includes('power') ? 'power' : offers[0]
+      choices.push([match.tick, id])
+      if (!choose(match, id)) throw Error('invalid choice')
+    }
+    return { classId, weapon, choices }
+  }))
+  console.log(JSON.stringify({ curve, builds }))
 JS
 raw, status = Open3.capture2('node', '-e', advanced_replay, chdir: File.expand_path('..', __dir__))
 check(status.success?, 'geração das escolhas avançadas')
 advanced = JSON.parse(raw)
 check(advanced.fetch('curve') == (1..40).map { |level| Matches.xp_for_level(level) }, 'paridade da curva TS/Ruby')
-choices = advanced.fetch('choices')
-check(choices.size == 36 && choices.count { |_, id| id == 'power' } == 6, 'sorteio além dos limites iniciais')
-position = Matches.new.send(:trace, 3, 'mage', 1, [], choices)
-check(position == Matches::RULES.fetch('arena').values_at('startX', 'startY'), 'Ruby reproduz escolhas no mesmo tick')
+advanced.fetch('builds').each do |sample|
+  class_id, weapon, choices = sample.values_at('classId', 'weapon', 'choices')
+  check(choices.size == 36 && choices[8][1] == weapon, 'escolha da arma no nível 10')
+  matches = Matches.new
+  position = matches.send(:trace, 3, class_id, 1, [], choices)
+  check(position == Matches::RULES.fetch('arena').values_at('startX', 'startY'), 'Ruby reproduz escolhas no mesmo tick')
+  other_class = class_id == 'mage' ? 'knight' : 'mage'
+  wrong_weapon = Matches::RULES.dig('weaponsByClass', other_class).first
+  { 0 => weapon, 8 => wrong_weapon, 18 => weapon, 28 => 'power' }.each do |index, invalid_choice|
+    altered = choices.map(&:dup)
+    altered[index][1] = invalid_choice
+    begin
+      matches.send(:trace, 3, class_id, 1, [], altered)
+      raise 'Falha: evolução incompatível aceita'
+    rescue MatchError => e
+      check(e.status == 422, 'Ruby rejeita evolução alterada')
+    end
+  end
+end
 max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2, 1] }
 max_choices = Array.new(Matches::MAX_CHOICES) { [Matches::MAX_TICKS, 'critPower'] }
 check(JSON.generate(commands: max_input, choices: max_choices).bytesize < Matches::MAX_REPLAY_BYTES,

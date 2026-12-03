@@ -16,6 +16,9 @@ class Matches
   HZ = RULES.fetch('hz')
   DURATION = RULES.dig('survival', 'duration')
   PROGRESSION = RULES.fetch('progression')
+  WEAPONS = RULES.fetch('weapons')
+  WEAPON_PATHS = RULES.fetch('weaponEvolution').fetch('paths')
+  EVOLUTION_LEVELS = PROGRESSION.fetch('weaponEvolutionLevels')
   XP_BY_KIND = PROGRESSION.fetch('xpByKind')
   WAVES = RULES.fetch('waves')
   BOSSES = RULES.fetch('bosses')
@@ -92,7 +95,7 @@ class Matches
           [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
       end
       validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
-        RULES['upgrades'].key?(id) || RULES['reserves'].key?(id)
+        RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
       end
       position = trace(session[:seed], session[:class_id], ticks, commands, choices)
       output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
@@ -146,6 +149,8 @@ class Matches
     x, y = arena.values_at('startX', 'startY')
     ranks = RULES['upgrades'].keys.to_h { |id| [id, 0] }
     excluded = RULES.fetch('classes').fetch(class_id).fetch('excludedUpgrades')
+    class_weapons = RULES.fetch('weaponsByClass').fetch(class_id)
+    weapon = class_weapons.first
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
     ci = ui = dx = dy = 0
@@ -159,11 +164,22 @@ class Matches
       y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
       while choices.dig(ui, 0) == tick
         level = ui + 2
+        id = choices[ui][1]
+        ui += 1
+        if level == EVOLUTION_LEVELS.first
+          invalid unless class_weapons.include?(id)
+          weapon = id
+          next
+        elsif EVOLUTION_LEVELS.include?(level)
+          invalid unless WEAPON_PATHS.key?(id)
+          next
+        end
+        weapon_excluded = WEAPONS.fetch(weapon).fetch('excludedUpgrades')
         pool = ranks.keys.select do |id|
           upgrade = RULES.fetch('upgrades').fetch(id)
           cap = upgrade.fetch('max')
           cap = upgrade.fetch('lateMax', cap) if level > PROGRESSION.fetch('advancedAt')
-          ranks[id] < cap && !excluded.include?(id)
+          ranks[id] < cap && !excluded.include?(id) && !weapon_excluded.include?(id)
         end
         fallback = RULES.fetch('reserves').keys
         offers = Array.new(3) do
@@ -173,10 +189,8 @@ class Matches
           options = pool.empty? ? fallback : pool
           options.delete_at(((v ^ (v >> 14)) * options.size) >> 32)
         end
-        id = choices[ui][1]
         invalid unless offers.include?(id)
         ranks[id] += 1 if ranks.key?(id)
-        ui += 1
       end
     end
     [x, y]

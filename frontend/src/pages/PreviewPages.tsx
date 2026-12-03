@@ -10,6 +10,7 @@ import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 import { classes, specialCost } from '../game/classes'
 import { UpgradeIcon } from '../components/UpgradeIcon'
+import { startingWeapon, weapons } from '../game/weapons'
 
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
@@ -21,7 +22,8 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     health: classes[session.classId].health, maxHealth: classes[session.classId].health, seconds: 0,
     ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
-    classId: session.classId, specialCharge: 0,
+    classId: session.classId, specialCharge: 0, weapon: startingWeapon(session.classId),
+    weaponRanks: { power: 0, cast: 0, range: 0, arc: 0, double: 0, pierce: 0 },
   })
   const screen = useRef<HTMLElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -53,7 +55,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     <section ref={screen} className="screen match-screen" aria-labelledby="match-title"
       onPointerUpCapture={() => audio.unlock()} onKeyDownCapture={event => { if (!event.repeat) audio.unlock() }}>
       <div className="screen-top">
-        <h1 id="match-title">Arena</h1>{audioControls}
+        <h1 id="match-title">Arena</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
         {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
           aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
@@ -75,6 +77,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         </div>
       </div>
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
+        weapon={status.weapon} weaponRanks={status.weaponRanks}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
     </section>
   )
