@@ -17,6 +17,8 @@ class Matches
   DURATION = RULES.dig('survival', 'duration')
   MAX_CHOICES = RULES.dig('survival', 'maxLevel') - 1
   TTL = DURATION + MAX_CHOICES * RULES.dig('survival', 'choiceSeconds') + RULES.dig('survival', 'sessionGrace')
+  MAX_TICKS = HZ * DURATION
+  MAX_START_BYTES = 1024
   MAX_REPLAY_BYTES = 768 * 1024
   AIM_STEPS = RULES.dig('combat', 'aimSteps')
 
@@ -54,7 +56,7 @@ class Matches
         s.dup
       end
       ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
-      invalid unless ticks.is_a?(Integer) && ticks.between?(1, HZ * DURATION)
+      invalid unless ticks.is_a?(Integer) && ticks.between?(1, MAX_TICKS)
       invalid if ticks > (@clock.call - session[:start] + 0.1) * HZ
       validate_events(commands, ticks, 6, ticks, true) do |_, x, y, aim, firing, special|
         [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } &&

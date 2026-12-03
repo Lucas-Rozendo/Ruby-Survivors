@@ -11,10 +11,12 @@ class RubySurvivorsApi < Sinatra::Base
   set :static, true
 
   before do
-    content_type :json if request.path_info.start_with?('/api/')
     if request.path_info.start_with?('/api/')
+      content_type :json
+      cache_control :no_store
       bucket = request.request_method == 'GET' ? 'read' : 'write'
-      limit = bucket == 'read' ? 120 : 30
+      # A sala de competição pode compartilhar um único IP de saída.
+      limit = bucket == 'read' ? 720 : 120
       halt 429, { error: 'Muitas requisições. Aguarde um minuto.' }.to_json unless
         settings.limiter.allow?("#{request.ip}:#{bucket}", limit: limit)
     end
@@ -26,10 +28,10 @@ class RubySurvivorsApi < Sinatra::Base
   set :limiter, RateLimiter.new
 
   helpers do
-    def payload
+    def payload(limit = Matches::MAX_REPLAY_BYTES)
       halt 415, { error: 'Envie JSON.' }.to_json unless request.media_type == 'application/json'
-      raw = request.body.read(Matches::MAX_REPLAY_BYTES + 1) || ''
-      halt 413, { error: 'Registro muito grande.' }.to_json if raw.bytesize > Matches::MAX_REPLAY_BYTES
+      raw = request.body.read(limit + 1) || ''
+      halt 413, { error: 'Registro muito grande.' }.to_json if raw.bytesize > limit
       data = JSON.parse(raw, max_nesting: 12)
       halt 422, { error: 'Objeto esperado.' }.to_json unless data.is_a?(Hash)
       data
@@ -46,7 +48,7 @@ class RubySurvivorsApi < Sinatra::Base
   end
 
   post '/api/partidas' do
-    data = payload
+    data = payload(Matches::MAX_START_BYTES)
     result = settings.matches.start(data['player'], data['token'], data.fetch('classId', 'mage'))
     status 201
     result.to_json

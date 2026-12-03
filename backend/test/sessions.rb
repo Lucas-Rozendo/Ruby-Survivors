@@ -59,7 +59,8 @@ samples.each do |sample|
   check(answer == sample.fetch('result').merge('score' => sample.fetch('score')), 'pontuação oficial')
   check(rankings.list.one? && rankings.list.first[:score] == sample.fetch('score'), 'resultado aceito no ranking')
   check(rankings.list.first[:classId] == class_id, 'classe do ranking')
-  post(client, path, sample, 409)
+  duplicate = post(client, path, sample, 409)
+  check(duplicate.fetch('result') == answer && rankings.list.one?, 'reenvio conserva recibo e ranking')
   expired = open.call
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
@@ -68,6 +69,9 @@ check(Matches::DURATION == 480 && Matches::TTL == 692, 'duração e prazo oficia
 max_input = Array.new(Matches::DURATION * Matches::HZ) { |i| [i + 1, -1, -1, Matches::AIM_STEPS - 1, i % 2, 1] }
 check(JSON.generate(commands: max_input).bytesize < Matches::MAX_REPLAY_BYTES, 'limite aceita 480 s de comandos')
 client = Rack::MockRequest.new(RubySurvivorsApi)
-oversize = client.post('/api/partidas', 'CONTENT_TYPE' => 'application/json', input: 'x' * (Matches::MAX_REPLAY_BYTES + 1))
-check(oversize.status == 413, 'proteção de tamanho do payload')
+{ '/api/partidas' => Matches::MAX_START_BYTES,
+  '/api/partidas/ausente/finalizar' => Matches::MAX_REPLAY_BYTES }.each do |route, limit|
+  oversize = client.post(route, 'CONTENT_TYPE' => 'application/json', input: 'x' * (limit + 1))
+  check(oversize.status == 413, 'proteção de tamanho do payload')
+end
 puts 'OK: criação, expiração, inconsistências, pontuação e duplicatas.'

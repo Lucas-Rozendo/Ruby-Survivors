@@ -9,7 +9,8 @@ export type Session = { id: string; seed: number; classId: ClassId; replay: Repl
 function playerToken() {
   const stored = localStorage.getItem('ruby-survivors-player-token')
   if (stored) return stored
-  const token = crypto.randomUUID().replaceAll('-', '')
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join('')
   localStorage.setItem('ruby-survivors-player-token', token)
   return token
 }
@@ -24,9 +25,21 @@ async function post(path: string, data: unknown) {
   return payload
 }
 
+function comparableRules(config: unknown) {
+  return JSON.stringify(config, (key, value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    // Upgrade draws rely on the insertion order of these two tables.
+    const entries = Object.entries(value)
+    return Object.fromEntries(key === 'upgrades' || key === 'reserves'
+      ? entries : entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+  })
+}
+
+const localRules = comparableRules(rules)
+
 export async function openMatch(player: string, classId: ClassId): Promise<Session> {
   const session = await post('', { player, token: playerToken(), classId })
-  if (JSON.stringify(session.config) !== JSON.stringify(rules)) throw Error('Recarregue para atualizar as regras.')
+  if (comparableRules(session.config) !== localRules) throw Error('Recarregue para atualizar as regras.')
   if (!isClassId(session.classId) || session.classId !== classId) throw Error('Classe da partida inválida.')
   return { id: session.id, seed: session.seed, classId: session.classId, replay: { ticks: 0, commands: [], choices: [] } }
 }

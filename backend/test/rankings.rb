@@ -37,11 +37,14 @@ now = 10.0
 limiter = RateLimiter.new(clock: -> { now })
 accepted = 40.times.map { Thread.new { limiter.allow?('ip:write', limit: 10) } }.map(&:value).count(true)
 check(accepted == 10, 'limite concorrente de requisições')
+now += 60
+check(limiter.allow?('ip:write', limit: 10), 'janela expirada libera novas requisições')
 
 RubySurvivorsApi.set :rankings, ranking
 RubySurvivorsApi.set :limiter, RateLimiter.new
 client = Rack::MockRequest.new(RubySurvivorsApi)
-check(client.get('/api/ranking').status == 200, 'rota pública')
+public = client.get('/api/ranking')
+check(public.status == 200 && public['cache-control'].include?('no-store'), 'rota pública sem cache')
 check(client.get('/api/ranking/export').status == 401, 'exportação protegida')
 headers = { 'HTTP_AUTHORIZATION' => "Bearer #{ENV.fetch('ADMIN_SECRET')}" }
 export = client.get('/api/ranking/export', headers)
