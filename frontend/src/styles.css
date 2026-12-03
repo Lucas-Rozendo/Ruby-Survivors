@@ -245,10 +245,11 @@ dialog p { margin-block: .75rem; }
 .upgrade-modal h2 { color: var(--gold); margin: .35rem 0; }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
 .upgrade-grid button { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: .3rem; padding: .6rem; }
+.upgrade-grid button:focus { outline: 2px solid #ffd893; outline-offset: 2px; background: #3b263a; border-color: #f3bf81; }
 .upgrade-icon { width: 100%; min-height: 4rem; display: grid; place-items: center; border-radius: .4rem; background: radial-gradient(ellipse at center, currentColor -75%, #17101e 75%); }
 .upgrade-icon canvas { width: clamp(3rem, 9vw, 6rem); aspect-ratio: 1; image-rendering: pixelated; }
 .upgrade-grid small { color: var(--muted); }
-.upgrade-grid .upgrade-rank { color: var(--gold); font-variant-numeric: tabular-nums; }
+.upgrade-grid .upgrade-rank { color: var(--gold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dismiss { grid-column: 1 / -1; }
 .result { text-align: center; max-width: 38rem; margin: auto; }
 .result > .ruby { justify-self: center; width: 46px; height: 51px; }

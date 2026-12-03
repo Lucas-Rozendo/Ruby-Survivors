@@ -61,7 +61,9 @@ class Matches
           aim.is_a?(Integer) && aim.between?(0, AIM_STEPS - 1) &&
           [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
       end
-      validate_events(choices, ticks, 2, MAX_CHOICES, false) { |_, id| RULES['upgrades'].key?(id) }
+      validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
+        RULES['upgrades'].key?(id) || RULES['reserves'].key?(id)
+      end
       position = trace(session[:seed], session[:class_id], ticks, commands, choices)
       output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
         seed: session[:seed], classId: session[:class_id], replay: { ticks: ticks, commands: commands, choices: choices }))
@@ -125,15 +127,17 @@ class Matches
       y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
       while choices.dig(ui, 0) == tick
         pool = ranks.keys.select { |id| ranks[id] < RULES['upgrades'][id]['max'] && !excluded.include?(id) }
+        fallback = RULES.fetch('reserves').keys
         offers = Array.new(3) do
           state = (state + 0x6d2b79f5) & mask
           v = ((state ^ (state >> 15)) * (state | 1)) & mask
           v = (v ^ (v + ((v ^ (v >> 7)) * (v | 61)))) & mask
-          pool.delete_at(((v ^ (v >> 14)) * pool.size) >> 32)
+          options = pool.empty? ? fallback : pool
+          options.delete_at(((v ^ (v >> 14)) * options.size) >> 32)
         end
         id = choices[ui][1]
         invalid unless offers.include?(id)
-        ranks[id] += 1
+        ranks[id] += 1 if ranks.key?(id)
         ui += 1
       end
     end

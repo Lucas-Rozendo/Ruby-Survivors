@@ -4,6 +4,7 @@ import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
+import { xpForLevel } from '../game/combat'
 import type { GameAudio } from '../game/audio'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
@@ -17,7 +18,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
 }) {
   const [status, setStatus] = useState<MatchStatus>({
     health: classes[session.classId].health, maxHealth: classes[session.classId].health, seconds: 0,
-    ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
+    ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
     classId: session.classId, specialCharge: 0,
   })
@@ -67,7 +68,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span>{classes[session.classId].special}</span>
-            <strong>{status.specialCharge === specialCost ? 'Pronto' : `${status.specialCharge}/${specialCost}`}</strong></label>
+            <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
       </div>

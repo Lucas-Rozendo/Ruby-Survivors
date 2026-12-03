@@ -16,6 +16,7 @@ assert.equal(aimFromVector(0, 0, 21), 21)
 
 function setup() {
   const m = createMatch(123)
+  m.combat.critRandom = () => 1
   m.survival.nextSpawn = Infinity
   const enemy = (dx, dy) => {
     const target = { x: origin.x + dx, y: origin.y + dy, kind: 'slime', health: 60, maxHealth: 60,

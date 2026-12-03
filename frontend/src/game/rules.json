@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -164,7 +164,7 @@
       "specialRange": 150,
       "specialShots": 12,
       "specialLock": 0.35,
-      "excludedUpgrades": []
+      "excludedUpgrades": ["arc"]
     },
     "knight": {
       "name": "Crimson Knight",
@@ -182,43 +182,57 @@
       "specialDamage": 46,
       "specialRange": 105,
       "specialLock": 0.48,
-      "excludedUpgrades": ["double"]
+      "excludedUpgrades": ["double", "pierce"]
     }
+  },
+  "progression": {
+    "commonDropChance": 0.6,
+    "eliteXp": 3,
+    "bossXp": 8,
+    "firstLevelXp": 3,
+    "curveDivisor": 16,
+    "criticalChance": 0.05,
+    "criticalDamage": 1.5
   },
   "upgrades": {
     "power": {
       "name": "Ruby Power",
-      "description": "+25% de dano base",
+      "description": "+15% de dano base",
+      "bonus": 0.15,
       "max": 4,
       "color": "#ff7896"
     },
     "boots": {
       "name": "Swift Boots",
-      "description": "+15% de velocidade base",
+      "description": "+15% de velocidade de movimento base",
       "max": 4,
       "color": "#f3c878"
     },
     "cast": {
       "name": "Rapid Cast",
-      "description": "−12% do intervalo base entre ataques",
+      "description": "+15% de velocidade de ataque base",
+      "bonus": 0.15,
       "max": 4,
       "color": "#cfa4fd"
     },
     "vitality": {
       "name": "Vitality",
-      "description": "+20 de vida máxima e atual",
+      "description": "+15% da vida máxima base e cura do mesmo valor",
+      "bonus": 0.15,
       "max": 4,
       "color": "#ee8a87"
     },
     "regen": {
       "name": "Regeneration",
-      "description": "+0,65 HP por segundo",
+      "description": "Recupera mais 0,8% da vida máxima por segundo",
+      "bonus": 0.008,
       "max": 3,
       "color": "#8ee5af"
     },
     "magnet": {
       "name": "Crystal Magnet",
-      "description": "+22 px no alcance de coleta",
+      "description": "+20% de alcance de coleta base",
+      "bonus": 0.2,
       "max": 3,
       "color": "#93deff"
     },
@@ -239,6 +253,73 @@
       "description": "+1 cristal que causa dano em órbita",
       "max": 3,
       "color": "#bb9cff"
+    },
+    "crit": {
+      "name": "Olho Rubro",
+      "description": "+6 pontos percentuais de chance de crítico",
+      "bonus": 0.06,
+      "max": 3,
+      "color": "#ffc391"
+    },
+    "critPower": {
+      "name": "Fenda Carmesim",
+      "description": "+25 pontos percentuais ao multiplicador crítico (base: 150%)",
+      "bonus": 0.25,
+      "max": 3,
+      "color": "#ff9075"
+    },
+    "armor": {
+      "name": "Égide de Ferro",
+      "description": "+6 pontos percentuais de redução de dano recebido",
+      "bonus": 0.06,
+      "max": 3,
+      "color": "#acc3e8"
+    },
+    "leech": {
+      "name": "Pacto de Sangue",
+      "description": "Recupera mais 2% da vida máxima por eliminação",
+      "bonus": 0.02,
+      "max": 3,
+      "color": "#f56c91"
+    },
+    "energy": {
+      "name": "Condutor Rubro",
+      "description": "+20% de carga base por abate que gera energia",
+      "bonus": 0.2,
+      "max": 3,
+      "color": "#ef9fff"
+    },
+    "pierce": {
+      "name": "Ponta Perfurante",
+      "description": "Projéteis normais atravessam mais 1 inimigo",
+      "max": 2,
+      "color": "#dfd5fd"
+    },
+    "arc": {
+      "name": "Meia-Lua Rubra",
+      "description": "+12% de abertura base dos golpes de espada",
+      "bonus": 0.12,
+      "max": 3,
+      "color": "#ff8e95"
+    }
+  },
+  "reserves": {
+    "mend": {
+      "name": "Frasco Vital",
+      "description": "Cura 20% da vida máxima e guarda o excedente para ferimentos futuros",
+      "bonus": 0.2,
+      "color": "#99e4a1"
+    },
+    "surge": {
+      "name": "Reserva Rubra",
+      "description": "Concede 20% da carga máxima e guarda o excedente para o próximo especial",
+      "bonus": 0.2,
+      "color": "#f4abed"
+    },
+    "ward": {
+      "name": "Selo de Guarda",
+      "description": "Bloqueia um golpe recebido. As cargas de proteção se acumulam",
+      "color": "#efca92"
     }
   }
 }

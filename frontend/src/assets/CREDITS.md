@@ -9,6 +9,8 @@
 
 - Crimson Knight: sprites e espada originais desenhados em Canvas em `src/game/knightSprites.ts`.
 
+- Ícones de progressão: pixel art original desenhada em Canvas em `src/components/UpgradeIcon.tsx`.
+
 ## Efeitos sonoros
 
 As cinco vinhetas são originais, sintetizadas em tempo real com Web Audio em `src/game/audio.ts`.

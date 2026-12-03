@@ -4,6 +4,7 @@ const { classes, combat, hz } = require('../build/rules.json')
 
 function setup(classId) {
   const m = createMatch(44, classId)
+  m.combat.critRandom = () => 1
   m.survival.nextSpawn = Infinity
   const idle = (ticks, special = false) => {
     for (let i = 0; i < ticks; i++) advance(m, { x: 0, y: 0 }, 0, false, special)

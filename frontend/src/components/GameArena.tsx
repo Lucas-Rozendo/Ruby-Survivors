@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import mageUrl from '../assets/ruby-mage.png'
 import { loadSprite, startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
 import { bindJoystick } from '../game/joystick'
 import { bindAttack } from '../game/attackInput'
 import type { GameAudio } from '../game/audio'
-import { upgrades } from '../game/combat'
+import { isUpgrade, reserves, upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
 import { classes } from '../game/classes'
@@ -88,15 +89,35 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
     }
   }, [audio, onStatus, session])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    if (choosing) dialog.showModal()
-    else if (dialog.open) {
+    if (choosing) {
+      if (!dialog.open) dialog.showModal()
+      dialog.querySelector<HTMLButtonElement>('.upgrade-grid button')?.focus()
+    } else if (dialog.open) {
       dialog.close()
       canvasRef.current?.focus({ preventScroll: true })
     }
-  }, [choosing])
+  }, [choosing, level])
+
+  function navigateUpgrades(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    const previous = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(event.code)
+    const next = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(event.code)
+    if (!previous && !next && event.key !== 'Enter') return
+    event.preventDefault()
+    if (event.repeat && event.key === 'Enter') return
+    const cards = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.upgrade-grid button'))
+    if (!cards.length) return
+    const index = cards.findIndex(card => card === document.activeElement)
+    if (event.key === 'Enter') cards[Math.max(0, index)].click()
+    else {
+      const target = index < 0 ? (previous ? cards.length - 1 : 0)
+        : (index + cards.length + (previous ? -1 : 1)) % cards.length
+      cards[target].focus()
+    }
+  }
 
   return (
     <>
@@ -126,21 +147,22 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
         </>}
       </p>
       <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
-        aria-describedby="upgrade-help" onCancel={event => event.preventDefault()}>
+        aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
         <span className="eyebrow">Nível {level}</span>
         <h2 id="upgrade-title">LEVEL UP!</h2>
-        <p id="upgrade-help">Partida pausada. Escolha uma melhoria para continuar.</p>
+        <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
         <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
-            const upgrade = upgrades[id]
+            const upgrade = isUpgrade(id) ? upgrades[id] : reserves[id]
             return (
-              <button key={id} type="button" style={{ borderColor: upgrade.color }}
-                onClick={() => arenaRef.current?.choose(id)}>
-                <div className="upgrade-icon" style={{ color: upgrade.color }}><UpgradeIcon id={id} /></div>
+              <button key={`${level}:${id}`} type="button"
+                onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
+                <div className="upgrade-icon"><UpgradeIcon id={id} /></div>
                 <strong>{upgrade.name}</strong>
                 <small>{upgrade.description}</small>
-                <small className="upgrade-rank">{rank + 1}/{upgrade.max}</small>
+                <small className="upgrade-rank">{'max' in upgrade
+                  ? `Nível ${rank} → ${rank + 1} · Limite ${upgrade.max}` : 'Recompensa cumulativa'}</small>
               </button>
             )
           })}

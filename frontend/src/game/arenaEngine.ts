@@ -8,7 +8,7 @@ import { paintArena } from './paintArena'
 import { makeEnemySprites } from './enemySprites'
 import { elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import { activeBoss, attackPeriod, matchStatus, orbitPositions, swordArc } from './combat'
-import type { MatchStatus, Upgrade } from './combat'
+import type { MatchStatus, Choice } from './combat'
 import type { GameAudio } from './audio'
 import { classes } from './classes'
 import type { ClassId } from './classes'
@@ -223,7 +223,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement | n
       const recovery = Math.max(0.01, attackPeriod(combat.ranks.cast, 'knight')
         - classes.knight.windup - classes.knight.swingDuration)
       const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
-      const swordAngle = swing ? aimAngle(swing.aim) + swordArc * (strikeProgress - 0.5) * resetBlade : angle
+      const swordAngle = swing ? aimAngle(swing.aim) + swordArc(combat.ranks.arc) * (strikeProgress - 0.5) * resetBlade : angle
       ctx.rotate(spin ? angle + 2 * Math.PI * (1 - spin.life / spin.duration) : swordAngle)
       drawKnightSword(ctx)
     } else {
@@ -260,8 +260,9 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement | n
       if (fx.radius !== undefined) {
         const px = fx.x - cameraX, py = fx.y - cameraY
         const radius = fx.kind === 'storm' ? fx.radius * (0.3 + progress * 0.7) : fx.radius
-        const from = fx.angle === undefined ? 0 : fx.angle - swordArc / 2
-        const to = fx.angle === undefined ? Math.PI * 2 : fx.angle + swordArc / 2
+        const arc = fx.arc ?? 0
+        const from = fx.angle === undefined ? 0 : fx.angle - arc / 2
+        const to = fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
         ctx.strokeStyle = fx.kind === 'storm' ? '#ffac83' : '#ffe0b6'
         ctx.fillStyle = '#e8467068'
         ctx.lineWidth = fx.kind === 'slash' ? 3 : 5
@@ -285,7 +286,7 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement | n
         }
       }
       if (fx.damage !== undefined) {
-        ctx.fillStyle = '#ffe0b6'
+        ctx.fillStyle = fx.critical ? '#ffc260' : '#ffe0b6'
         ctx.font = 'bold 12px monospace'
         ctx.textAlign = 'center'
         ctx.fillText(String(Math.round(fx.damage)), fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
@@ -301,8 +302,8 @@ export function startArena(canvas: HTMLCanvasElement, mage: HTMLImageElement | n
     }
   }
 
-  function select(id: Upgrade) {
-    if (disposed || pausedAt !== null || !choose(match, id)) return
+  function select(id: Choice, level = combat.level) {
+    if (disposed || pausedAt !== null || level !== combat.level || !choose(match, id)) return
     clearTimeout(choiceTimer)
     choiceTimer = 0
     replay.choices.push([match.tick, id])

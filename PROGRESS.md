@@ -12,6 +12,7 @@ Submarco 9.1 implementado: desbloqueio do áudio por interação, volume/mute pe
 Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área máxima, 480 s de gameplay e ondas progressivas até o chefão final.
 Submarco 9.3 implementado: combate manual com mouse ou joystick de mira, alcance limitado e replay com direção e estado do disparo.
 Submarco 9.4 implementado: seleção de Ruby Mage e Crimson Knight, ataques de longo e curto alcance, especiais carregados por abates e classe vinculada ao resultado oficial.
+Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com navegação por teclado e ícones pixel art próprios.
 
 ## Planejamento antes do Marco 10
 - Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
@@ -35,7 +36,8 @@ Submarco 9.4 implementado: seleção de Ruby Mage e Crimson Knight, ataques de l
 | 9.2 | Mapa, câmera e dificuldade | Implementado |
 | 9.3 | Combate manual e controles | Implementado |
 | 9.4 | Classes e ataques especiais | Implementado |
-| 9.5–9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
+| 9.5 | Progressão e upgrades | Implementado |
+| 9.6-9.7 | Melhorias pré-Marco 10 | Planejados, aguardando escopo individual e autorização |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -65,4 +67,6 @@ Submarco 9.4 implementado: seleção de Ruby Mage e Crimson Knight, ataques de l
 - Marco 9.3: build, mira/câmera, alcance, colisão, cooldown e regressão de balanceamento passaram. Edge confirmou WASD com mouse e multitouch em 390 × 844, incluindo botão e cancelamento. Ruby validou os replays de morte e de vitória aos 08:00 (20 HP), e rejeitou disparos e miras inválidos e um replay com a direção adulterada. Falta testar os controles em aparelhos físicos.
 - Marco 9.4: Ruby Storm espalha 12 projéteis, com até um acerto por alvo; Crimson Whirlwind cobre um círculo. Abates carregam 1 ponto (elite: 3, chefe: 5), com 25 para ativar. Os especiais não geram a própria carga. O cavaleiro tem 140 HP e golpe em arco com preparação e recuperação. Projéteis extras são exclusivos do mago; alcance melhora a arma de cada classe.
 - Marco 9.4: build, hitboxes, carga, upgrades, replays de ambas as classes, partida de 08:00 e ranking/CSV passaram. Edge validou retratos, seleção, HUD, Espaço sem repetição e botão por toque. Na amostra roteirizada sem movimento, mago e cavaleiro sobreviveram 85 s e 87 s; em rotas móveis o mago completou 480 s e o cavaleiro chegou a 469 s. Falta playtest humano de balanceamento e toque em aparelhos físicos.
+- Marco 9.5: inimigos comuns têm 60% de chance de soltar XP. Elites e chefões continuam com drops garantidos. Curva crescente e sorteio compartilhado por classe, com três escolhas distintas, limites de nível e recompensas de reserva.
+- Marco 9.5: build, progressão, efeitos, limites, níveis consecutivos, replays TypeScript e validação HTTP Ruby passaram. No Edge a 390 × 844, o modal passou com WASD, setas, Enter, foco e toque emulado. Uma rota automatizada completou 08:00 no nível 6. Pendentes playtest humano do ritmo de XP e toque em Android/iOS físicos.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

@@ -38,6 +38,9 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
   return {
     enemies: [] as Enemy[],
     health,
+    damageReduction: 0,
+    healReserve: 0,
+    wards: 0,
     elapsed: 0,
     immunity: 0,
     nextSpawn: Number(survivalConfig.firstSpawn),
@@ -81,8 +84,14 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
 }
 
 function hurt(state: Survival, damage: number) {
-  if (state.immunity > 0) return
-  state.health = Math.max(0, state.health - damage)
+  if (state.immunity > 0 || damage <= 0) return
+  const reduced = Math.max(1, Math.round(damage * (1 - state.damageReduction)))
+  if (state.wards > 0) state.wards--
+  else {
+    const absorbed = Math.min(reduced, state.healReserve)
+    state.healReserve -= absorbed
+    state.health = Math.max(0, state.health - reduced + absorbed)
+  }
   state.immunity = survivalConfig.immunity
 }
 

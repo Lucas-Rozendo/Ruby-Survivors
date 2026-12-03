@@ -3,12 +3,12 @@ import { clamp, move } from './movement'
 import type { Vector } from './movement'
 import { createSurvival, elapsedSeconds, updateSurvival } from './survival'
 import { createCombat, updateCombat, chooseUpgrade } from './combat'
-import type { Upgrade } from './combat'
+import type { Choice } from './combat'
 import { classes, isClassId } from './classes'
 import type { ClassId } from './classes'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Upgrade][] }
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][] }
 const a = rules.arena
 const min = { x: a.minX, y: a.minY }, max = { x: a.maxX, y: a.maxY }
 export function cameraView(x: number, y: number, width = a.viewWidth, height = a.viewHeight) {
@@ -31,7 +31,7 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   updateSurvival(m.survival, m.position, view, { min, max }, dt)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
 }
-export function choose(m: Match, id: Upgrade) {
+export function choose(m: Match, id: Choice) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
 }
 export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage') {
