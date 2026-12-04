@@ -34,7 +34,7 @@ Abra `http://localhost:5173`. Durante o desenvolvimento, chamadas para `/api` s�
 
 ## Partidas oficiais
 
-O Sinatra cria sessões em memória com seed, classe e regras. Um processo Puma atende as requisições. A finalização recebe mudanças de movimento, mira, ataque normal, acionamentos do especial e escolhas por tick. Ruby valida a classe da sessão, reproduz movimento e sorteios. Um processo Node temporário reproduz colisões, combate e XP com o mesmo motor do navegador. A pontuação segue a mesma fórmula para ambas as classes; o ranking e o CSV registram a classe. Reenvios após conclusão recebem HTTP 409 com o recibo anterior.
+O Sinatra cria sessões em memória com seed, classe e regras. Um processo Puma atende as requisições. Ao finalizar, a API enfileira o registro, responde com HTTP 202 e o navegador consulta `/api/partidas/:id/resultado`. Ruby valida o registro, reproduz movimento e sorteios e calcula a pontuação oficial. Um único processo Node reutilizável reproduz colisões, combate e XP com o motor do navegador. Reenvios durante a validação reaproveitam a fila. Depois de concluída, a API devolve o recibo anterior. Se a conexão cair, use **Recuperar pontuação** na mesma aba, inclusive após recarregar a página.
 
 A partida tem até 480 segundos de gameplay. O prazo da sessão é calculado pelo limite de XP que as ondas podem produzir e inclui margem para escolhas e pausas. O replay comprova que os comandos produzem o resultado. Comandos automatizados também podem ser válidos. O navegador controla o tempo individual das escolhas.
 
@@ -60,6 +60,8 @@ curl.exe -X DELETE -H "Authorization: Bearer $env:ADMIN_SECRET" http://localhost
 ```
 
 Com o build pronto, execute `node backend/test/replay.cjs` na raiz e `bundle exec ruby test/sessions.rb` e `bundle exec ruby test/rankings.rb` em `backend`.
+
+Para testar carga, rode `node backend/test/load.cjs` na raiz após o build. Use `--players=30` para rodar só a rodada de 30 jogadores. O teste abre um Puma em loopback e usa um replay legítimo de 480 s com relógio de teste. Cada rodada mede 10, 30 ou 50 acessos, sessões e finalizações simultâneas. O resultado mostra latência de acesso, entrada na fila, recibo, CPU e pico de RAM amostrado. As medições locais não representam cotas de CPU ou RAM do Render. Enquanto aguarda o recibo, a tela mostra quantas partidas estão à frente na fila.
 
 ## Builds e validações
 

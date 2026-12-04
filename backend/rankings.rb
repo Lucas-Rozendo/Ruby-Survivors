@@ -18,13 +18,18 @@ class Rankings
         order: @sequence
       }
       current = @best[token]
-      @best[token] = entry if current.nil? || (merit(entry) <=> merit(current)) == 1
+      if current.nil? || (merit(entry) <=> merit(current)) == 1
+        @best[token] = entry
+        @snapshot = nil
+      end
       public_entry(@best[token])
     end
   end
 
   def list
-    @lock.synchronize { sorted.map.with_index(1) { |entry, position| public_entry(entry).merge(position: position) } }
+    @lock.synchronize do
+      @snapshot ||= sorted.map.with_index(1) { |entry, position| public_entry(entry).merge(position: position).freeze }.freeze
+    end
   end
 
   def csv
@@ -42,6 +47,7 @@ class Rankings
       count = @best.size
       @best.clear
       @sequence = 0
+      @snapshot = nil
       count
     end
   end

@@ -5,6 +5,23 @@ import { isClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
 
 export type Session = { id: string; seed: number; classId: ClassId; replay: Replay }
+type PendingResult = { session: Session; status: MatchStatus; player: string }
+const pendingKey = 'ruby-survivors-pending-result'
+
+export function readPendingResult(): PendingResult | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null')
+    return saved?.session?.id && isClassId(saved.session.classId) && saved.status && typeof saved.player === 'string'
+      ? saved : null
+  } catch { return null }
+}
+
+export function savePendingResult(value: PendingResult | null) {
+  try {
+    if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value))
+    else sessionStorage.removeItem(pendingKey)
+  } catch { /* The current screen can still retry if storage is unavailable. */ }
+}
 
 function playerToken() {
   const stored = localStorage.getItem('ruby-survivors-player-token')
@@ -17,11 +34,16 @@ function playerToken() {
 
 async function post(path: string, data: unknown) {
   const response = await fetch('/api/partidas' + path, { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(20000) })
+  return readResponse(response)
+}
+
+async function readResponse(response: Response) {
   const payload = await response.json()
   // Recover the original receipt if its response was lost.
   if (response.status === 409 && Number.isInteger(payload.result?.score)) return payload.result
   if (!response.ok) throw Error(payload.error || 'Falha ao acessar a API.')
+  if (response.status === 202) return { ...payload, retryAfter: Number(response.headers.get('Retry-After')) || 2 }
   return payload
 }
 
@@ -44,10 +66,23 @@ export async function openMatch(player: string, classId: ClassId): Promise<Sessi
   return { id: session.id, seed: session.seed, classId: session.classId, replay: { ticks: 0, commands: [], choices: [] } }
 }
 
-export async function finalize(session: Session, status: MatchStatus): Promise<number> {
+export async function finalize(session: Session, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
-  const answer = await post('/' + session.id + '/finalizar', {
+  const path = '/' + session.id
+  let answer = await post(path + '/finalizar', {
     ...session.replay, result: { classId: session.classId, health, seconds, kills, level, bosses }
   })
+  const deadline = Date.now() + 120000
+  while (answer.status === 'validating') {
+    onQueue(Number.isInteger(answer.ahead) && answer.ahead >= 0 ? answer.ahead : null)
+    if (Date.now() > deadline) throw Error('A validação está demorando. Use Recuperar pontuação.')
+    const delay = Math.max(1, Math.min(5, answer.retryAfter ?? 2)) * 1000
+    await new Promise(resolve => setTimeout(resolve, delay + Math.random() * 250))
+    const response = await fetch('/api/partidas' + path + '/resultado', {
+      signal: AbortSignal.timeout(10000), cache: 'no-store'
+    })
+    answer = await readResponse(response)
+  }
+  if (!Number.isInteger(answer.score)) throw Error('O servidor não retornou a pontuação.')
   return answer.score
 }

@@ -2,6 +2,7 @@ require 'json'
 require 'open3'
 require 'securerandom'
 require 'thread'
+require_relative 'replay_worker'
 
 class MatchError < StandardError
   attr_reader :status, :result
@@ -51,12 +52,18 @@ class Matches
   MAX_TICKS = HZ * DURATION
   MAX_START_BYTES = 1024
   MAX_REPLAY_BYTES = 768 * 1024
+  MAX_PENDING = 64
+  MAX_PENDING_BYTES = 16 * 1024 * 1024
+  RECEIPT_GRACE = 120
   AIM_STEPS = RULES.dig('combat', 'aimSteps')
 
   def initialize(rankings: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seed_source: -> { SecureRandom.random_number(2**32) })
     @rankings = rankings
     @seed_source = seed_source
-    @clock, @sessions, @lock, @worker = clock, {}, Mutex.new, Mutex.new
+    @clock, @sessions, @lock = clock, {}, Mutex.new
+    @queue, @engine = Queue.new, ReplayWorker.new
+    @pending_count = @pending_bytes = @next_cleanup = 0
+    @issued_ticket = @retired_ticket = 0
   end
 
   def start(player, token = nil, class_id = 'mage')
@@ -69,56 +76,44 @@ class Matches
     raise MatchError.new(422, 'Classe inválida.') unless RULES.fetch('classes').key?(class_id)
     @lock.synchronize do
       now = @clock.call
-      @sessions.delete_if { |_, session| now - session[:start] >= TTL }
+      cleanup(now)
       raise MatchError.new(503, 'Arena ocupada.') if @sessions.size >= 2048
       id, seed = SecureRandom.hex(16), @seed_source.call
-      @sessions[id] = { start: now, seed: seed, player: name, token: token, class_id: class_id, done: false }
+      @sessions[id] = { start: now, expires: now + TTL, seed: seed, player: name, token: token, class_id: class_id }
       { id: id, seed: seed, token: token, classId: class_id, config: RULES, expires_in: TTL }
     end
   end
 
-  def finish(id, data)
-    raise MatchError.new(503, 'Validação ocupada. Tente novamente.') unless @worker.try_lock
-    begin
-      session = @lock.synchronize do
-        s = @sessions[id] or raise MatchError.new(404, 'Partida desconhecida.')
-        raise MatchError.new(410, 'Partida expirada.') if @clock.call - s[:start] >= TTL
-        raise MatchError.new(409, 'Partida já finalizada.', s[:done]) if s[:done]
-        s.dup
+  def submit(id, data)
+    entry = JSON.generate(data.slice('ticks', 'commands', 'choices', 'result'))
+    @lock.synchronize do
+      session = current_session(id)
+      raise MatchError.new(409, 'Partida já finalizada.', session[:done]) if session[:done]
+      return queue_status(session) if session[:pending]
+      ticks = data['ticks']
+      invalid unless ticks.is_a?(Integer) && ticks.between?(1, MAX_TICKS) &&
+        ticks <= (@clock.call - session[:start] + 0.1) * HZ
+      if @pending_count >= MAX_PENDING || @pending_bytes + entry.bytesize > MAX_PENDING_BYTES
+        raise MatchError.new(503, 'Fila de validação cheia. Tente novamente.')
       end
-      ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
-      invalid unless ticks.is_a?(Integer) && ticks.between?(1, MAX_TICKS)
-      invalid if ticks > (@clock.call - session[:start] + 0.1) * HZ
-      validate_events(commands, ticks, 6, ticks, true) do |_, x, y, aim, firing, special|
-        [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } &&
-          aim.is_a?(Integer) && aim.between?(0, AIM_STEPS - 1) &&
-          [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
-      end
-      validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
-        RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
-      end
-      position = trace(session[:seed], session[:class_id], ticks, commands, choices)
-      output, status = Open3.capture2('node', File.join(__dir__, 'replay.cjs'), stdin_data: JSON.generate(
-        seed: session[:seed], classId: session[:class_id], replay: { ticks: ticks, commands: commands, choices: choices }))
-      raise MatchError.new(503, 'Validador indisponível.') unless status.success?
-      result = JSON.parse(output) or invalid
-      invalid unless result['level'] == choices.size + 1
-      spent_xp = (1...result['level']).sum { |level| self.class.xp_for_level(level) }
-      invalid if spent_xp > (result['kills'] - result['bosses']) * MAX_REGULAR_XP + result['bosses'] * MAX_BOSS_XP
-      actual = result.delete('position')
-      invalid unless %w[x y].each_with_index.all? { |axis, i| (position[i] - actual[axis]).abs < 0.00001 }
-      invalid unless data['result'].is_a?(Hash) && result.all? { |k, v| data['result'][k].eql?(v) }
-      result['score'] = self.class.score(result)
-      @lock.synchronize do
-        raise MatchError.new(410, 'Partida expirada.') unless @sessions.key?(id) && @clock.call - session[:start] < TTL
-        @sessions[id][:done] = result.freeze
-      end
-      @rankings&.record(session[:token], session[:player], result)
-      result
-    rescue Errno::ENOENT
-      raise MatchError.new(503, 'Validador indisponível.')
-    ensure
-      @worker.unlock
+      @issued_ticket += 1
+      session[:pending] = @issued_ticket
+      session.delete(:error)
+      @pending_count += 1
+      @pending_bytes += entry.bytesize
+      @queue << [id, entry]
+      @validator ||= Thread.new { drain_validation_queue }
+      queue_status(session)
+    end
+  end
+
+  def receipt(id)
+    @lock.synchronize do
+      session = current_session(id)
+      return session[:done] if session[:done]
+      raise session[:error] if session[:error]
+      return queue_status(session) if session[:pending]
+      raise MatchError.new(404, 'Resultado ainda não enviado.')
     end
   end
 
@@ -128,6 +123,80 @@ class Matches
   end
 
   private
+
+  def queue_status(session)
+    { status: 'validating', ahead: session.fetch(:pending) - @retired_ticket - 1 }
+  end
+
+  def cleanup(now)
+    return if now < @next_cleanup && @sessions.size < 2048
+    @next_cleanup = now + 30
+    @sessions.delete_if { |_, session| !session[:pending] && now >= session[:expires] }
+  end
+
+  def current_session(id)
+    session = @sessions[id] or raise MatchError.new(404, 'Partida desconhecida.')
+    now = @clock.call
+    if !session[:pending] && now >= session[:expires]
+      @sessions.delete(id)
+      raise MatchError.new(410, 'Partida expirada.')
+    end
+    cleanup(now)
+    session
+  end
+
+  def drain_validation_queue
+    loop do
+      id, entry = @queue.pop
+      session = @lock.synchronize { @sessions.fetch(id) }
+      result = error = nil
+      begin
+        result = validate_replay(session, JSON.parse(entry)).freeze
+        @rankings&.record(session[:token], session[:player], result)
+      rescue MatchError => e
+        error = e
+      rescue StandardError => e
+        warn "Falha no validador (#{e.class})"
+        error = MatchError.new(503, 'Validador indisponível. Tente novamente.')
+      ensure
+        @lock.synchronize do
+          @retired_ticket = session[:pending]
+          session[:pending] = false
+          session[:done] = result unless error
+          session[:error] = error
+          session[:expires] = [session[:expires], @clock.call + RECEIPT_GRACE].max
+          @pending_count -= 1
+          @pending_bytes -= entry.bytesize
+        end
+        entry = nil
+      end
+    end
+  ensure
+    @engine.close
+  end
+
+  def validate_replay(session, data)
+    ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
+    validate_events(commands, ticks, 6, ticks, true) do |_, x, y, aim, firing, special|
+      [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } &&
+        aim.is_a?(Integer) && aim.between?(0, AIM_STEPS - 1) &&
+        [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
+    end
+    validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
+      RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
+    end
+    position = trace(session[:seed], session[:class_id], ticks, commands, choices)
+    result = @engine.call(seed: session[:seed], classId: session[:class_id],
+      replay: { ticks: ticks, commands: commands, choices: choices }) or invalid
+    invalid unless result['level'] == choices.size + 1
+    spent_xp = (1...result['level']).sum { |level| self.class.xp_for_level(level) }
+    invalid if spent_xp > (result['kills'] - result['bosses']) * MAX_REGULAR_XP + result['bosses'] * MAX_BOSS_XP
+    actual = result.delete('position')
+    invalid unless %w[x y].each_with_index.all? { |axis, i| (position[i] - actual[axis]).abs < 0.00001 }
+    invalid unless data['result'].is_a?(Hash) && result.all? { |k, v| data['result'][k].eql?(v) }
+    result['score'] = self.class.score(result)
+    result
+  end
 
   def invalid
     raise MatchError.new(422, 'Registro inconsistente.')
@@ -147,6 +216,8 @@ class Matches
   def trace(seed, class_id, ticks, commands, choices)
     arena = RULES['arena']
     x, y = arena.values_at('startX', 'startY')
+    min_x, max_x, min_y, max_y = arena.values_at('minX', 'maxX', 'minY', 'maxY')
+    speed, boots_bonus = arena.values_at('speed', 'bootsBonus')
     ranks = RULES['upgrades'].keys.to_h { |id| [id, 0] }
     excluded = RULES.fetch('classes').fetch(class_id).fetch('excludedUpgrades')
     class_weapons = RULES.fetch('weaponsByClass').fetch(class_id)
@@ -154,14 +225,17 @@ class Matches
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
     ci = ui = dx = dy = 0
+    step_x = step_y = 0
+    moving_speed = speed.to_f
     1.upto(ticks) do |tick|
       if commands.dig(ci, 0) == tick
         _, dx, dy = commands[ci]
         ci += 1
+        distance = moving_speed / HZ / [1, Math.hypot(dx, dy)].max
+        step_x, step_y = dx * distance, dy * distance
       end
-      distance = arena['speed'] * (1 + ranks['boots'] * arena.fetch('bootsBonus')) / HZ / [1, Math.hypot(dx, dy)].max
-      x = (x + dx * distance).clamp(arena['minX'], arena['maxX'])
-      y = (y + dy * distance).clamp(arena['minY'], arena['maxY'])
+      x = (x + step_x).clamp(min_x, max_x)
+      y = (y + step_y).clamp(min_y, max_y)
       while choices.dig(ui, 0) == tick
         level = ui + 2
         id = choices[ui][1]
@@ -191,6 +265,11 @@ class Matches
         end
         invalid unless offers.include?(id)
         ranks[id] += 1 if ranks.key?(id)
+        if id == 'boots'
+          moving_speed = speed * (1 + ranks['boots'] * boots_bonus)
+          distance = moving_speed / HZ / [1, Math.hypot(dx, dy)].max
+          step_x, step_y = dx * distance, dy * distance
+        end
       end
     end
     [x, y]

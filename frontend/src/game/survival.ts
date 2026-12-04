@@ -14,6 +14,7 @@ const waves = rules.waves as Wave[]
 const bossSchedule = rules.bosses as { at: number; kind: EnemyKind }[]
 export const isBoss = (kind: EnemyKind) => kind === 'miniboss' || kind === 'golem'
 const attacks = rules.attacks
+const maxEnemyRadius = Math.max(...Object.values(enemiesConfig).map(enemy => enemy.radius))
 type Area = Vector & { remaining: number; radius: number; damage: number }
 export type Enemy = Vector & {
   kind: EnemyKind; health: number; maxHealth: number; speed: number; damage: number; power: number
@@ -40,6 +41,10 @@ export function createRandom(seed: number) {
 export function createSurvival(seed: number, health = Number(survivalConfig.health)) {
   return {
     enemies: [] as Enemy[],
+    collisionX: new Float64Array(survivalConfig.enemyLimit),
+    collisionY: new Float64Array(survivalConfig.enemyLimit),
+    collisionRadius: new Float64Array(survivalConfig.enemyLimit),
+    anchored: new Uint8Array(survivalConfig.enemyLimit),
     health,
     damageReduction: 0,
     healReserve: 0,
@@ -82,6 +87,8 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
       speed: config.speed * (boss ? 1 : wave.speed),
       damage: Math.round(config.damage * (boss ? 1 : wave.damage)),
       power: boss ? 1 : wave.damage,
+      attackAt: undefined, castAt: undefined, area: undefined,
+      golemCast: undefined, lastGolemAttack: undefined, rageAt: undefined,
     })
     return true
   }
@@ -115,7 +122,7 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
   if (kind !== 'cultist' && kind !== 'miniboss') return false
   if (kind === 'cultist' && enemy.castAt !== undefined) {
     if (state.elapsed < enemy.castAt) return true
-    delete enemy.castAt
+    enemy.castAt = undefined
     const shot = attacks.cultist
     if (state.hostileShots.length < survivalConfig.hostileShotLimit) {
       const angle = Math.atan2(dy, dx)
@@ -136,6 +143,46 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
     }
   }
   return kind === 'cultist' || Boolean(enemy.area)
+}
+
+function separateEnemies(state: Survival) {
+  const { enemies, collisionX: x, collisionY: y, collisionRadius: radius, anchored } = state
+  const size = enemies.length
+  if (size < 2) return
+  for (let i = 0; i < size; i++) {
+    const enemy = enemies[i]
+    x[i] = enemy.x
+    y[i] = enemy.y
+    radius[i] = enemiesConfig[enemy.kind].radius
+    anchored[i] = Number(Boolean(enemy.golemCast))
+  }
+  // Cheap axis checks skip distant pairs while preserving the ordered contact resolution.
+  for (let i = 0; i < size; i++) {
+    let px = x[i], py = y[i]
+    const r = radius[i]
+    const maxGap = r + maxEnemyRadius
+    for (let j = i + 1; j < size; j++) {
+      const dx = x[j] - px
+      if (Math.abs(dx) >= maxGap) continue
+      const dy = y[j] - py
+      if (Math.abs(dy) >= maxGap) continue
+      const gap = r + radius[j]
+      const distanceSquared = dx * dx + dy * dy
+      if (distanceSquared >= gap * gap) continue
+      const distance = Math.sqrt(distanceSquared)
+      const push = (gap - distance) / 2
+      const offsetX = distance ? dx / distance * push : push
+      const offsetY = distance ? dy / distance * push : 0
+      const firstWeight = anchored[i] ? 0 : anchored[j] ? 2 : 1
+      const secondWeight = 2 - firstWeight
+      px -= offsetX * firstWeight
+      py -= offsetY * firstWeight
+      x[j] += offsetX * secondWeight
+      y[j] += offsetY * secondWeight
+    }
+    enemies[i].x = px
+    enemies[i].y = py
+  }
 }
 
 export function updateSurvival(state: Survival, player: Vector, view: View, bounds: Bounds, dt: number) {
@@ -187,29 +234,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
     enemy.y += dy * progress
   }
 
-  for (let index = 0; index < enemies.length; index++) {
-    const enemy = enemies[index]
-    const radius = enemiesConfig[enemy.kind].radius
-    for (let otherIndex = index + 1; otherIndex < enemies.length; otherIndex++) {
-      const other = enemies[otherIndex]
-      const dx = other.x - enemy.x
-      const gap = radius + enemiesConfig[other.kind].radius
-      if (Math.abs(dx) >= gap) continue
-      const dy = other.y - enemy.y
-      const distanceSquared = dx * dx + dy * dy
-      if (distanceSquared >= gap * gap) continue
-      const distance = Math.sqrt(distanceSquared)
-      const push = (gap - distance) / 2
-      const offsetX = distance ? dx / distance * push : push
-      const offsetY = distance ? dy / distance * push : 0
-      const firstWeight = enemy.golemCast ? 0 : other.golemCast ? 2 : 1
-      const secondWeight = 2 - firstWeight
-      enemy.x -= offsetX * firstWeight
-      enemy.y -= offsetY * firstWeight
-      other.x += offsetX * secondWeight
-      other.y += offsetY * secondWeight
-    }
-  }
+  separateEnemies(state)
 
   for (const enemy of enemies) {
     enemy.x = clamp(enemy.x, bounds.min.x, bounds.max.x)

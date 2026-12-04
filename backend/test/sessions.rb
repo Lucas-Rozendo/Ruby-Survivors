@@ -8,6 +8,13 @@ end
 
 def post(client, path, data, expected)
   response = client.post(path, 'CONTENT_TYPE' => 'application/json', input: JSON.generate(data))
+  if response.status == 202
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 30
+    while response.status == 202 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+      sleep 0.01
+      response = client.get(path.sub(/finalizar\z/, 'resultado'))
+    end
+  end
   check(response.status == expected, "#{path} HTTP #{response.status}, esperado #{expected}")
   JSON.parse(response.body)
 end
@@ -61,6 +68,8 @@ samples.each do |sample|
   check(rankings.list.first[:classId] == class_id, 'classe do ranking')
   duplicate = post(client, path, sample, 409)
   check(duplicate.fetch('result') == answer && rankings.list.one?, 'reenvio conserva recibo e ranking')
+  recovered = client.get(path.sub(/finalizar\z/, 'resultado'))
+  check(recovered.status == 200 && JSON.parse(recovered.body) == answer, 'recuperação do recibo')
   now = now.ceil
   expired = open.call
   now += Matches::TTL

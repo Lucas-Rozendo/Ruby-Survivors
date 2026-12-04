@@ -51,6 +51,7 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 | 9.7 | Revisão competitiva e integração final | Implementado, testes físicos pendentes |
 | 9.9 | Ajustes finais pré-publicação | Implementado |
 | 10 | Publicação e finalização | Preparado localmente |
+| 10.1 | Otimização de desempenho e concorrência | Validado localmente |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -104,4 +105,18 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Marco 10: Dockerfile multi-stage com build Vite, motor de replay Node e Sinatra/Puma em um único processo com até cinco threads. Lock de gems portável e contexto sem credenciais. README com publicação, configuração do Render e preparação da rodada.
 - Marco 10: build, oito suítes da simulação e testes Ruby passaram, incluindo replay de vitória aos 480 s, concorrência e CSV. Smoke local em modo produção confirmou fallback da SPA, assets, 12 leituras simultâneas, exportação autenticada e dois ciclos de polling no Edge. Docker indisponível neste ambiente. Pendentes build da imagem, deploy autorizado e ensaio na rede da competição.
 - Acabamento visual pré-deploy: favicon original de rubi, abertura com sprites do Golem e das classes na cripta, e identidade compartilhada entre menu, ranking, resultados e ajuda. Build e navegação no Edge verificados em 1366 e 390 px.
+- Marco 10.1: arena e atlas de relíquias sob demanda, gzip para texto, cache imutável de assets com hash e polling do ranking suspenso em abas ocultas. JS inicial de 301,72 para 260,79 kB (gzip de 99,48 para 84,38 kB). Atlas de 238,79 kB retirado do carregamento inicial, sem alterar a arte ou o áudio sintetizado.
+- Marco 10.1: fila de 64 registros e 16 MiB, um validador Node reutilizável e um processo Puma com até cinco threads. Separação de inimigos usa buffers reutilizáveis na mesma ordem determinística. Ruby calcula a pontuação e guarda o recibo para reenvio, sem duplicar o ranking.
+- Marco 10.1: carga local via `node backend/test/load.cjs`, sem tráfego de produção. Todos os jogadores usaram um replay legítimo de 480 s e finalizaram em rajada. Antes, apenas um por rodada foi aceito. Os demais receberam 503.
+
+| Jogadores | Aceitos antes → depois | p95 acesso inicial antes → depois | p95 entrada na fila | p95 recibo depois |
+| --- | --- | --- | --- | --- |
+| 10 | 1 → 10 | 213 → 246 ms | 142 ms | 16,5 s |
+| 30 | 1 → 30 | 1.048 → 566 ms | 303 ms | 45,4 s |
+| 50 | 1 → 50 | 1.325 → 909 ms | 300 ms | 73,0 s |
+
+- Marco 10.1: na rodada de 50, mediana da validação de 21,44 s para 1,47 s e do trace Ruby de 90 para 30 ms. A rodada depois usou 9,1 s de CPU Ruby e 72,8 s de CPU Node, com picos amostrados de 62,2 e 123,3 MiB, respectivamente. Build, oito suítes da simulação, testes Ruby, idempotência e CSV passaram. As cotas Free, Starter e Standard não foram simuladas neste Windows sem Docker. Standard recomendado para 50 como margem de operação, sujeito a ensaio autorizado no plano escolhido. O Free hiberna após inatividade e perde o placar em memória quando o processo é reiniciado. [Render](https://render.com/docs/free)
+- Marco 10.1: Rack confirmou gzip e cache imutável para JavaScript e revalidação do HTML. Edge confirmou que a abertura não solicita o módulo de arena ou as relíquias e que um resultado salvo pode ser recuperado após recarregar a aba.
+- Marco 10.1, ajuste adicional: a simulação estabiliza a estrutura dos inimigos e descarta pares distantes antes de resolver contato. Os três replays mantiveram posições, vida e inimigos idênticos nos checkpoints. Mediana do replay de 480 s em processo Node de 1,27 s para 0,56 s. A consulta de resultado mostra partidas à frente e usa intervalos adaptativos de 1 a 3 s.
+- Marco 10.1, novo ensaio local de 30 finalizações simultâneas de 480 s: 30/30 aceitas, posição de fila monotônica, p95 de recibo de 45,4 para 23,8 s e mediana do validador de 1,47 para 0,77 s. CPU amostrada de 3,7 s Ruby e 20,5 s Node, com picos de RAM de 58,8 e 89,5 MiB. No Edge, a tela mostrou a fila, a validação e a confirmação. Build e testes Ruby/TypeScript passaram. O tempo e a estabilidade do Render Free seguem pendentes de ensaio autorizado.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.
