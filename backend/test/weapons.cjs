@@ -112,4 +112,39 @@ for (let i = 0; i < 60 && !burst; i++) {
   burst = miss.combat.effects.find(fx => fx.kind === 'explosion')
 }
 assert(burst && Math.abs(burst.x - miss.match.position.x - equippedStats(miss.combat).range) < 1e-6)
+
+for (const weapon of ['staff', 'cataclysm']) {
+  const caster = arena('mage', weapon)
+  caster.step(true, 16)
+  const shot = caster.combat.shots.reduce((best, item) => Math.abs(item.muzzle.x) < Math.abs(best.muzzle.x) ? item : best)
+  const { weaponGrip, weaponTip } = require('../build/weapons.js')
+  assert.equal(shot.muzzle.y, weaponGrip.forward + weaponTip[weapon] - weaponGrip.height)
+}
+
+for (const [classId, weapon] of [['mage', 'cataclysm'], ['knight', 'axe']]) {
+  const pact = arena(classId, weapon)
+  pact.combat.ranks.leech = rules.upgrades.leech.max
+  const amount = pact.combat.maxHealth * rules.upgrades.leech.max * rules.upgrades.leech.bonus
+  pact.survival.health = 50
+  const durable = pact.target(34, 0)
+  pact.step(true)
+  while (durable.health === 500) pact.step()
+  assert.equal(pact.survival.health, 50, 'dano sem abate não cura')
+
+  function defeatGroup() {
+    pact.survival.enemies.length = 0
+    for (let i = 0; i < 10; i++) pact.target(35 + i, 0).health = 1
+    pact.combat.cooldown = 0
+    pact.step(true)
+    for (let i = 0; i < 20; i++) pact.step()
+    assert.equal(pact.survival.enemies.length, 0)
+  }
+  defeatGroup()
+  assert.equal(pact.survival.health, 50 + Math.floor(amount))
+  defeatGroup()
+  assert.equal(pact.survival.health, 50 + Math.floor(amount), 'outra horda no mesmo segundo não cura')
+  for (let i = 0; i < rules.hz; i++) pact.step()
+  defeatGroup()
+  assert.equal(pact.survival.health, 50 + Math.floor(amount * 2), 'o pacto volta após o intervalo')
+}
 console.log('OK: seis armas, três marcos, efeitos e limites de alcance, abertura, cadência e projéteis.')

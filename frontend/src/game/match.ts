@@ -26,8 +26,8 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   const dt = 1 / rules.hz
   m.tick++
   m.position = move(m.position, input, a.speed * (1 + m.combat.ranks.boots * a.bootsBonus) * dt, min, max)
-  // Use the largest supported viewport for spawning on every device.
-  const view = cameraView(m.position.x, m.position.y)
+  // Keep spawn positions stable. The additional visible strip fits inside spawnPadding.
+  const view = cameraView(m.position.x, m.position.y, a.viewWidth, a.spawnViewHeight)
   updateSurvival(m.survival, m.position, view, { min, max }, dt)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
 }

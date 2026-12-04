@@ -2,6 +2,9 @@ import rules from './rules.json'
 import { classes } from './classes'
 import type { ClassId } from './classes'
 
+export const weaponTip = { sword: 29, axe: 31, spear: 39, staff: 22, ray: 30, cataclysm: 31 }
+export const weaponGrip = { forward: 9, height: 16 }
+
 export type WeaponId = keyof typeof rules.weapons
 export type WeaponPath = keyof typeof rules.weaponEvolution.paths
 export type WeaponChoice = WeaponId | WeaponPath

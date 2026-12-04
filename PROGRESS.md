@@ -49,6 +49,7 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 | 9.6.3 | Ataques especiais e sensação de poder | Implementado |
 | 9.6.4 | Ruby Golem avançado | Implementado |
 | 9.7 | Revisão competitiva e integração final | Implementado, testes físicos pendentes |
+| 9.9 | Ajustes finais pré-publicação | Implementado |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -96,4 +97,7 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Marco 9.7: 12 simulações roteirizadas sem invulnerabilidade, com uma chegada aos 480 s pelo Mage e duas pelo Knight após aproximar para atacar. Pontuação de 2.630 a 18.000; a última fase elevou a pressão e causou mortes nas duas classes. A amostra não justificou reajustar atributos antes do playtest humano.
 - Marco 9.7: build e testes de combate, classes, progressão, limites, replay, sessões, ranking concorrente, desempates e CSV passaram. Edge confirmou abertura das duas classes, áudio Web Audio, mouse, movimento fora do Canvas, navegação por setas e Enter, perda de foco, retomada, partidas consecutivas, encerramento do loop, polling, joysticks duplos e especial por toque. Comparação de capturas com 96 inimigos manteve silhuetas e aviso do golem legíveis. Referência local de 59–60 FPS em desktop e tela móvel emulada, em amostras curtas.
 - Marco 9.7: pendentes playtest humano com ambas as classes, teste concorrente na rede da competição, FPS sustentado, memória, áudio audível e toque em Android/iOS físicos.
+- Marco 9.9: armas retocadas em pixel art, feixe e projéteis alinhados ao cajado e golpes alinhados à altura e à animação da lâmina. Campo vertical máximo de 283 para 303, com largura máxima e região de spawn preservadas.
+- Marco 9.9: Pacto de Sangue cura 0,65% da vida máxima por nível por abate, com intervalo compartilhado de 0,65 s. A cura por contato continua ausente. Regras v10 e fixtures atualizadas, incluindo vitória roteirizada do cavaleiro aos 480 s.
+- Marco 9.9: build, testes das seis armas, cura, combate, especiais, progressão, ondas, Golem, replays e API Ruby passaram. Edge confirmou o campo vertical de 303 e o alinhamento do feixe em desktop e da lança em tela móvel emulada. Pendente playtest humano de equilíbrio.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

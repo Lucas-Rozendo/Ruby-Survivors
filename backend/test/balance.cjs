@@ -6,8 +6,10 @@ const { arena, survival, waves, bosses, attacks, enemies, hz } = require('../bui
 assert.equal(survival.duration, 480)
 assert.equal(arena.width, 1536)
 assert.equal(arena.height, 736)
-const visibleGain = arena.viewWidth * arena.viewHeight / (648 * 248) - 1
+const visibleGain = arena.viewWidth * arena.spawnViewHeight / (648 * 248) - 1
 assert(visibleGain >= 0.25 && visibleGain <= 0.35)
+assert.equal(arena.viewHeight - arena.spawnViewHeight, 20)
+assert(survival.spawnPadding - 20 >= 40)
 assert(enemies.slime.health > 18 && enemies.bat.health > 18 && enemies.elite.health > 18 * 4)
 assert.deepEqual(bosses.map(boss => boss.at), [180, 270, 360, 420])
 for (let i = 1; i < waves.length; i++) {

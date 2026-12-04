@@ -1,11 +1,12 @@
 {
-  "version": 9,
+  "version": 10,
   "hz": 60,
   "arena": {
     "width": 1536,
     "height": 736,
     "viewWidth": 738,
-    "viewHeight": 283,
+    "viewHeight": 303,
+    "spawnViewHeight": 283,
     "minX": 34,
     "minY": 38,
     "maxX": 1502,
@@ -321,8 +322,9 @@
     },
     "leech": {
       "name": "Pacto de Sangue",
-      "description": "Recupera mais 2% da vida máxima por eliminação",
-      "bonus": 0.02,
+      "description": "Recupera mais 0,65% da vida máxima por abate. Intervalo mínimo de 0,65 s entre curas",
+      "bonus": 0.0065,
+      "interval": 0.65,
       "max": 3,
       "color": "#f56c91"
     },

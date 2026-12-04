@@ -7,6 +7,7 @@ import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } f
 import type { Enemy, EnemyKind, Survival, SurvivalStatus } from './survival'
 import { evolveWeapon, isWeapon, isWeaponPath, staffProjectiles, startingWeapon, weaponOffers, weapons, weaponStats } from './weapons'
 import type { Weapon, WeaponChoice } from './weapons'
+import { weaponGrip, weaponTip } from './weapons'
 
 export const upgrades = rules.upgrades
 export const reserves = rules.reserves
@@ -17,6 +18,7 @@ export const isUpgrade = (id: Choice): id is Upgrade => Object.hasOwn(upgrades, 
 type Shot = Vector & {
   vx: number; vy: number; life: number; remaining: number; damage: number
   blast?: number; speed?: number
+  muzzle?: Vector; flight?: number
   burst?: WeakSet<Enemy>; stormHits?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
 }
 type Crystal = Vector & { xp: number }
@@ -83,6 +85,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     lastSpecialAt: -Infinity,
     whirlwind: null as { started: number; next: number; power: number; angle: number } | null,
     healing: 0,
+    nextLeechAt: 0,
     maxHealth: Number(classes[classId].health),
   }
 }
@@ -209,7 +212,10 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
       (boss ? bossEnergy : elite ? eliteEnergy : 1) * (1 + combat.ranks.energy * upgrades.energy.bonus)
     combat.specialCharge = Math.min(specialCost, Math.round(next * 100) / 100)
   }
-  if (combat.ranks.leech > 0) heal(combat, survival, combat.maxHealth * combat.ranks.leech * upgrades.leech.bonus)
+  if (combat.ranks.leech > 0 && survival.health < combat.maxHealth && survival.elapsed >= combat.nextLeechAt) {
+    combat.nextLeechAt = survival.elapsed + upgrades.leech.interval
+    heal(combat, survival, combat.maxHealth * combat.ranks.leech * upgrades.leech.bonus)
+  }
   if (boss || elite || combat.dropRandom() < progression.commonDropChance) {
     if (combat.crystals.length >= limits.crystals) combat.crystals.shift()
     const xp = progression.xpByKind[enemy.kind]
@@ -393,11 +399,13 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     const vy = Math.sin(angle)
     const count = weapon.id === 'staff' ? staffProjectiles(weapon, ranks.double) : 1
     const limit = limits.shots - classes.mage.specialShots
+    const reach = weaponGrip.forward + weaponTip[weapon.id]
     for (let i = 0; i < count && shots.length < limit; i++) {
       const offset = (i - (count - 1) / 2) * 7
       const direction = angle + (weapon.tier ? offset * .024 : 0)
       shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
         vx: Math.cos(direction) * speed, vy: Math.sin(direction) * speed,
+        muzzle: { x: vx * reach + vy * offset, y: vy * reach - weaponGrip.height - vx * offset }, flight: 0,
         life: weapon.tier ? Math.max(shotLifetime, range / speed) : shotLifetime,
         remaining: range, damage: power,
         ...(blast ? { blast, speed } : ranks.pierce ? { pierced: new WeakSet<Enemy>(), extraHits: ranks.pierce } : {}) })
@@ -428,6 +436,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     shot.x += shot.vx * travel / speed
     shot.y += shot.vy * travel / speed
     shot.life -= dt
+    if (shot.flight !== undefined) shot.flight += dt
     shot.remaining -= travel
     if (consumed || shot.life <= 0 || shot.remaining <= 0 || shot.x < 0 || shot.y < 0
       || shot.x > rules.arena.width || shot.y > rules.arena.height) {

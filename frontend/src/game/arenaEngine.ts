@@ -12,6 +12,7 @@ import type { MatchStatus, Choice } from './combat'
 import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import { drawEnergyLine, drawWeapon } from './weaponArt'
+import { weaponGrip, weaponTip } from './weapons'
 import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
 import { golemImpactDuration } from './golem'
 import type { GolemAttack } from './golem'
@@ -319,7 +320,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     ctx.restore()
     ctx.save()
     const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / rules.classes.knight.specialPulseInterval : angle
-    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : facing) * 9, screenY - 16)
+    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(angle)) * weaponGrip.forward,
+      screenY - weaponGrip.height + (knight ? 0 : Math.sin(angle) * weaponGrip.forward))
     if (knight) {
       const recovery = Math.max(0.01, stats.interval - stats.windup - stats.sweep)
       const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
@@ -329,14 +331,19 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) : -7, 0)
     } else {
       ctx.rotate(angle)
-      if (weapon === 'cataclysm' && castAge < .13) ctx.translate(-5 * (1 - castAge / .13), 0)
+      if (weapon === 'cataclysm' && castAge < .13) ctx.translate(-5 * Math.sin(Math.PI * castAge / .13), 0)
     }
     drawWeapon(ctx, weapon, Boolean(storm) || rayOn || castAge < .11)
+    if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward,
+      stats.width, 1 - ready, true)
     ctx.restore()
-    if (rayOn) drawEnergyLine(ctx, screenX, screenY, angle, stats.range, stats.width, 1 - ready, true)
 
     for (const shot of combat.shots) {
-      if (!visible(shot.x, shot.y, shot.burst ? 31 : 17)) continue
+      const flight = shot.flight ?? 0
+      const launch = Math.max(0, 1 - flight / .18)
+      const shotX = shot.x + (shot.muzzle?.x ?? 0) * launch
+      const shotY = shot.y + (shot.muzzle?.y ?? 0) * launch
+      if (!visible(shotX, shotY, shot.burst ? 31 : 17)) continue
       if (shot.burst) {
         drawStormShard(ctx, shot.x - cameraX, shot.y - cameraY, Math.atan2(shot.vy, shot.vx), shot.life)
         continue
@@ -344,10 +351,13 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ctx.strokeStyle = shot.blast ? '#ff824cbb' : '#ed477588'
       ctx.lineWidth = shot.blast ? 6 : 3
       ctx.beginPath()
-      ctx.moveTo(shot.x - cameraX - shot.vx * 0.035, shot.y - cameraY - shot.vy * 0.035)
-      ctx.lineTo(shot.x - cameraX, shot.y - cameraY)
+      const trail = Math.min(flight, .035)
+      const tail = Math.max(0, 1 - (flight - trail) / .18)
+      ctx.moveTo(shot.x - cameraX - shot.vx * trail + (shot.muzzle?.x ?? 0) * tail,
+        shot.y - cameraY - shot.vy * trail + (shot.muzzle?.y ?? 0) * tail)
+      ctx.lineTo(shotX - cameraX, shotY - cameraY)
       ctx.stroke()
-      crystal(shot.x, shot.y, shot.blast ? 9 : 5, shot.blast ? '#ff896f' : '#f7548d')
+      crystal(shotX, shotY, shot.blast ? 9 : 5, shot.blast ? '#ff896f' : '#f7548d')
     }
     if (rock) drawThrownBoulder(ctx, rock, survival.elapsed, cameraX, cameraY)
     for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
@@ -377,7 +387,9 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
           continue
         }
         if (fx.kind === 'thrust' && fx.angle !== undefined) {
-          drawEnergyLine(ctx, px, py, fx.angle, fx.radius, 7, progress, false)
+          const reach = weaponTip.spear + 13 * (1 - progress)
+          drawEnergyLine(ctx, px + (Math.cos(fx.angle) < 0 ? -1 : 1) * weaponGrip.forward + Math.cos(fx.angle) * reach,
+            py - weaponGrip.height + Math.sin(fx.angle) * reach, fx.angle, Math.max(8, fx.radius - reach), 7, progress, false)
           continue
         }
         if (fx.kind === 'explosion') {
@@ -393,24 +405,29 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
           for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
           continue
         }
-        const radius = fx.radius
+        const slash = fx.kind === 'slash'
+        const radius = slash ? weaponTip[weapon] + (fx.radius - weaponTip[weapon]) * Math.min(1, .55 + progress) : fx.radius
         const arc = fx.arc ?? 0
-        const from = fx.angle === undefined ? 0 : fx.angle - arc / 2
-        const to = fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
+        const start = fx.angle === undefined ? 0 : fx.angle - arc / 2
+        const from = slash ? start + arc * Math.max(0, progress - .52) : start
+        const to = slash ? start + arc * Math.min(1, progress + .22)
+          : fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
         ctx.strokeStyle = '#ffd9ac'
         ctx.fillStyle = '#c14c63bf'
         ctx.lineWidth = 2
         ctx.beginPath()
-        ctx.arc(px, py, radius, from, to)
-        if (fx.kind === 'slash') {
-          ctx.arc(px, py, radius * (.76 + progress * .14), to, from, true)
+        const bladeX = slash ? px + (Math.cos(fx.angle ?? 0) < 0 ? -1 : 1) * weaponGrip.forward : px
+        const bladeY = slash ? py - weaponGrip.height : py
+        ctx.arc(bladeX, bladeY, radius, from, to)
+        if (slash) {
+          ctx.arc(bladeX, bladeY, weaponTip[weapon] + (radius - weaponTip[weapon]) * progress, to, from, true)
           ctx.closePath()
           ctx.fill()
         }
         ctx.stroke()
         ctx.strokeStyle = '#fff3da'
         ctx.beginPath()
-        ctx.arc(px, py, radius * .94, from + (to - from) * .09, to - (to - from) * .1)
+        ctx.arc(bladeX, bladeY, radius * .94, from + (to - from) * .09, to - (to - from) * .1)
         ctx.stroke()
         continue
       }

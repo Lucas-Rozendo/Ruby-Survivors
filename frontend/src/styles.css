@@ -150,8 +150,8 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .shell--playing .masthead { display: none; }
 .match-screen {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: clamp(.3rem, 1dvh, .75rem);
-  padding: clamp(.4rem, 1.4vw, 1rem);
+  gap: clamp(.25rem, .8dvh, .65rem);
+  padding: clamp(.4rem, 1dvh, .75rem) clamp(.4rem, 1.4vw, 1rem);
   background: linear-gradient(155deg, #241623, var(--panel) 35%);
   touch-action: none;
   user-select: none;
