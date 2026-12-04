@@ -50,6 +50,7 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 | 9.6.4 | Ruby Golem avançado | Implementado |
 | 9.7 | Revisão competitiva e integração final | Implementado, testes físicos pendentes |
 | 9.9 | Ajustes finais pré-publicação | Implementado |
+| 10 | Publicação e finalização | Preparado localmente |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -100,4 +101,6 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Marco 9.9: armas retocadas em pixel art, feixe e projéteis alinhados ao cajado e golpes alinhados à altura e à animação da lâmina. Campo vertical máximo de 283 para 303, com largura máxima e região de spawn preservadas.
 - Marco 9.9: Pacto de Sangue cura 0,65% da vida máxima por nível por abate, com intervalo compartilhado de 0,65 s. A cura por contato continua ausente. Regras v10 e fixtures atualizadas, incluindo vitória roteirizada do cavaleiro aos 480 s.
 - Marco 9.9: build, testes das seis armas, cura, combate, especiais, progressão, ondas, Golem, replays e API Ruby passaram. Edge confirmou o campo vertical de 303 e o alinhamento do feixe em desktop e da lança em tela móvel emulada. Pendente playtest humano de equilíbrio.
+- Marco 10: Dockerfile multi-stage com build Vite, motor de replay Node e Sinatra/Puma em um único processo com até cinco threads. Lock de gems portável e contexto sem credenciais. README com publicação, configuração do Render e preparação da rodada.
+- Marco 10: build, oito suítes da simulação e testes Ruby passaram, incluindo replay de vitória aos 480 s, concorrência e CSV. Smoke local em modo produção confirmou fallback da SPA, assets, 12 leituras simultâneas, exportação autenticada e dois ciclos de polling no Edge. Docker indisponível neste ambiente. Pendentes build da imagem, deploy autorizado e ensaio na rede da competição.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.

@@ -1,0 +1,17 @@
+.git
+.github
+**/node_modules
+**/dist
+backend/build
+backend/.bundle
+backend/vendor/bundle
+backend/test
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo
+outputs
+work
+*.zip
+ranking.csv
+ruby-survivors-ranking-*.csv

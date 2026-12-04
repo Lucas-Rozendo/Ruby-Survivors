@@ -83,6 +83,8 @@ class RubySurvivorsApi < Sinatra::Base
   end
 
   get '/*' do
+    halt 404, { error: 'Rota de API não encontrada.' }.to_json if request.path_info.start_with?('/api/')
+    halt 404 if request.path_info.start_with?('/assets/')
     index_file = File.join(settings.public_folder, 'index.html')
     halt 404, { error: 'Frontend build not found' }.to_json unless File.file?(index_file)
 
