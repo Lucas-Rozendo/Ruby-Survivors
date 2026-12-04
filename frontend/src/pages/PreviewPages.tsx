@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
+import { ArenaArt } from '../components/ArenaArt'
 import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
@@ -86,6 +87,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
 export function ResultPage({ player, result, score, home, retry, ranking }: { player: string; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
+      <ArenaArt />
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
       <p>{player.trim()} · {classes[result.classId].name}</p>
@@ -133,7 +135,8 @@ export function RankingPage({ home }: { home: () => void }) {
   const remaining = rows.slice(3)
   return (
     <section className="screen ranking-board" aria-labelledby="ranking-title">
-      <div className="screen-top">
+      <div className="screen-top ranking-heading">
+        <ArenaArt />
         <div><h1 id="ranking-title">Hall of Survivors</h1><p>Ranking da competição</p></div>
         <span className="live">● AO VIVO</span><button onClick={home}>Menu</button>
       </div>

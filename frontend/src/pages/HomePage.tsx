@@ -20,7 +20,7 @@ export function HomePage({ player, setPlayer, play, ranking, classId, setClassId
   return (
     <>
       <section className="hero" aria-labelledby="title">
-        <ArenaArt />
+        <ArenaArt champions />
         <div className="hero-copy">
           <p className="eyebrow">A cripta rubra</p>
           <h1 id="title">Ruby <em>Survivors</em></h1>

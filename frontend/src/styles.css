@@ -14,7 +14,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 50% 0%, #311522, transparent 45rem), #0b0d16;
+  background: radial-gradient(ellipse at 58% 0%, #411526, transparent 47rem),
+    repeating-linear-gradient(135deg, #100d16 0 12px, #120e18 12px 13px);
 }
 button, input { font: inherit; }
 button {
@@ -39,20 +40,22 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: .8rem 0;
+  padding: .55rem 0 .8rem;
   color: var(--gold);
   font: 1.1rem var(--display);
   text-transform: uppercase;
   letter-spacing: .1em;
 }
 .masthead strong { color: #f8e9dc; font-weight: normal; }
+.masthead::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, #b06366, transparent); }
 .ruby {
   display: inline-block;
   flex: none;
-  width: 26px;
+  width: 30px;
   height: 30px;
-  background: conic-gradient(from 35deg at 50% 37%, #ff94a2, #b22c4c, #681832, #d64262, #ffc1bf, #ff94a2);
-  clip-path: polygon(22% 0, 78% 0, 100% 33%, 50% 100%, 0 33%);
+  background: url('./assets/ruby-mark.png') center / contain no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 6px #d638626e);
 }
 .hero, .arena, .screen, .menu, dialog {
   border: 1px solid var(--line);
@@ -60,19 +63,20 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
   background: var(--panel);
 }
 .hero, .arena { position: relative; overflow: hidden; isolation: isolate; }
-.hero { min-height: clamp(19rem, 48vw, 29rem); display: grid; align-items: end; }
-.hero canvas, .arena canvas {
+.hero { min-height: clamp(18rem, 38vw, 24rem); display: grid; align-items: end; border-color: #a96c59; }
+.hero canvas, .arena canvas, .ranking-heading canvas, .result > canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   object-position: 61% center; image-rendering: pixelated; z-index: -2;
 }
-.hero::after {
+.hero::after, .ranking-heading::after, .result::after {
   content: ''; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(0deg, #0e0b17f5, #0e0b1733 55%, transparent),
-    linear-gradient(90deg, #0e0b17ba, transparent 70%);
+  pointer-events: none;
+  background: linear-gradient(0deg, #100b16fc, #100b1666 37%, transparent 70%),
+    linear-gradient(90deg, #130d18d9, #130d1822 70%);
 }
-.hero-copy { padding: clamp(1.25rem, 5vw, 3rem); }
-.hero h1 { font-size: clamp(2.6rem, 9vw, 6.2rem); letter-spacing: -.045em; }
-.hero em { color: #ff8b97; font-style: normal; }
+.hero-copy { padding: clamp(1.25rem, 5vw, 3rem); max-width: 35rem; }
+.hero h1 { font-size: clamp(2.6rem, 8.6vw, 6.1rem); letter-spacing: -.045em; text-shadow: 0 3px 0 #381521, 0 7px 22px #0b060d; }
+.hero em { display: block; color: #ff8b97; font-style: normal; }
 .hero-copy > p:last-child { color: #f2d8d2; margin-top: .6rem; }
 .eyebrow, .field, dt, caption {
   color: var(--gold); text-transform: uppercase; font-size: .72rem;
@@ -82,6 +86,8 @@ h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
 .menu {
   margin-top: .75rem; padding: clamp(.8rem, 3vw, 1.4rem);
   display: grid; gap: .65rem;
+  background: linear-gradient(155deg, #291725, #17111d 62%);
+  box-shadow: inset 0 1px #d4826040;
 }
 .field { display: grid; gap: .35rem; }
 input { min-width: 0; padding: .65rem .8rem; color: #fff1eb; background: #0e0d17; border: 1px solid var(--line); border-radius: 3px; }
@@ -109,6 +115,7 @@ input { min-width: 0; padding: .65rem .8rem; color: #fff1eb; background: #0e0d17
 .class-card strong { color: #ffd8a5; }
 .class-card small { display: block; color: var(--muted); }
 @media (max-width: 480px) {
+  .hero canvas { object-position: 100% center; }
   .class-grid { grid-template-columns: 1fr; }
   .class-card { grid-template-rows: none; }
 }
@@ -264,7 +271,8 @@ dialog p { margin-block: .75rem; }
 .weapon-modal .upgrade-icon canvas { width: min(100%, 10rem); height: auto; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
 .weapon-modal .upgrade-rank { font-size: .76rem; }
 .dismiss { grid-column: 1 / -1; }
-.result { text-align: center; max-width: 38rem; margin: auto; }
+.result { position: relative; isolation: isolate; overflow: hidden; text-align: center; max-width: 38rem; margin: auto; }
+.result::after { background: linear-gradient(#16101cd9, #16101c 70%); }
 .result > .ruby { justify-self: center; width: 46px; height: 51px; }
 .result-score dd { font: clamp(3rem, 10vw, 5rem) var(--display); color: #ff8798; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -274,6 +282,15 @@ tr > :last-child { text-align: right; }
 tbody tr:first-child { color: var(--gold); background: #392538; }
 
 .ranking-board { min-height: min(72vh, 48rem); background: radial-gradient(circle at 50% 0, #281827, #12101a 55%); }
+.ranking-heading {
+  position: relative; isolation: isolate; overflow: hidden;
+  align-self: start;
+  min-height: 8rem; padding: clamp(.7rem, 3vw, 1.2rem);
+  background: #231825; border: 1px solid #7b4d50; border-radius: 4px;
+}
+.ranking-heading::after { background: linear-gradient(90deg, #170e1bea, #170e1ba3); }
+.ranking-board .live { color: #b7e4b4; }
+dialog { background: radial-gradient(ellipse at top, #351d2c, #18111d 72%); box-shadow: 0 14px 48px #08050bd9; }
 .ranking-board .screen-top > div p, .ranking-refresh { color: var(--muted); }
 .live { margin-left: auto; color: #73e39c; font-size: .72rem; letter-spacing: .1em; }
 .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: .65rem; }

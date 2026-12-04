@@ -1,5 +1,7 @@
 # Créditos de arte
 
+- `ruby-mark.png`: ícone original em pixel art criado para o Ruby Survivors. Usado na aba do navegador e na interface.
+
 ## Marco 9.6
 
 - `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 10 linhas, células de 96 × 96 px. A última linha inclui seis poses do Ruby Golem criadas no Marco 9.6.4. O projeto pode usar e adaptar a folha e seu código-fonte.
