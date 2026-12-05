@@ -16,6 +16,7 @@ import { classes } from '../game/classes'
 import type { Session } from '../services/matches'
 
 type Props = {
+  manualPause: boolean
   session: Session
   player: string
   onStatus: (status: MatchStatus) => void
@@ -29,7 +30,7 @@ type Props = {
   specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, weapon, weaponRanks, choiceSeconds, audio, boss, specialReady }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, weapon, weaponRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -44,6 +45,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
   const [paused, setPaused] = useState(false)
   const [shake, setShake] = useState(false)
   const shakeRef = useRef(false)
+  const pauseRef = useRef(manualPause)
   const choosing = offers.length > 0
   const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
 
@@ -57,7 +59,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
     const specialButton = specialRef.current
     if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton) return
     let active = true
-    const enabled = () => !document.hidden && document.hasFocus() && !dialogRef.current?.open
+    const enabled = () => !pauseRef.current && !document.hidden && document.hasFocus() && !dialogRef.current?.open
     const keyboard = bindKeyboard(enabled)
     const joystick = bindJoystick(pad, thumb)
     const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled)
@@ -81,6 +83,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
         if (value) clearInput()
         setPaused(value)
       }, () => shakeRef.current)
+      arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -94,6 +97,12 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
       gestures.abort()
     }
   }, [audio, onStatus, session])
+
+  useLayoutEffect(() => {
+    pauseRef.current = manualPause
+    arenaRef.current?.setManualPause(manualPause)
+    if (!manualPause && !choosing) canvasRef.current?.focus({ preventScroll: true })
+  }, [manualPause, choosing])
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current

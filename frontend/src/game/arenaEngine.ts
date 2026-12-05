@@ -63,6 +63,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let choiceTimer = 0
   let choiceDeadline = 0
   let disposed = false
+  let manualPause = false
   let pausedAt = document.hidden || !document.hasFocus() ? performance.now() : null
 
   function resize() {
@@ -557,15 +558,16 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     channeling = false
     stopLoop()
     audio.stop()
+    reported = matchStatus(combat, survival)
+    onStatus(reported)
     onPause(true)
   }
   function visibility() {
-    if (document.hidden || !document.hasFocus()) {
+    if (manualPause || document.hidden || !document.hasFocus()) {
       pause()
       return
     }
     if (pausedAt === null || disposed) return
-    if (combat.offers.length) choiceDeadline += performance.now() - pausedAt
     pausedAt = null
     audio.resume()
     onPause(false)
@@ -580,6 +582,10 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   schedule()
   return {
     choose: select,
+    setManualPause(value: boolean) {
+      manualPause = value
+      visibility()
+    },
     dispose() {
       disposed = true
       stopLoop()

@@ -190,6 +190,18 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .special-meter meter::-moz-meter-bar { background: linear-gradient(90deg, #ab3f6e, #f8b768); }
 .match-screen meter { height: .75rem; }
 .match-screen .arena { min-height: 0; }
+.pause-dialog { width: min(42rem, calc(100% - 1rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; }
+.pause-dialog h2 { color: var(--gold); }
+.pause-dialog h3 { margin: .8rem 0 .4rem; }
+.pause-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: .7rem; }
+.pause-summary canvas { width: 58px; height: auto; image-rendering: pixelated; }
+.pause-stats, .pause-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .45rem; }
+.pause-stats > div, .pause-items li { background: #281e2e; border: 1px solid var(--line); padding: .55rem; }
+.pause-items { list-style: none; padding: 0; margin: 0; }
+.pause-items li { display: flex; align-items: flex-start; gap: .4rem; }
+.pause-items .relic-art { width: 2.5rem; }
+.pause-items small { display: block; color: var(--muted); }
+.pause-dialog .actions { margin-top: .8rem; }
 .match-screen .tag { inset: auto .4rem .4rem auto; font-size: .75rem; max-width: 55%; }
 .match-screen .boss-hud {
   position: absolute; inset: .4rem 0 auto; margin-inline: auto;

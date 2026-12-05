@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
@@ -10,6 +10,7 @@ import { classes, specialCost } from '../game/classes'
 import { UpgradeIcon } from '../components/UpgradeIcon'
 import { startingWeapon, weapons } from '../game/weapons'
 import { formatTime } from './PreviewPages'
+import { PauseInventory } from '../components/PauseInventory'
 
 export function MatchPage({ session, player, finish, home, audio, audioControls }: {
   session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void
@@ -23,6 +24,28 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     weaponRanks: { power: 0, cast: 0, range: 0, arc: 0, double: 0, pierce: 0 },
   })
   const screen = useRef<HTMLElement>(null)
+  const pauseDialog = useRef<HTMLDialogElement>(null)
+  const [pauseMenu, setPauseMenu] = useState<'inventory' | 'exit' | null>(null)
+  const choosing = status.offers.length > 0
+
+  useEffect(() => {
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape' || event.repeat || pauseMenu || choosing || event.defaultPrevented) return
+      event.preventDefault()
+      setPauseMenu('inventory')
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [pauseMenu, choosing])
+
+  useLayoutEffect(() => {
+    const dialog = pauseDialog.current
+    if (!dialog) return
+    if (pauseMenu) {
+      if (!dialog.open) dialog.showModal()
+      dialog.querySelector<HTMLButtonElement>('[data-default]')?.focus()
+    } else if (dialog.open) dialog.close()
+  }, [pauseMenu])
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState('')
   useEffect(() => {
@@ -56,7 +79,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
           aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
-        <button type="button" onClick={home}>Menu</button>
+        <button type="button" disabled={choosing} onClick={() => setPauseMenu('inventory')}>Pausar</button>
         {fullscreenError && <span className="fullscreen-feedback" role="status">{fullscreenError}</span>}
       </div>
       <div className="hud" aria-label="Indicadores da partida">
@@ -74,8 +97,28 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         </div>
       </div>
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
+        manualPause={pauseMenu !== null}
         weapon={status.weapon} weaponRanks={status.weaponRanks}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
+      <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
+        onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
+        {pauseMenu === 'exit' ? <>
+          <h2 id="pause-title">Voltar ao menu?</h2>
+          <p>O progresso desta partida será perdido.</p>
+          <div className="actions">
+            <button type="button" data-default onClick={() => setPauseMenu('inventory')}>Cancelar</button>
+            <button type="button" className="primary" onClick={home}>Sair da partida</button>
+          </div>
+        </> : pauseMenu === 'inventory' ? <>
+          <h2 id="pause-title">Jogo pausado</h2>
+          <PauseInventory status={status} choices={session.replay.choices} />
+          <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>
+          <div className="actions">
+            <button type="button" data-default className="primary" onClick={() => setPauseMenu(null)}>Continuar partida</button>
+            <button type="button" onClick={() => setPauseMenu('exit')}>Voltar ao menu</button>
+          </div>
+        </> : null}
+      </dialog>
     </section>
   )
 }
