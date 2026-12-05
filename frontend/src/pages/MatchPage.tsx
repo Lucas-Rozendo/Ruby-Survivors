@@ -10,6 +10,8 @@ import { classes, specialCost } from '../game/classes'
 import { UpgradeIcon } from '../components/UpgradeIcon'
 import { startingWeapon, weapons } from '../game/weapons'
 import { formatTime } from './PreviewPages'
+import { ActiveBuffs } from '../components/ActiveBuffs'
+import { emptyBuffs } from '../game/rareDrops'
 import { PauseInventory } from '../components/PauseInventory'
 
 export function MatchPage({ session, player, finish, home, audio, audioControls }: {
@@ -21,7 +23,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
     classId: session.classId, specialCharge: 0, weapon: startingWeapon(session.classId),
-    upgradeRanks: emptyUpgradeRanks(),
+    upgradeRanks: emptyUpgradeRanks(), buffs: emptyBuffs(),
   })
   const screen = useRef<HTMLElement>(null)
   const pauseDialog = useRef<HTMLDialogElement>(null)
@@ -95,6 +97,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
             <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
+        <ActiveBuffs buffs={status.buffs} />
       </div>
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}

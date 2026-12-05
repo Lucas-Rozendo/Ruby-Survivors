@@ -1,4 +1,6 @@
 import rules from './rules.json'
+import { agilityScale, buffActive, buffSeconds, crystalRules, furyScale, rareDrops, rollRareCrystal } from './rareDrops'
+import type { BuffTimers, RareCrystal } from './rareDrops'
 import { aimAngle } from './aim'
 import { classes, specialCost } from './classes'
 import type { ClassId } from './classes'
@@ -25,7 +27,7 @@ type Crystal = Vector & { xp: number }
 type Effect = Vector & {
   kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'whirlwind'
   life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
-  defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
+  crystal?: RareCrystal; defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
 }
 type Progress = ReturnType<typeof createCombat>
 export type MatchStatus = SurvivalStatus & {
@@ -35,6 +37,7 @@ export type MatchStatus = SurvivalStatus & {
   classId: ClassId
   weapon: Weapon
   upgradeRanks: Readonly<Record<Upgrade, number>>
+  buffs: BuffTimers
   specialCharge: number
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
@@ -67,11 +70,14 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     random: createRandom(seed ^ 0x9e3779b9),
     dropRandom: createRandom(seed ^ 0x85ebca6b),
     healthDropRandom: createRandom(seed ^ 0x27d4eb2f),
+    rareDropRandom: createRandom(seed ^ 0x4cf5ad43),
     critRandom: createRandom(seed ^ 0xc2b2ae35),
     ranks: emptyUpgradeRanks(),
     shots: [] as Shot[],
     crystals: [] as Crystal[],
     healthDrops: [] as (Vector & { expires: number })[],
+    rareDrops: [] as (Vector & { expires: number; kind: RareCrystal })[],
+    rareCollected: 0,
     effects: [] as Effect[],
     orbitHits: new WeakMap<Enemy, number>(),
     offers: [] as Choice[],
@@ -113,6 +119,11 @@ export function matchStatus(combat: Progress, survival: Survival,
     offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
+    buffs: {
+      fury: buffSeconds(survival.buffs.fury, survival.elapsed),
+      agility: buffSeconds(survival.buffs.agility, survival.elapsed),
+      protection: buffSeconds(survival.buffs.protection, survival.elapsed),
+    },
     weapon: combat.weapon, upgradeRanks: { ...combat.ranks },
   }
 }
@@ -195,6 +206,7 @@ function heal(combat: Progress, survival: Survival, amount: number) {
 function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true) {
   const { enemies } = survival
   const enemy = enemies[index]
+  power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
   const critical = combat.critRandom() < progression.criticalChance + combat.ranks.crit * upgrades.crit.bonus
   if (critical) power *= progression.criticalDamage + combat.ranks.critPower * upgrades.critPower.bonus
   enemy.health -= power
@@ -225,6 +237,12 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   const drop = progression.healthDrop
   if (!boss && combat.healthDropRandom() < drop.chance && combat.healthDrops.length < drop.limit)
     combat.healthDrops.push({ x: enemy.x, y: enemy.y, expires: survival.elapsed + drop.lifetime })
+  if (!boss) {
+    const kind = rollRareCrystal(combat.rareDropRandom())
+    if (kind && combat.rareDrops.length < rareDrops.limit) {
+      combat.rareDrops.push({ kind, x: enemy.x, y: enemy.y, expires: survival.elapsed + rareDrops.lifetime })
+    }
+  }
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
     { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite) })
 }
@@ -351,7 +369,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const powerScale = 1 + ranks.power * upgrades.power.bonus
   const { weapon } = combat
   const { damage: power, range, interval, windup, sweep, arc, width, speed, blast, projectiles: count, extraHits } = equippedStats(combat)
-  combat.cooldown = Math.max(0, combat.cooldown - dt)
+  const agility = buffActive(survival.buffs.agility, elapsed) && elapsed >= combat.lastSpecialAt + classRule.specialLock
+  combat.cooldown = Math.max(0, combat.cooldown - dt * agilityScale(agility))
   if (special && combat.specialCharge === specialCost && !combat.whirlwind
     && elapsed >= combat.lastSpecialAt + classRule.specialLock) {
     combat.specialCharge = Math.min(combat.energyReserve, specialCost)
@@ -487,6 +506,24 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       effect(combat, drop, 'collect', 0.35)
       combat.healthDrops.splice(i, 1)
     }
+  }
+
+  for (let i = combat.rareDrops.length - 1; i >= 0; i--) {
+    const drop = combat.rareDrops[i]
+    if (!buffActive(drop.expires, elapsed)) {
+      combat.rareDrops.splice(i, 1)
+      continue
+    }
+    if ((drop.x - player.x) ** 2 + (drop.y - player.y) ** 2 > 16 ** 2) continue
+    if (drop.kind === 'energy') {
+      if (combat.specialCharge === specialCost) continue
+      combat.specialCharge = Math.min(specialCost, combat.specialCharge + specialCost * crystalRules.energy.bonus)
+    } else {
+      survival.buffs[drop.kind] = elapsed + crystalRules[drop.kind].duration
+    }
+    combat.rareCollected++
+    effect(combat, drop, 'collect', 0.45, { crystal: drop.kind })
+    combat.rareDrops.splice(i, 1)
   }
 
   let visibleEffects = 0

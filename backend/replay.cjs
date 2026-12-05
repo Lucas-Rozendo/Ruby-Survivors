@@ -7,7 +7,9 @@ if (JSON.stringify(rules) !== JSON.stringify(config)) throw Error('Rebuild the r
 function run(input) {
   try {
     const { seed, replay, classId } = JSON.parse(input)
-    return JSON.stringify(reproduce(seed, replay, classId))
+    const agilityTransitions = []
+    const result = reproduce(seed, replay, classId, agilityTransitions)
+    return JSON.stringify({ ...result, agilityTransitions })
   } catch {
     return 'null'
   }

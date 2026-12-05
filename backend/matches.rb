@@ -185,12 +185,13 @@ class Matches
     validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
       RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
     end
-    position = trace(session[:seed], session[:class_id], ticks, commands, choices)
     result = @engine.call(seed: session[:seed], classId: session[:class_id],
       replay: { ticks: ticks, commands: commands, choices: choices }) or invalid
     invalid unless result['level'] == choices.size + 1
     spent_xp = (1...result['level']).sum { |level| self.class.xp_for_level(level) }
     invalid if spent_xp > (result['kills'] - result['bosses']) * MAX_REGULAR_XP + result['bosses'] * MAX_BOSS_XP
+    # Only the server replay can report agility transitions. The submitted result never supplies them.
+    position = trace(session[:seed], session[:class_id], ticks, commands, choices, result.delete('agilityTransitions'))
     actual = result.delete('position')
     invalid unless %w[x y].each_with_index.all? { |axis, i| (position[i] - actual[axis]).abs < 0.00001 }
     invalid unless data['result'].is_a?(Hash) && result.all? { |k, v| data['result'][k].eql?(v) }
@@ -213,7 +214,7 @@ class Matches
   end
 
   # Replay keyboard transitions, seeded upgrade draws (Mulberry32) and movement independently.
-  def trace(seed, class_id, ticks, commands, choices)
+  def trace(seed, class_id, ticks, commands, choices, agility_transitions = [])
     arena = RULES['arena']
     x, y = arena.values_at('startX', 'startY')
     min_x, max_x, min_y, max_y = arena.values_at('minX', 'maxX', 'minY', 'maxY')
@@ -224,14 +225,24 @@ class Matches
     weapon = class_weapons.first
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
-    ci = ui = dx = dy = 0
+    agility_bonus = RULES.dig('progression', 'rareDrops', 'crystals', 'agility', 'bonus')
+    ci = ui = ai = dx = dy = 0
+    agility_scale = 1
     step_x = step_y = 0
     moving_speed = speed.to_f
     1.upto(ticks) do |tick|
-      if commands.dig(ci, 0) == tick
+      agility_changed = agility_transitions[ai] == tick
+      if agility_changed
+        ai += 1
+        agility_scale = ai.odd? ? 1 + agility_bonus : 1
+      end
+      command_changed = commands.dig(ci, 0) == tick
+      if command_changed
         _, dx, dy = commands[ci]
         ci += 1
-        distance = moving_speed / HZ / [1, Math.hypot(dx, dy)].max
+      end
+      if command_changed || agility_changed
+        distance = moving_speed * agility_scale / HZ / [1, Math.hypot(dx, dy)].max
         step_x, step_y = dx * distance, dy * distance
       end
       x = (x + step_x).clamp(min_x, max_x)
@@ -268,7 +279,7 @@ class Matches
         ranks[id] += 1 if ranks.key?(id)
         if id == 'boots'
           moving_speed = speed * (1 + ranks['boots'] * boots_bonus)
-          distance = moving_speed / HZ / [1, Math.hypot(dx, dy)].max
+          distance = moving_speed * agility_scale / HZ / [1, Math.hypot(dx, dy)].max
           step_x, step_y = dx * distance, dy * distance
         end
       end

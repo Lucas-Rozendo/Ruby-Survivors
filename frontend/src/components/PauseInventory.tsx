@@ -1,3 +1,5 @@
+import { ActiveBuffs } from './ActiveBuffs'
+import { agilityScale, furyScale, movementSpeed, protectionScale } from '../game/rareDrops'
 import { UpgradeIcon } from './UpgradeIcon'
 import { ClassPortrait } from './ClassPortrait'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
@@ -45,19 +47,23 @@ export function PauseInventory({ status, choices }: { status: MatchStatus; choic
       acquired.set(id, isUpgrade(id) ? status.upgradeRanks[id] : (acquired.get(id) ?? 0) + 1)
     }
   }
-  const { classId, weapon, upgradeRanks } = status
+  const { classId, weapon, upgradeRanks, buffs } = status
   const { damage, range, interval, projectiles, blast } = weaponStats(weapon, classId, upgradeRanks)
   const rank = (id: Upgrade) => upgradeRanks[id]
   const attrs = [
     ['Vida', `${status.health} / ${status.maxHealth} PV`],
-    ['Dano normal', `${fmt(damage)} por acerto`],
+    ['Dano normal', `${fmt(damage * furyScale(buffs.fury > 0))} por acerto`],
     ['Regeneração', `${fmt(status.maxHealth * rank('regen') * upgrades.regen.bonus)} PV/s`],
-    ['Movimento', `${fmt(rules.arena.speed * (1 + rank('boots') * rules.arena.bootsBonus))} px/s`],
+    ['Movimento', `${fmt(movementSpeed(rank('boots'), buffs.agility > 0))} px/s`],
     ['Crítico', `${percent(rules.progression.criticalChance + rank('crit') * upgrades.crit.bonus)} · ×${fmt(rules.progression.criticalDamage + rank('critPower') * upgrades.critPower.bonus)}`],
     ['Alcance', `${fmt(range)} px`],
-    ['Velocidade de ataque', fmt(1 / interval) + (weapon.id === 'ray' ? ' pulsos/s' : ' ataques/s')],
+    ['Velocidade de ataque', fmt(agilityScale(buffs.agility > 0) / interval) + (weapon.id === 'ray' ? ' pulsos/s' : ' ataques/s')],
   ]
   if (weapon.id === 'staff') attrs.push(['Projéteis por disparo', fmt(projectiles)])
+  if (buffs.protection > 0) {
+    const damageScale = (1 - rank('armor') * upgrades.armor.bonus) * protectionScale(true)
+    attrs.push(['Redução de dano', percent(1 - damageScale)])
+  }
   if (blast) attrs.push(['Raio da explosão', fmt(blast) + ' px'])
   return <>
     <div className="pause-summary">
@@ -73,6 +79,8 @@ export function PauseInventory({ status, choices }: { status: MatchStatus; choic
     <h3>Atributos atuais</h3>
     <dl className="pause-stats">{attrs.map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <h3>Buffs ativos</h3>
+    <ActiveBuffs buffs={buffs} detailed />
     <h3>Melhorias adquiridas</h3>
     {acquired.size ? <ul className="pause-items">{[...acquired].map(([id, level]) => {
       const permanent = isUpgrade(id)

@@ -73,6 +73,12 @@ match.survival.elapsed = 450
 match.survival.bossIndex = bosses.length
 const then = performance.now()
 let peak = 0
+const distant = { x: arena.minX, y: arena.minY }
+match.combat.crystals.push(...Array.from({ length: 250 }, () => ({ ...distant, xp: 1 })))
+for (let i = 0; i < 2; i++) {
+  match.combat.healthDrops.push({ ...distant, expires: 481 })
+  match.combat.rareDrops.push({ ...distant, kind: 'fury', expires: 481 })
+}
 for (let i = 0; i < 30 * hz; i++) {
   match.survival.immunity = 1 // Keep the performance sample running under full enemy pressure.
   advance(match, { x: 0, y: 0 })
@@ -84,4 +90,7 @@ for (let i = 0; i < 30 * hz; i++) {
 assert.equal(elapsedSeconds(match.survival), 480)
 assert(match.survival.ended)
 assert.equal(peak, survival.enemyLimit)
+assert.equal(match.combat.crystals.length, 250)
+assert.equal(match.combat.healthDrops.length, 2)
+assert.equal(match.combat.rareDrops.length, 2)
 console.log(`OK: câmera, spawn, ondas, esquiva, 08:00 e limites. Pico ${peak} inimigos, média ${((performance.now() - then) / (30 * hz)).toFixed(3)} ms/tick.`)

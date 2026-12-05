@@ -62,7 +62,7 @@ samples.each do |sample|
     post(client, path, sample.merge('choices' => [[first_tick, 'double']]), 422)
   end
   check(rankings.list.empty?, 'resultado rejeitado fora do ranking')
-  answer = post(client, path, sample.merge('score' => 999999), 200)
+  answer = post(client, path, sample.merge('score' => 999999, 'agilityTransitions' => [1]), 200)
   check(answer == sample.fetch('result').merge('score' => sample.fetch('score')), 'pontuação oficial')
   check(rankings.list.one? && rankings.list.first[:score] == sample.fetch('score'), 'resultado aceito no ranking')
   check(rankings.list.first[:classId] == class_id, 'classe do ranking')

@@ -18,6 +18,8 @@
 
 - Crimson Knight: sprites e espada originais desenhados em Canvas no Marco 9.4.
 
+- `rare-crystals.png`: folha original de pixel art de Ruby Survivors, com quatro cristais de 16 × 16 px criados para o Marco 10.4. Uso e adaptação pelo projeto.
+
 ## Efeitos sonoros
 
 Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.

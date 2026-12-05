@@ -1,6 +1,7 @@
 import rules from './rules.json'
 import { clamp } from './movement'
 import type { Vector } from './movement'
+import { buffActive, emptyBuffs, protectionScale } from './rareDrops'
 import { updateGolem, updateGolemRock } from './golem'
 import type { GolemAttack, GolemCast, GolemRock } from './golem'
 
@@ -47,6 +48,7 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
     anchored: new Uint8Array(survivalConfig.enemyLimit),
     health,
     damageReduction: 0,
+    buffs: emptyBuffs(),
     healReserve: 0,
     wards: 0,
     elapsed: 0,
@@ -97,7 +99,8 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
 
 function hurt(state: Survival, damage: number) {
   if (state.immunity > 0 || damage <= 0) return
-  const reduced = Math.max(1, Math.round(damage * (1 - state.damageReduction)))
+  const protection = protectionScale(buffActive(state.buffs.protection, state.elapsed))
+  const reduced = Math.max(1, Math.round(damage * (1 - state.damageReduction) * protection))
   if (state.wards > 0) state.wards--
   else {
     const absorbed = Math.min(reduced, state.healReserve)

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { loadRareCrystalArt } from '../game/dropArt'
 import { loadActors } from '../game/actorArt'
 import { startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
@@ -74,9 +75,9 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
       if ((event as WheelEvent).ctrlKey) event.preventDefault()
     }, options)
     canvas.focus({ preventScroll: true })
-    loadActors().then((actors) => {
+    Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
       if (!active) return
-      arenaRef.current = startArena(canvas, actors, () => joystick.read() ?? keyboard.read(), attack.read, status => {
+      arenaRef.current = startArena(canvas, actors, dropSheet, () => joystick.read() ?? keyboard.read(), attack.read, status => {
         if (status.offers.length) clearInput()
         onStatus(status)
       }, session.seed, session.classId, session.replay, audio, value => {

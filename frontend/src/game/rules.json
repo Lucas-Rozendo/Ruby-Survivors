@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -218,6 +218,16 @@
   "progression": {
     "commonDropChance": 0.6,
     "healthDrop": {"chance": 0.04, "healFraction": 0.15, "lifetime": 18, "limit": 2},
+    "rareDrops": {
+      "lifetime": 20,
+      "limit": 2,
+      "crystals": {
+        "fury": {"chance": 0.005, "duration": 15, "bonus": 0.50},
+        "agility": {"chance": 0.005, "duration": 15, "bonus": 0.30},
+        "protection": {"chance": 0.003, "duration": 10, "bonus": 0.50},
+        "energy": {"chance": 0.005, "bonus": 0.40}
+      }
+    },
     "xpByKind": {
       "slime": 1,
       "bat": 1,

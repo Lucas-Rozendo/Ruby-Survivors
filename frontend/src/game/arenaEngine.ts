@@ -1,4 +1,6 @@
 import { advance, cameraView, choose, createMatch } from './match'
+import { crystalArt } from './dropArt'
+import { agilityScale, buffActive, buffSeconds, timedBuffs } from './rareDrops'
 import { aimAngle } from './aim'
 import type { Replay } from './match'
 import rules from './rules.json'
@@ -25,7 +27,7 @@ const sparks = Array.from({ length: 12 }, (_, i) => {
 })
 let terrainArt: HTMLCanvasElement | undefined
 
-export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, readMovement: MovementInput,
+export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement, readMovement: MovementInput,
   readAttack: ReturnType<typeof bindAttack>['read'],
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false) {
@@ -82,7 +84,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   observer.observe(canvas)
 
   function update() {
-    const { cooldown, kills, collected, level, specialUses } = combat
+    const { cooldown, kills, collected, rareCollected, level, specialUses } = combat
     const spinPulse = combat.whirlwind?.next
     const struck = combat.swing?.struck
     const immunity = survival.immunity
@@ -110,7 +112,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
     if (survival.golemSound) audio.play(survival.golemSound)
     if (combat.level > level) audio.play('level')
-    if (combat.collected > collected) audio.play('collect')
+    if (combat.collected > collected || combat.rareCollected > rareCollected) audio.play('collect')
     if (combat.kills - kills >= 3) audio.play('shatter')
     else if (combat.kills > kills) audio.play('kill')
     if (!usedSpecial && knight && !struck && combat.swing?.struck) audio.play('sword')
@@ -179,6 +181,14 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
       ctx.fillStyle = '#fff0d7'
       ctx.fillRect(px - 1, py - 3, 2, 7)
       ctx.fillRect(px - 3, py - 1, 6, 3)
+    }
+    for (const drop of combat.rareDrops) {
+      if (!visible(drop.x, drop.y, 22)) continue
+      const px = Math.round(drop.x - cameraX)
+      const py = Math.round(drop.y - cameraY)
+      const bob = Math.round(Math.sin(survival.elapsed * 5 + drop.x) * 2)
+      shadow(px, py, 23)
+      ctx.drawImage(dropSheet, crystalArt[drop.kind].tile * 16, 0, 16, 16, px - 12, py - 22 + bob, 24, 24)
     }
     function areaRing(px: number, py: number, radius: number, color: string, fill: string) {
       if (!visible(px, py, radius + 2)) return
@@ -322,7 +332,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     const spin = knight && specialAge < rules.classes.knight.specialLock
     const storm = combat.effects.find(fx => fx.kind === 'storm')
     const castAge = survival.elapsed - castStarted
-    const rayOn = weapon === 'ray' && !storm && (castAge < .08 || (channeling && castAge <= stats.interval + step))
+    const attackInterval = stats.interval / agilityScale(buffActive(survival.buffs.agility, survival.elapsed))
+    const rayOn = weapon === 'ray' && !storm && (castAge < .08 || (channeling && castAge <= attackInterval + step))
     const mageFrame = storm || rayOn ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     ctx.save()
@@ -446,7 +457,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
         ctx.stroke()
         continue
       }
-      ctx.strokeStyle = fx.powered ? '#ffb28d' : fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
+      ctx.strokeStyle = fx.crystal ? crystalArt[fx.crystal].color
+        : fx.powered ? '#ffb28d' : fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
       if (!fx.powered || fx.major) {
         ctx.lineWidth = 2
         ctx.beginPath()
@@ -533,6 +545,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     if (survival.ended || combat.offers.length || reported.kills !== combat.kills || reported.xp !== combat.xp
       || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
       || reported.specialCharge !== combat.specialCharge
+      || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
       || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
       || (boss && reported.boss?.health !== Math.ceil(boss.health))) {
       reported = matchStatus(combat, survival, survivalConfig.choiceSeconds, boss)
