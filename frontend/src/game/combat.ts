@@ -65,10 +65,12 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     weapon: startingWeapon(classId),
     random: createRandom(seed ^ 0x9e3779b9),
     dropRandom: createRandom(seed ^ 0x85ebca6b),
+    healthDropRandom: createRandom(seed ^ 0x27d4eb2f),
     critRandom: createRandom(seed ^ 0xc2b2ae35),
     ranks: Object.fromEntries(upgradeIds.map(id => [id, 0])) as Record<Upgrade, number>,
     shots: [] as Shot[],
     crystals: [] as Crystal[],
+    healthDrops: [] as (Vector & { expires: number })[],
     effects: [] as Effect[],
     orbitHits: new WeakMap<Enemy, number>(),
     offers: [] as Choice[],
@@ -221,6 +223,9 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
     const xp = progression.xpByKind[enemy.kind]
     combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   }
+  const drop = progression.healthDrop
+  if (!boss && combat.healthDropRandom() < drop.chance && combat.healthDrops.length < drop.limit)
+    combat.healthDrops.push({ x: enemy.x, y: enemy.y, expires: survival.elapsed + drop.lifetime })
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
     { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite) })
 }
@@ -475,6 +480,17 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   }
 
   if (ranks.regen > 0) heal(combat, survival, combat.maxHealth * ranks.regen * upgrades.regen.bonus * dt)
+
+  for (let i = combat.healthDrops.length - 1; i >= 0; i--) {
+    const drop = combat.healthDrops[i]
+    if (elapsed >= drop.expires) {
+      combat.healthDrops.splice(i, 1)
+    } else if (survival.health < combat.maxHealth && (drop.x - player.x) ** 2 + (drop.y - player.y) ** 2 <= 16 ** 2) {
+      heal(combat, survival, Math.round(combat.maxHealth * progression.healthDrop.healFraction))
+      effect(combat, drop, 'collect', 0.35)
+      combat.healthDrops.splice(i, 1)
+    }
+  }
 
   let visibleEffects = 0
   for (const effect of effects) {

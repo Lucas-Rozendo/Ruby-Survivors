@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -217,6 +217,7 @@
   },
   "progression": {
     "commonDropChance": 0.6,
+    "healthDrop": {"chance": 0.04, "healFraction": 0.15, "lifetime": 18, "limit": 2},
     "xpByKind": {
       "slime": 1,
       "bat": 1,

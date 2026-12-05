@@ -165,6 +165,20 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     }
 
     for (const drop of combat.crystals) crystal(drop.x, drop.y, 4 + drop.xp, '#f5ac55')
+    for (const drop of combat.healthDrops) {
+      if (!visible(drop.x, drop.y, 10)) continue
+      const px = Math.round(drop.x - cameraX), py = Math.round(drop.y - cameraY)
+      ctx.fillStyle = '#250e20'
+      ctx.fillRect(px - 6, py - 5, 12, 11)
+      ctx.fillRect(px - 3, py - 9, 6, 5)
+      ctx.fillStyle = '#e9b37e'
+      ctx.fillRect(px - 2, py - 8, 4, 3)
+      ctx.fillStyle = '#d74267'
+      ctx.fillRect(px - 5, py - 4, 10, 9)
+      ctx.fillStyle = '#fff0d7'
+      ctx.fillRect(px - 1, py - 3, 2, 7)
+      ctx.fillRect(px - 3, py - 1, 6, 3)
+    }
     function areaRing(px: number, py: number, radius: number, color: string, fill: string) {
       if (!visible(px, py, radius + 2)) return
       ctx.beginPath()

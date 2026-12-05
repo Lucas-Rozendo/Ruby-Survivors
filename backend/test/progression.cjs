@@ -117,6 +117,18 @@ for (let i = 0; i < hz; i++) advance(sustain.m, zero)
 assert.equal(sustain.s.health, 73)
 
 const mage = arena()
+const potion = arena()
+potion.c.healthDropRandom = () => 0
+potion.c.dropRandom = () => 1
+potion.s.health = 50
+const potionTarget = potion.target(24, 0, 1)
+updateCombat(potion.c, potion.s, potion.m.position, 0.2, 0, true)
+assert(potionTarget.health <= 0)
+assert.equal(potion.c.healthDrops.length, 1)
+assert.equal(potion.c.crystals.length, 0)
+updateCombat(potion.c, potion.s, potionTarget, 1 / hz, 0, false)
+assert.equal(potion.s.health, 50 + Math.round(potion.c.maxHealth * progression.healthDrop.healFraction))
+assert.equal(potion.c.healthDrops.length, 0)
 mage.c.dropRandom = () => 0.9
 mage.c.critRandom = () => 0.08
 mage.c.ranks.crit = mage.c.ranks.critPower = mage.c.ranks.pierce = mage.c.ranks.leech = mage.c.ranks.energy = 1
