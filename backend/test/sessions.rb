@@ -93,7 +93,8 @@ advanced_replay = <<~'JS'
     while (match.combat.offers.length) {
       const { level, offers } = match.combat
       const id = level === 10 ? weapon : level === 20 ? 'weaponReach'
-        : level === 30 ? 'weaponTempo' : offers.includes('power') ? 'power' : offers[0]
+        : level === 30 ? 'weaponTempo' : level < 10 && offers.find(id => ['double', 'pierce', 'arc'].includes(id))
+          || (offers.includes('power') ? 'power' : offers[0])
       choices.push([match.tick, id])
       if (!choose(match, id)) throw Error('invalid choice')
     }
@@ -113,7 +114,13 @@ advanced.fetch('builds').each do |sample|
   check(position == Matches::RULES.fetch('arena').values_at('startX', 'startY'), 'Ruby reproduz escolhas no mesmo tick')
   other_class = class_id == 'mage' ? 'knight' : 'mage'
   wrong_weapon = Matches::RULES.dig('weaponsByClass', other_class).first
-  { 0 => weapon, 8 => wrong_weapon, 18 => weapon, 28 => 'power' }.each do |index, invalid_choice|
+  invalid_choices = { 0 => weapon, 8 => wrong_weapon, 18 => weapon, 28 => 'power' }
+  converted = Matches::WEAPONS.fetch(weapon).fetch('conversions').keys
+  unless converted.empty?
+    check(choices.first(8).any? { |_, id| converted.include?(id) }, 'upgrade convertido adquirido antes da troca')
+    invalid_choices[9] = converted.first
+  end
+  invalid_choices.each do |index, invalid_choice|
     altered = choices.map(&:dup)
     altered[index][1] = invalid_choice
     begin

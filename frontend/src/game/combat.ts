@@ -5,7 +5,7 @@ import type { ClassId } from './classes'
 import type { Vector } from './movement'
 import { createRandom, elapsedSeconds, enemiesConfig, isBoss, survivalConfig } from './survival'
 import type { Enemy, EnemyKind, Survival, SurvivalStatus } from './survival'
-import { evolveWeapon, isWeapon, isWeaponPath, staffProjectiles, startingWeapon, weaponOffers, weapons, weaponStats } from './weapons'
+import { evolveWeapon, isWeapon, isWeaponPath, startingWeapon, weaponConversion, weaponOffers, weaponStats } from './weapons'
 import type { Weapon, WeaponChoice } from './weapons'
 import { weaponGrip, weaponTip } from './weapons'
 
@@ -34,7 +34,7 @@ export type MatchStatus = SurvivalStatus & {
   bossesDefeated: number
   classId: ClassId
   weapon: Weapon
-  weaponRanks: Pick<Record<Upgrade, number>, 'power' | 'cast' | 'range' | 'arc' | 'double' | 'pierce'>
+  upgradeRanks: Readonly<Record<Upgrade, number>>
   specialCharge: number
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
@@ -58,6 +58,7 @@ export function upgradeLimit(id: Upgrade, level: number) {
 const limits = { effects: 64, crystals: 250, shots: 48 }
 const upgradeIds = Object.keys(upgrades) as Upgrade[]
 const reserveIds = Object.keys(reserves) as (keyof typeof reserves)[]
+export const emptyUpgradeRanks = () => Object.fromEntries(upgradeIds.map(id => [id, 0])) as Record<Upgrade, number>
 
 export function createCombat(seed: number, classId: ClassId = 'mage') {
   return {
@@ -67,7 +68,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     dropRandom: createRandom(seed ^ 0x85ebca6b),
     healthDropRandom: createRandom(seed ^ 0x27d4eb2f),
     critRandom: createRandom(seed ^ 0xc2b2ae35),
-    ranks: Object.fromEntries(upgradeIds.map(id => [id, 0])) as Record<Upgrade, number>,
+    ranks: emptyUpgradeRanks(),
     shots: [] as Shot[],
     crystals: [] as Crystal[],
     healthDrops: [] as (Vector & { expires: number })[],
@@ -105,7 +106,6 @@ export function matchStatus(combat: Progress, survival: Survival,
   choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
   const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
     maxHealth: enemy.maxHealth } : null
-  const { power, cast, range, arc, double, pierce } = combat.ranks
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
@@ -113,7 +113,7 @@ export function matchStatus(combat: Progress, survival: Survival,
     offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
-    weapon: combat.weapon, weaponRanks: { power, cast, range, arc, double, pierce },
+    weapon: combat.weapon, upgradeRanks: { ...combat.ranks },
   }
 }
 
@@ -128,9 +128,8 @@ function effect(combat: Progress, position: Vector, kind: Effect['kind'], durati
 
 export function drawUpgrades(combat: Progress): Choice[] {
   const excluded: readonly string[] = classes[combat.classId].excludedUpgrades
-  const weaponExcluded = weapons[combat.weapon.id].excludedUpgrades
   const pool = upgradeIds.filter(id => combat.ranks[id] < upgradeLimit(id, combat.level)
-    && !excluded.includes(id) && !weaponExcluded.includes(id))
+    && !excluded.includes(id) && !weaponConversion(combat.weapon.id, id))
   const fallback = reserveIds.slice()
   return Array.from({ length: 3 }, () => {
     const options: Choice[] = pool.length ? pool : fallback
@@ -288,8 +287,7 @@ function strikeLine(combat: Progress, player: Vector, survival: Survival, range:
 }
 
 export function equippedStats(combat: Progress) {
-  const { power, range, arc, cast } = combat.ranks
-  return weaponStats(combat.weapon, combat.classId, power, cast, range, arc)
+  return weaponStats(combat.weapon, combat.classId, combat.ranks)
 }
 
 function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number) {
@@ -352,7 +350,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const classRule = classes[combat.classId]
   const powerScale = 1 + ranks.power * upgrades.power.bonus
   const { weapon } = combat
-  const { damage: power, range, interval, windup, sweep, arc, width, speed, blast } = equippedStats(combat)
+  const { damage: power, range, interval, windup, sweep, arc, width, speed, blast, projectiles: count, extraHits } = equippedStats(combat)
   combat.cooldown = Math.max(0, combat.cooldown - dt)
   if (special && combat.specialCharge === specialCost && !combat.whirlwind
     && elapsed >= combat.lastSpecialAt + classRule.specialLock) {
@@ -402,7 +400,6 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     const angle = aimAngle(aim)
     const vx = Math.cos(angle)
     const vy = Math.sin(angle)
-    const count = weapon.id === 'staff' ? staffProjectiles(weapon, ranks.double) : 1
     const limit = limits.shots - classes.mage.specialShots
     const reach = weaponGrip.forward + weaponTip[weapon.id]
     for (let i = 0; i < count && shots.length < limit; i++) {
@@ -413,7 +410,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
         muzzle: { x: vx * reach + vy * offset, y: vy * reach - weaponGrip.height - vx * offset }, flight: 0,
         life: weapon.tier ? Math.max(shotLifetime, range / speed) : shotLifetime,
         remaining: range, damage: power,
-        ...(blast ? { blast, speed } : ranks.pierce ? { pierced: new WeakSet<Enemy>(), extraHits: ranks.pierce } : {}) })
+        ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}) })
     }
     combat.cooldown = interval
   }

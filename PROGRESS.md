@@ -52,6 +52,8 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 | 9.9 | Ajustes finais pré-publicação | Implementado |
 | 10 | Publicação e finalização | Preparado localmente |
 | 10.1 | Otimização de desempenho e concorrência | Validado localmente |
+| 10.2 | Menu de pausa e inventário | Publicado |
+| 10.3 | Preservação dos buffs nas evoluções | Validado localmente |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -122,3 +124,5 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.
 - Poção de vida: 4% de chance por abate de inimigos que não são chefes, cura 15% da vida máxima, dura 18 s no chão e há até duas na arena. Sorteio determinístico separado do XP. Regras v11.
 - Marco 10.2: pausa por ESC ou HUD congela ticks e efeitos. Inventário mostra classe, arma, evoluções, atributos efetivos e melhorias adquiridas a partir das escolhas do replay. A saída exige confirmação. A pausa não estende o prazo da sessão nem o tempo de escolha de melhorias. Build e replay passaram. Edge confirmou pausa com melhoria adquirida, tick congelado durante a confirmação, cancelamento, retomada e saída pelo botão.
+- Marco 10.3: perda parcial confirmada. As melhorias gerais já eram preservadas, mas Double Shot, Ponta Perfurante e Meia-Lua Rubra podiam perder efeito ao trocar de arma. Por nível adquirido, Double Shot dá +1 px lateral ao Crimson Ray ou +2 px ao raio base do Cataclysm. Ponta Perfurante dá +5% de alcance base a ambos. Meia-Lua Rubra dá +1 px lateral à Ruby Spear. O nível original permanece e a conversão é calculada uma vez a partir dele. Regras v12.
+- Marco 10.3: modal e inventário exibem conversões e atributos efetivos. Build, oito suítes do motor, sessões e ranking Ruby passaram. Testes comparam as seis armas nos níveis 10, 20 e 30 e as 54 combinações de caminhos, verificam dano crítico e novas áreas de acerto. Renderização local dos componentes conferida. Replays de referência e pontuação oficial preservados. Pendente playtest humano das conversões.

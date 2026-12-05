@@ -9,13 +9,22 @@ export type WeaponId = keyof typeof rules.weapons
 export type WeaponPath = keyof typeof rules.weaponEvolution.paths
 export type WeaponChoice = WeaponId | WeaponPath
 export type Weapon = { id: WeaponId; tier: number; paths: Record<WeaponPath, number> }
+type WeaponSpecificUpgrade = 'double' | 'pierce' | 'arc'
+export type WeaponRanks = Readonly<Record<WeaponSpecificUpgrade | 'power' | 'cast' | 'range', number>>
+export type WeaponConversion = { stat: 'range' | 'width' | 'blast'; bonus: number }
 type WeaponRule = {
-  name: string; description: string; excludedUpgrades: readonly string[]
+  name: string; description: string
+  conversions: Partial<Record<WeaponSpecificUpgrade, WeaponConversion>>
   damage?: number; range?: number; attackInterval?: number; windup?: number; swingDuration?: number
   arcDegrees?: number; width?: number; speed?: number; blastRadius?: number
 }
 
-export const weapons: Record<WeaponId, WeaponRule> = rules.weapons
+export const weapons = rules.weapons as Record<WeaponId, WeaponRule>
+
+export function weaponConversion(weapon: WeaponId, id: keyof typeof rules.upgrades) {
+  const conversions = weapons[weapon].conversions
+  return Object.hasOwn(conversions, id) ? conversions[id as WeaponSpecificUpgrade] : undefined
+}
 export const weaponPaths = rules.weaponEvolution.paths
 const choices: Record<ClassId, readonly WeaponId[]> = {
   mage: rules.weaponsByClass.mage as WeaponId[],
@@ -41,24 +50,38 @@ export function evolveWeapon(weapon: Weapon, choice: WeaponChoice): Weapon {
     paths: { ...weapon.paths, [choice]: weapon.paths[choice] + 1 } }
 }
 
-export function weaponStats(weapon: Weapon, classId: ClassId, power = 0, cast = 0, range = 0, arc = 0) {
+export function weaponStats(weapon: Weapon, classId: ClassId, ranks: WeaponRanks) {
   const rule = weapons[weapon.id]
   const base = classes[classId]
+  // Derive conversions from the original ranks, so later evolutions never award them again.
+  let rangeBonus = ranks.range * rules.combat.rangeBonus
+  let width = rule.width ?? 0
+  let blast = rule.blastRadius ?? 0
+  for (const key in rule.conversions) {
+    const id = key as WeaponSpecificUpgrade
+    const conversion = rule.conversions[id]!
+    const bonus = ranks[id] * conversion.bonus
+    if (conversion.stat === 'range') rangeBonus += bonus
+    else if (conversion.stat === 'width') width += bonus
+    else blast += bonus
+  }
   const reachScale = 1 + weapon.paths.weaponReach * weaponPaths.weaponReach.bonus
   const damageScale = 1 + weapon.tier * rules.weaponEvolution.tierDamage
     + weapon.paths.weaponForce * weaponPaths.weaponForce.bonus
   return {
-    damage: (rule.damage ?? base.damage) * (1 + power * rules.upgrades.power.bonus) * damageScale,
-    range: (rule.range ?? base.range) * (1 + range * rules.combat.rangeBonus) * reachScale,
+    damage: (rule.damage ?? base.damage) * (1 + ranks.power * rules.upgrades.power.bonus) * damageScale,
+    range: (rule.range ?? base.range) * (1 + rangeBonus) * reachScale,
     interval: (rule.attackInterval ?? base.attackInterval)
-      / (1 + cast * rules.upgrades.cast.bonus + weapon.paths.weaponTempo * weaponPaths.weaponTempo.bonus),
+      / (1 + ranks.cast * rules.upgrades.cast.bonus + weapon.paths.weaponTempo * weaponPaths.weaponTempo.bonus),
     windup: rule.windup ?? classes.knight.windup,
     sweep: rule.swingDuration ?? classes.knight.swingDuration,
-    arc: Math.min(275, (rule.arcDegrees ?? classes.knight.arcDegrees) * (1 + arc * rules.upgrades.arc.bonus))
+    arc: Math.min(275, (rule.arcDegrees ?? classes.knight.arcDegrees) * (1 + (rule.conversions.arc ? 0 : ranks.arc) * rules.upgrades.arc.bonus))
       * Math.PI / 180,
-    width: rule.width ?? 0,
+    width,
     speed: rule.speed ?? rules.combat.shotSpeed,
-    blast: (rule.blastRadius ?? 0) * reachScale,
+    blast: blast * reachScale,
+    projectiles: weapon.id === 'staff' ? staffProjectiles(weapon, ranks.double) : 1,
+    extraHits: weapon.id === 'staff' ? ranks.pierce : 0,
   }
 }
 

@@ -9,8 +9,8 @@ import type { GameAudio } from '../game/audio'
 import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
-import { WeaponIcon } from './WeaponIcon'
-import { evolveWeapon, isWeapon, isWeaponPath, staffProjectiles, weaponPaths, weapons, weaponStats } from '../game/weapons'
+import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
+import { evolveWeapon, isWeapon, isWeaponPath, weaponPaths, weapons, weaponStats } from '../game/weapons'
 import { classes } from '../game/classes'
 
 import type { Session } from '../services/matches'
@@ -23,14 +23,14 @@ type Props = {
   offers: MatchStatus['offers']
   level: number
   weapon: MatchStatus['weapon']
-  weaponRanks: MatchStatus['weaponRanks']
+  upgradeRanks: MatchStatus['upgradeRanks']
   choiceSeconds: number
   audio: GameAudio
   boss: MatchStatus['boss']
   specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, weapon, weaponRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -176,20 +176,24 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, we
           {offers.map(({ id, rank }) => {
             if (isWeapon(id) || isWeaponPath(id)) {
               const next = evolveWeapon(weapon, id)
-              const stats = weaponStats(next, session.classId, weaponRanks.power, weaponRanks.cast, weaponRanks.range, weaponRanks.arc)
+              const stats = weaponStats(next, session.classId, upgradeRanks)
               const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
-              const inactive = isWeapon(id) ? weapons[id].excludedUpgrades
-                .filter(key => weaponRanks[key as keyof typeof weaponRanks] > 0)
-                .map(key => upgrades[key as keyof typeof upgrades].name) : []
+              const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
+                .flatMap(([key, conversion]) => {
+                  const upgrade = key as keyof typeof upgrades
+                  const rank = upgradeRanks[upgrade]
+                  return rank ? [upgrades[upgrade].name + ' → ' + formatWeaponConversion(conversion, rank)] : []
+                }) : []
               return (
                 <button key={`${level}:${id}`} type="button"
                   onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
                   <div className="upgrade-icon"><WeaponIcon id={next.id} /></div>
                   <strong>{option.name}</strong>
-                  <small>{option.description}{inactive.length > 0 && ` Ficam inativos: ${inactive.join(', ')}.`}</small>
+                  <small>{option.description}</small>
+                  {conversions.length > 0 && <small>Conversões: {conversions.join(' · ')}</small>}
                   <small className="upgrade-rank">
                     Dano {Math.round(stats.damage)} · Alcance {Math.round(stats.range)} · {(1 / stats.interval).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/s
-                    {next.id === 'staff' && ` · ${staffProjectiles(next, weaponRanks.double)} proj.`}
+                    {next.id === 'staff' && ` · ${stats.projectiles} proj.`}
                   </small>
                 </button>
               )

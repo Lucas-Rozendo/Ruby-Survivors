@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { drawWeapon } from '../game/weaponArt'
-import type { WeaponId } from '../game/weapons'
+import type { WeaponConversion, WeaponId } from '../game/weapons'
+
+const formatBonus = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+export function formatWeaponConversion({ stat, bonus }: WeaponConversion, rank: number) {
+  const value = bonus * rank
+  if (stat === 'range') return '+' + formatBonus.format(value * 100) + '% de alcance base'
+  if (stat === 'width') return '+' + formatBonus.format(value) + ' px de alcance lateral'
+  return '+' + formatBonus.format(value) + ' px no raio base da explosão'
+}
 
 export function WeaponIcon({ id }: { id: WeaponId }) {
   const canvas = useRef<HTMLCanvasElement>(null)

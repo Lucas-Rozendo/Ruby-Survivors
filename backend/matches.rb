@@ -248,12 +248,13 @@ class Matches
           invalid unless WEAPON_PATHS.key?(id)
           next
         end
-        weapon_excluded = WEAPONS.fetch(weapon).fetch('excludedUpgrades')
+        # Converted bonuses are applied by the shared combat replay. Only their original ranks affect draws.
+        conversions = WEAPONS.fetch(weapon).fetch('conversions')
         pool = ranks.keys.select do |id|
           upgrade = RULES.fetch('upgrades').fetch(id)
           cap = upgrade.fetch('max')
           cap = upgrade.fetch('lateMax', cap) if level > PROGRESSION.fetch('advancedAt')
-          ranks[id] < cap && !excluded.include?(id) && !weapon_excluded.include?(id)
+          ranks[id] < cap && !excluded.include?(id) && !conversions.key?(id)
         end
         fallback = RULES.fetch('reserves').keys
         offers = Array.new(3) do

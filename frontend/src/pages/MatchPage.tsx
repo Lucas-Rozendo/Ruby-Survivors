@@ -4,7 +4,7 @@ import { GameArena } from '../components/GameArena'
 import type { Session } from '../services/matches'
 import { survivalConfig } from '../game/survival'
 import type { MatchStatus } from '../game/combat'
-import { xpForLevel } from '../game/combat'
+import { emptyUpgradeRanks, xpForLevel } from '../game/combat'
 import type { GameAudio } from '../game/audio'
 import { classes, specialCost } from '../game/classes'
 import { UpgradeIcon } from '../components/UpgradeIcon'
@@ -21,7 +21,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
     ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
     bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
     classId: session.classId, specialCharge: 0, weapon: startingWeapon(session.classId),
-    weaponRanks: { power: 0, cast: 0, range: 0, arc: 0, double: 0, pierce: 0 },
+    upgradeRanks: emptyUpgradeRanks(),
   })
   const screen = useRef<HTMLElement>(null)
   const pauseDialog = useRef<HTMLDialogElement>(null)
@@ -98,7 +98,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
       </div>
       <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
-        weapon={status.weapon} weaponRanks={status.weaponRanks}
+        weapon={status.weapon} upgradeRanks={status.upgradeRanks}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
       <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
         onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
