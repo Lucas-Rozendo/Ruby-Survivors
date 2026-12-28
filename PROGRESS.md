@@ -205,3 +205,9 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 
 - [Comparação e reprodução](benchmarks/render-13.2.md). WebView2, quatro estados finais do 11.2 conferidos. Canvas atual a 59,99 FPS no Golem. Em cena sintética com 500 atores, 1.500 partículas e oito luzes, Canvas 57,61 FPS e PixiJS 60,00 FPS. Heap JS compartilhado, sem medição de VRAM ou celular.
 - Mantido Canvas 2D. Protótipo PixiJS 7.4.2/WebGL isolado em benchmarks. Sem alterações no Game Core, no jogo ou nas dependências de produção. Sem commit, push ou deploy.
+
+## Marco 13.3 - Direção artística - 28/12/2026
+
+- Marco 13.2 publicado antes desta etapa na commercial em 07850ea, mesma árvore do commit local 6070124.
+- [Guia de arte](ART_DIRECTION.md) e [estudo do Claustro das Marcas](art/concepts/claustro-das-marcas.png) com base no GDD e nas cinco referências. PNG de 1672 × 941 inspecionado e links locais conferidos.
+- Sem troca de assets de produção, mudanças de código, commit ou publicação do Marco 13.3.
