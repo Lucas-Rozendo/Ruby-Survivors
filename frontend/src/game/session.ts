@@ -5,7 +5,7 @@ import rules from './rules.json'
 export type GameSetup = { seed: number; classId: ClassId; replay: Replay }
 export const competitive = { mode: 'competitive', rulesVersion: rules.version, engineVersion: 1 } as const
 export type CompetitiveSession = typeof competitive & { id: string; game: GameSetup }
-export type Session = CompetitiveSession | { mode: 'adventure'; game: GameSetup }
+export type Session = CompetitiveSession | { mode: 'adventure'; localId: string; game: GameSetup }
 
 export function gameSetup(seed: number, classId: ClassId): GameSetup {
   return { seed, classId, replay: { ticks: 0, commands: [], choices: [] } }

@@ -2,6 +2,8 @@ import { isClassId } from '../game/classes'
 import { compatible, competitive } from '../game/session'
 import type { CompetitiveSession } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
+import { readPlayerSave, updatePlayerSave } from './playerSave'
+import type { AudioSettings } from './playerSave'
 
 type PendingResult = { session: CompetitiveSession; status: MatchStatus; player: string }
 const pendingKey = 'ruby-survivors-pending-result'
@@ -34,19 +36,10 @@ export function playerToken() {
   return token
 }
 
-const storageKey = 'ruby-survivors.audio'
-
-export function readAudioSettings(): { volume: number; muted: boolean } {
-  try {
-    const settings = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    if (settings && Number.isFinite(settings.volume) && typeof settings.muted === 'boolean')
-      return { volume: Math.max(0, Math.min(100, settings.volume)), muted: settings.muted }
-  } catch {
-    // Storage may be unavailable in private or embedded sessions.
-  }
-  return { volume: 50, muted: false }
+export function readAudioSettings(): AudioSettings {
+  return readPlayerSave().data.settings.audio
 }
 
-export function saveAudioSettings(settings: ReturnType<typeof readAudioSettings>) {
-  try { localStorage.setItem(storageKey, JSON.stringify(settings)) } catch { /* Keep the in-memory setting. */ }
+export function saveAudioSettings(settings: AudioSettings) {
+  return updatePlayerSave(data => { data.settings.audio = settings })
 }

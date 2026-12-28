@@ -187,3 +187,10 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Validações aprovadas: build TypeScript/Vite/replay; módulos (incluindo partida offline com fetch indisponível e pendência preservada); replays e assinatura dos 43.892 ticks; sessões e ranking Ruby (incluindo tentativa sem ID oficial); entrega do worker por Sinatra com MIME JavaScript.
 - Edge headless em perfil novo com servidor exclusivamente estático: após preparação, servidor desligado e rede desabilitada, recarga, início, pausa, retomada e finalização local aprovados, sem chamadas à API. Repetição local, restauração de recibo legado e falha explícita do competitivo sem API aprovadas. Teste repetido após ajustes finais; sem teste em celular físico. Reprodução na seção 11 de ARCHITECTURE.md.
 - Sem commit, push ou deploy. Aguardando aprovação.
+
+## Marco 12.2 - Sistema de salvamento — 28/12/2026
+
+- Save local v1 modular: estatísticas acumuladas, histórico de partidas concluídas, áudio migrado, classes inicialmente disponíveis e estrutura vazia de inventário futuro. Aventura registrada localmente; competitivo somente após validação oficial. IDs impedem duplicação em recuperação/reenvio. Sem equipamentos, novas regras de progressão ou alteração do motor v13.
+- Validação de esquema, cópia bruta de save inválido antes da recuperação, proteção de versão futura e mapa de migrações consecutivas. Falhas de armazenamento são informadas sem interromper o jogo. Limitações e contrato na seção 12 de ARCHITECTURE.md.
+- Build TypeScript/Vite/replay aprovado. Testes de save, módulos, arena, nove suítes do motor, determinismo (43.892 ticks, também com renderer), sessões e ranking Ruby aprovados. Edge headless confirmou conclusão offline, persistência de histórico e áudio após recarga sem servidor, abandono sem registro adicional e preservação de pendência competitiva. Sem teste em aparelho físico.
+- Sem commit, push ou deploy. Aguardando aprovação.

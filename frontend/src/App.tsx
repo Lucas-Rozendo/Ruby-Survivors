@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { beginSession, finishSession } from './services/matchFlow'
 import { readPendingResult, readAudioSettings, saveAudioSettings } from './services/storage'
+import { readPlayerSave, updatePlayerSave } from './services/playerSave'
 import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
 import { RankingPage, ResultPage } from './pages/PreviewPages'
@@ -24,12 +25,20 @@ export function App() {
   const [session, setSession] = useState<Session | null>(saved?.session ?? null)
   const [score, setScore] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [saveWarning, setSaveWarning] = useState('')
   const busy = useRef(false)
   const [pending, setPending] = useState(false)
   const [queueAhead, setQueueAhead] = useState<number | null>(null)
   const [{ volume, muted }, setAudioSettings] = useState(readAudioSettings)
   const [audio] = useState(() => createGameAudio({ volume, muted }))
   useEffect(() => () => audio.dispose(), [audio])
+
+  useEffect(() => {
+    const { state } = readPlayerSave()
+    if (state === 'future') setSaveWarning('Salvamento de uma versão mais recente. Os dados foram preservados; o progresso desta sessão não será salvo.')
+    else if (!updatePlayerSave(() => {})) setSaveWarning('Não foi possível salvar os dados neste navegador.')
+    else if (state === 'invalid') setSaveWarning('Salvamento inválido. Uma cópia foi preservada e um novo salvamento foi iniciado.')
+  }, [])
 
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
@@ -46,7 +55,7 @@ export function App() {
   function changeAudio(value: number, silent: boolean) {
     const settings = { volume: value, muted: silent }
     setAudioSettings(settings)
-    saveAudioSettings(settings)
+    if (!saveAudioSettings(settings)) setSaveWarning('Não foi possível salvar os dados neste navegador.')
     audio.setVolume(value / 100, silent)
     if (!silent && value) audio.unlock(muted || volume === 0)
   }
@@ -74,7 +83,8 @@ export function App() {
     setResult(status)
     setScreen('result')
     try {
-      setScore(await finishSession(session, status, player, setQueueAhead))
+      setScore(await finishSession(session, status, player, setQueueAhead,
+        () => setSaveWarning('Não foi possível registrar a partida no salvamento local.')))
     }
     catch (err) { setError(err instanceof Error ? err.message : 'Falha na validação.') }
     finally { busy.current = false; setPending(false); setQueueAhead(null); if (online) setHasRecovery(Boolean(readPendingResult())) }
@@ -100,6 +110,7 @@ export function App() {
         <span>Ruby <strong>Survivors</strong></span>
       </header>
       {error && <p role="alert">{error}</p>}
+      {saveWarning && <p role="status">{saveWarning}</p>}
       {pending && <p role="status">{screen !== 'result' ? 'Preparando arena.'
         : !queueAhead ? 'Validando sua pontuação.'
         : queueAhead === 1 ? 'Uma partida à frente na fila.'

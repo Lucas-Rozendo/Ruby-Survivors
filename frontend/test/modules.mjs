@@ -10,6 +10,7 @@ try {
   const { finalize } = await load('services/matches')
   const { beginSession, finishSession } = await load('services/matchFlow')
   const { readPendingResult, saveAudioSettings, readAudioSettings } = await load('services/storage')
+  const { readPlayerSave } = await load('services/playerSave')
   const rules = JSON.parse(readFileSync('src/game/rules.json'))
   const { createMatch, choose } = await load('game/match')
   const { inventoryStats, matchStatus } = await load('game/matchStatus')
@@ -71,7 +72,8 @@ try {
   assert.equal(local.game.replay.ticks, 0)
   await assert.rejects(finalize(local, status, assert.fail), /Sessão incompatível/)
 
-  assert.equal(await finishSession(local, status, 'A', assert.fail), null)
+  assert.equal(await finishSession(local, { ...status, classId: 'knight' }, 'A', assert.fail, assert.fail), null)
+  assert.equal(readPlayerSave().data.history.length, 1)
   assert.equal(calls.length, 0)
   assert.equal(memory.get(key), legacy)
   globalThis.fetch = onlineFetch
@@ -81,12 +83,13 @@ try {
   assert.equal(online.game.seed, 2)
   globalThis.fetch = async () => { throw Error('offline') }
   await assert.rejects(finishSession(online, status, 'A', assert.fail), /offline/)
+  assert.equal(readPlayerSave().data.history.length, 1)
   const pending = readPendingResult()
   assert.deepEqual(pending.session, online)
   const pendingBeforeLocal = memory.get(key)
   const offlineRetry = await beginSession('adventure', '', 'mage')
   assert.notEqual(offlineRetry.game.replay, local.game.replay)
-  await finishSession(offlineRetry, status, '', assert.fail)
+  await finishSession(offlineRetry, status, '', assert.fail, assert.fail)
   assert.equal(memory.get(key), pendingBeforeLocal)
   await assert.rejects(beginSession('competitive', 'A', 'mage'), /offline/)
   assert.equal(memory.get(key), pendingBeforeLocal)
@@ -98,7 +101,10 @@ try {
     })
     return Response.json({ result: { score: 42 } }, { status: 409 })
   }
-  assert.equal(await finishSession(pending.session, pending.status, 'A', assert.fail), 42)
+  assert.equal(await finishSession(pending.session, pending.status, 'A', assert.fail, assert.fail), 42)
+  assert.equal(await finishSession(pending.session, pending.status, 'A', assert.fail, assert.fail), 42)
+  assert.equal(readPlayerSave().data.history.length, 3)
+  assert.equal(readPlayerSave().data.history.at(-1).score, 42)
   assert.equal(readPendingResult(), null)
   for (const bad of [{ mode: 'adventure' }, { rulesVersion: 12 }, { engineVersion: 2 }]) {
     memory.set(key, JSON.stringify({ ...pending, session: { ...online, ...bad } }))

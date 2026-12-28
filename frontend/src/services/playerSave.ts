@@ -1,0 +1,130 @@
+import { isClassId } from '../game/classes'
+import type { ClassId } from '../game/classes'
+import type { Session } from '../game/session'
+import type { MatchStatus } from '../game/matchStatus'
+
+export const saveKey = 'ruby-survivors.player-save'
+export const legacyAudioKey = 'ruby-survivors.audio'
+export const invalidSaveKey = saveKey + '.invalid'
+export const saveVersion = 1
+
+export type AudioSettings = { volume: number; muted: boolean }
+export type MatchRecord = {
+  id: string; mode: Session['mode']; classId: ClassId; finishedAt: number
+  seconds: number; kills: number; level: number; bosses: number; survived: boolean; score: number | null
+}
+export type PlayerSave = {
+  version: typeof saveVersion
+  progress: { matches: number; victories: number; seconds: number; kills: number; bosses: number; bestLevel: number }
+  unlocks: string[]
+  settings: { audio: AudioSettings }
+  history: MatchRecord[]
+  inventory: { itemId: string; quantity: number }[]
+}
+
+const defaultAudio = (): AudioSettings => ({ volume: 50, muted: false })
+export function newPlayerSave(): PlayerSave {
+  return {
+    version: saveVersion,
+    progress: { matches: 0, victories: 0, seconds: 0, kills: 0, bosses: 0, bestLevel: 0 },
+    unlocks: ['class:mage', 'class:knight'], settings: { audio: defaultAudio() }, history: [], inventory: [],
+  }
+}
+
+const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const identifier = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 160
+function validAudio(v: unknown): v is AudioSettings {
+  return object(v) && typeof v.volume === 'number' && Number.isFinite(v.volume)
+    && v.volume >= 0 && v.volume <= 100 && typeof v.muted === 'boolean'
+}
+function validRecord(v: unknown): v is MatchRecord {
+  return object(v) && identifier(v.id) && (v.mode === 'adventure' || v.mode === 'competitive')
+    && typeof v.classId === 'string' && isClassId(v.classId) && count(v.finishedAt)
+    && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
+    && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
+}
+function validSave(v: unknown): v is PlayerSave {
+  if (!object(v) || v.version !== saveVersion || !object(v.progress) || !object(v.settings)) return false
+  const p = v.progress
+  return count(p.matches) && count(p.victories) && p.victories <= p.matches && count(p.seconds)
+    && count(p.kills) && count(p.bosses) && count(p.bestLevel) && validAudio(v.settings.audio)
+    && Array.isArray(v.unlocks) && v.unlocks.every(identifier) && new Set(v.unlocks).size === v.unlocks.length
+    && Array.isArray(v.history) && v.history.every(validRecord)
+    && new Set(v.history.map(r => r.id)).size === v.history.length
+    && Array.isArray(v.inventory) && v.inventory.every(i => object(i) && identifier(i.itemId) && count(i.quantity) && i.quantity > 0)
+    && new Set(v.inventory.map(i => i.itemId)).size === v.inventory.length
+}
+
+// Each future schema version must add a migration from its predecessor here,
+// then validate the migrated result. Never downgrade or overwrite a newer version.
+const migrations: Partial<Record<number, (data: unknown) => unknown>> = {}
+function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
+  try {
+    let value: unknown = JSON.parse(raw)
+    if (!object(value) || !count(value.version)) return 'invalid'
+    if (value.version > saveVersion) return 'future'
+    let version = value.version
+    const migrated = version !== saveVersion
+    while (version < saveVersion) {
+      const migrate = migrations[version]
+      if (!migrate) return 'invalid'
+      value = migrate(value)
+      if (!object(value) || value.version !== ++version) return 'invalid'
+    }
+    return validSave(value) ? { data: value, migrated } : 'invalid'
+  } catch { return 'invalid' }
+}
+
+// The real pre-12.2 format has only a standalone audio preference.
+function legacySave(): PlayerSave {
+  const data = newPlayerSave()
+  try {
+    const old: unknown = JSON.parse(localStorage.getItem(legacyAudioKey) ?? 'null')
+    if (object(old) && typeof old.volume === 'number' && Number.isFinite(old.volume) && typeof old.muted === 'boolean')
+      data.settings.audio = { volume: Math.max(0, Math.min(100, old.volume)), muted: old.muted }
+  } catch { /* Invalid legacy settings use defaults. */ }
+  return data
+}
+
+type LoadState = { data: PlayerSave; state: 'ready' | 'new' | 'invalid' | 'future' | 'unavailable'; raw?: string }
+export function readPlayerSave(): LoadState {
+  try {
+    const raw = localStorage.getItem(saveKey)
+    if (raw === null) return { data: legacySave(), state: 'new' }
+    const result = decode(raw)
+    if (typeof result === 'string') return { data: legacySave(), state: result, raw }
+    return { data: result.data, state: 'ready' }
+  } catch { return { data: newPlayerSave(), state: 'unavailable' } }
+}
+
+// Read the latest data before patching a single section; never write an older
+// schema over a newer one. Preserve corrupt bytes before replacing them.
+export function updatePlayerSave(update: (data: PlayerSave) => void): boolean {
+  const current = readPlayerSave()
+  if (current.state === 'future' || current.state === 'unavailable') return false
+  try {
+    update(current.data)
+    if (!validSave(current.data)) return false
+    if (current.state === 'invalid') localStorage.setItem(invalidSaveKey, current.raw!)
+    localStorage.setItem(saveKey, JSON.stringify(current.data))
+    return true
+  } catch { return false }
+}
+
+export function recordMatch(session: Session, status: MatchStatus, score: number | null): boolean {
+  const record: MatchRecord = {
+    id: session.mode === 'competitive' ? `competitive:${session.id}` : `adventure:${session.localId}`,
+    mode: session.mode, classId: session.game.classId, finishedAt: Date.now(),
+    seconds: status.seconds, kills: status.kills, level: status.level, bosses: status.bossesDefeated,
+    survived: status.health > 0, score,
+  }
+  if (status.classId !== record.classId || !validRecord(record)) return false
+  return updatePlayerSave(data => {
+    if (data.history.some(item => item.id === record.id)) return
+    data.history.push(record)
+    const p = data.progress
+    p.matches++; p.victories += Number(record.survived); p.seconds += record.seconds
+    p.kills += record.kills; p.bosses += record.bosses; p.bestLevel = Math.max(p.bestLevel, record.level)
+  })
+}

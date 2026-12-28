@@ -261,3 +261,18 @@ node frontend/test/offline-browser.mjs
 ```
 
 O teste usa um perfil separado do Edge/Chromium, carrega o build com um servidor estático local e o desliga antes de recarregar a página e jogar. Não usa a API de produção. Um primeiro acesso sem arquivos armazenados, bloqueio de service workers ou limpeza de dados do navegador exige uma nova preparação.
+
+## 12. Salvamento local — Marco 12.2
+
+[`playerSave.ts`](frontend/src/services/playerSave.ts) concentra o contrato `PlayerSave` v1 no `localStorage` (`ruby-survivors.player-save`), separado da sessão competitiva, token, pendências e cache offline. O esquema contém:
+
+- `progress`: partidas concluídas, vitórias, segundos, abates, chefes derrotados e maior nível alcançado.
+- `history`: resultados concluídos com ID, modo, classe, data, duração, abates, nível, chefes, sobrevivência e pontuação (nula na aventura; oficial no competitivo).
+- `settings.audio`: volume e silêncio; migra as preferências existentes de `ruby-survivors.audio`, sem apagar a chave legada.
+- `unlocks`: IDs persistentes das duas classes já disponíveis e espaço para futuros desbloqueios; `inventory`: lista inicialmente vazia de IDs e quantidades para uso futuro. Nenhuma regra nova de desbloqueio, equipamento ou progressão foi introduzida.
+
+`matchFlow.ts` registra a aventura ao concluir e o competitivo somente após receber a pontuação oficial; um ID local aleatório diferencia aventuras, e o ID do servidor identifica resultados competitivos. Repetições do mesmo ID não duplicam o histórico nem os contadores. Abandono não gera resultado. A gravação relê o save antes de alterar uma seção e não participa do replay ou da API. `storage.ts` continua a interface de configurações de áudio para a UI. A aplicação inicializa o save e informa falhas de persistência sem impedir o jogo.
+
+A leitura valida a versão, os campos, tipos, números, IDs e duplicatas. Dados inválidos permitem iniciar com valores seguros; antes de sobrescrevê-los, grava a cópia bruta em `ruby-survivors.player-save.invalid` (último save inválido). Se a cópia falhar, o original não é substituído. Versão superior à suportada é preservada e não aceita gravações. O mapa de migrações permite converter versões consecutivas e validar o resultado; v1 é a primeira versão do esquema unificado, com migração real do áudio legado. Falhas de quota ou bloqueio não interrompem o gameplay. O histórico não tem truncamento automático; o espaço disponível depende do navegador. Não há sincronização entre dispositivos, transações entre abas simultâneas, retomada de partida em andamento ou nova tela de histórico. O save local não é prova de pontuação oficial.
+
+Validação: após `npm --prefix frontend run build`, executar `node test/player-save.mjs`, `node test/modules.mjs` e `node test/arena.mjs` dentro de `frontend`, além de `node frontend/test/offline-browser.mjs` e das suítes de regressão da seção 10 na raiz.
