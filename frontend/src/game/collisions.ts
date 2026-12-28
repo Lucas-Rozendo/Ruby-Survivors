@@ -4,13 +4,18 @@ import type { Vector } from './movement'
 
 const enemiesConfig = rules.enemies
 const { shotSpeed } = rules.combat
-const maxEnemyRadius = Math.max(...Object.values(enemiesConfig).map(enemy => enemy.radius))
 
 // The order of pair resolution matters: each displacement affects the next pair.
 export function separateEnemies(state: Survival) {
-  const { enemies, collisionX: x, collisionY: y, collisionRadius: radius, anchored } = state
+  const { enemies } = state
   const size = enemies.length
-  if (size < 2) return
+  if (size > state.collisionX.length) {
+    state.collisionX = new Float64Array(size)
+    state.collisionY = new Float64Array(size)
+    state.collisionRadius = new Float64Array(size)
+    state.anchored = new Uint8Array(size)
+  }
+  const { collisionX: x, collisionY: y, collisionRadius: radius, anchored } = state
   for (let i = 0; i < size; i++) {
     const enemy = enemies[i]
     x[i] = enemy.x
@@ -18,16 +23,13 @@ export function separateEnemies(state: Survival) {
     radius[i] = enemiesConfig[enemy.kind].radius
     anchored[i] = Number(Boolean(enemy.golemCast))
   }
-  // Cheap axis checks skip distant pairs while preserving the ordered contact resolution.
   for (let i = 0; i < size; i++) {
     let px = x[i], py = y[i]
     const r = radius[i]
-    const maxGap = r + maxEnemyRadius
+    // One squared-distance branch avoids two unpredictable axis branches in crowds.
     for (let j = i + 1; j < size; j++) {
       const dx = x[j] - px
-      if (Math.abs(dx) >= maxGap) continue
       const dy = y[j] - py
-      if (Math.abs(dy) >= maxGap) continue
       const gap = r + radius[j]
       const distanceSquared = dx * dx + dy * dy
       if (distanceSquared >= gap * gap) continue

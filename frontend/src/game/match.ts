@@ -1,6 +1,5 @@
 import rules from './rules.json'
 import { buffActive, movementSpeed } from './rareDrops'
-import { cameraView } from './camera'
 import { move } from './movement'
 import type { Vector } from './movement'
 import { createSurvival, elapsedSeconds, updateSurvival } from './survival'
@@ -15,6 +14,7 @@ export type Replay = { ticks: number; commands: Command[]; choices: [number, Cho
 const a = rules.arena
 const dt = 1 / rules.hz
 const min = { x: a.minX, y: a.minY }, max = { x: a.maxX, y: a.maxY }
+const bounds = { min, max }
 
 export { cameraView } from './camera'
 
@@ -27,9 +27,7 @@ const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agili
 export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false) {
   m.tick++
   m.position = move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * dt, min, max)
-  // Keep spawn positions stable. The additional visible strip fits inside spawnPadding.
-  const view = cameraView(m.position.x, m.position.y, a.viewWidth, a.spawnViewHeight)
-  updateSurvival(m.survival, m.position, view, { min, max }, dt)
+  updateSurvival(m.survival, m.position, undefined, bounds, dt)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
 }
 export function choose(m: Match, id: Choice) {

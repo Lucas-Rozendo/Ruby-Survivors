@@ -1,5 +1,6 @@
 import rules from './rules.json'
 import { clamp } from './movement'
+import { cameraView } from './camera'
 import type { Vector } from './movement'
 import { buffActive, emptyBuffs, protectionScale } from './rareDrops'
 import { updateGolemRock } from './golem'
@@ -103,7 +104,11 @@ function hurt(state: Survival, damage: number) {
   state.immunity = survivalConfig.immunity
 }
 
-export function updateSurvival(state: Survival, player: Vector, view: View, bounds: Bounds, dt: number) {
+function spawnView(player: Vector) {
+  return cameraView(player.x, player.y, rules.arena.viewWidth, rules.arena.spawnViewHeight)
+}
+
+export function updateSurvival(state: Survival, player: Vector, view: View | undefined, bounds: Bounds, dt: number) {
   if (state.ended) return
   state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
@@ -111,10 +116,14 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
   const next = waves[state.wave + 1]
   if (next && state.elapsed + 1e-8 >= next.at) state.wave++
   const boss = bossSchedule[state.bossIndex]
-  if (boss && state.elapsed + 1e-8 >= boss.at && spawn(state, view, bounds, boss.kind)) state.bossIndex++
+  if (boss && state.elapsed + 1e-8 >= boss.at) {
+    view ??= spawnView(player)
+    if (spawn(state, view, bounds, boss.kind)) state.bossIndex++
+  }
   const { interval, pool, cap, count } = waves[state.wave]
   const limit = Math.min(cap, survivalConfig.enemyLimit - (bossSchedule.length - state.bossIndex))
   if (state.elapsed >= state.nextSpawn) {
+    view ??= spawnView(player)
     if (state.enemies.length >= limit && state.elapsed >= survivalConfig.repositionAt) {
       // Release spawn slots held by stragglers well outside every viewport.
       const margin = survivalConfig.repositionMargin
@@ -140,10 +149,11 @@ export function updateSurvival(state: Survival, player: Vector, view: View, boun
   updateEnemies(state, player, bounds, dt, hurt)
   separateEnemies(state)
 
-  for (const enemy of state.enemies) {
+  for (let i = 0; i < state.enemies.length; i++) {
+    const enemy = state.enemies[i]
     enemy.x = clamp(enemy.x, bounds.min.x, bounds.max.x)
     enemy.y = clamp(enemy.y, bounds.min.y, bounds.max.y)
-    const { radius } = enemiesConfig[enemy.kind]
+    const radius = state.collisionRadius[i]
     const dx = enemy.x - player.x
     const dy = enemy.y - player.y
     const gap = radius + survivalConfig.radius

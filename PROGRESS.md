@@ -194,3 +194,9 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Validação de esquema, cópia bruta de save inválido antes da recuperação, proteção de versão futura e mapa de migrações consecutivas. Falhas de armazenamento são informadas sem interromper o jogo. Limitações e contrato na seção 12 de ARCHITECTURE.md.
 - Build TypeScript/Vite/replay aprovado. Testes de save, módulos, arena, nove suítes do motor, determinismo (43.892 ticks, também com renderer), sessões e ranking Ruby aprovados. Edge headless confirmou conclusão offline, persistência de histórico e áudio após recarga sem servidor, abandono sem registro adicional e preservação de pendência competitiva. Sem teste em aparelho físico.
 - Sem commit, push ou deploy. Aguardando aprovação.
+
+## Marco 13.1 - Otimização da simulação - 28/12/2026
+
+- Comparação direta de distância ao quadrado em ordem original, buffers reutilizáveis com crescimento sob demanda, raio reaproveitado, limites compartilhados e câmera de spawn sob demanda. Grade descartada por regressão em grupos densos. Sem pool de entidades por identidade dos alvos. Teto de 96 e regras v13 intactos.
+- [Método e resultados](benchmarks/simulation-13.1.md). Estresse pareado com 100/300/500 inimigos, 1.800 ticks conferidos. Com 500, p95 de avanço caiu 35,6% no disperso e 43,9% no concentrado. Variação nas cenas leves e no avanço do Golem entre execuções. Sem inferência sobre FPS.
+- Build, módulos, arena, nove suítes do motor, 43.892 ticks com e sem desenho simulado e duas suítes Ruby aprovados. Alterações locais anteriores do 12.2 preservadas. Sem commit, push ou deploy.
