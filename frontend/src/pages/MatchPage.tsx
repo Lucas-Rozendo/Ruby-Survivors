@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { GameArena } from '../components/GameArena'
+import type { Session } from '../services/matches'
+import { survivalConfig } from '../game/survival'
+import type { MatchStatus } from '../game/combat'
+import { emptyUpgradeRanks, xpForLevel } from '../game/combat'
+import type { GameAudio } from '../game/audio'
+import { classes, specialCost } from '../game/classes'
+import { UpgradeIcon } from '../components/UpgradeIcon'
+import { startingWeapon, weapons } from '../game/weapons'
+import { formatTime } from './PreviewPages'
+import { ActiveBuffs } from '../components/ActiveBuffs'
+import { emptyBuffs } from '../game/rareDrops'
+import { PauseInventory } from '../components/PauseInventory'
+
+export function MatchPage({ session, player, finish, home, audio, audioControls }: {
+  session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void
+  audio: GameAudio; audioControls: ReactNode
+}) {
+  const [status, setStatus] = useState<MatchStatus>({
+    health: classes[session.classId].health, maxHealth: classes[session.classId].health, seconds: 0,
+    ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
+    bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
+    classId: session.classId, specialCharge: 0, weapon: startingWeapon(session.classId),
+    upgradeRanks: emptyUpgradeRanks(), buffs: emptyBuffs(),
+  })
+  const screen = useRef<HTMLElement>(null)
+  const pauseDialog = useRef<HTMLDialogElement>(null)
+  const [pauseMenu, setPauseMenu] = useState<'inventory' | 'exit' | null>(null)
+  const choosing = status.offers.length > 0
+
+  useEffect(() => {
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape' || event.repeat || pauseMenu || choosing || event.defaultPrevented) return
+      event.preventDefault()
+      setPauseMenu('inventory')
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [pauseMenu, choosing])
+
+  useLayoutEffect(() => {
+    const dialog = pauseDialog.current
+    if (!dialog) return
+    if (pauseMenu) {
+      if (!dialog.open) dialog.showModal()
+      dialog.querySelector<HTMLButtonElement>('[data-default]')?.focus()
+    } else if (dialog.open) dialog.close()
+  }, [pauseMenu])
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState('')
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === screen.current)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+
+  async function toggleFullscreen() {
+    const arena = screen.current
+    if (!arena) return
+    setFullscreenError('')
+    try {
+      if (document.fullscreenElement === arena) await document.exitFullscreen()
+      else await arena.requestFullscreen()
+    } catch {
+      setFullscreenError('O navegador não permitiu mudar para tela cheia.')
+    }
+  }
+
+  const update = useCallback((next: MatchStatus) => {
+    if (next.ended) finish(next)
+    else setStatus(next)
+  }, [finish])
+
+  return (
+    <section ref={screen} className="screen match-screen" aria-labelledby="match-title"
+      onPointerUpCapture={() => audio.unlock()} onKeyDownCapture={event => { if (!event.repeat) audio.unlock() }}>
+      <div className="screen-top">
+        <h1 id="match-title">Arena</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
+        {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
+          aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
+        <button type="button" disabled={choosing} onClick={() => setPauseMenu('inventory')}>Pausar</button>
+        {fullscreenError && <span className="fullscreen-feedback" role="status">{fullscreenError}</span>}
+      </div>
+      <div className="hud" aria-label="Indicadores da partida">
+        <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>
+          <meter id="life" min={0} max={status.maxHealth} value={status.health} /></div>
+        <dl className="match-time"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
+        <div><label htmlFor="xp">XP <strong>{status.xp}/{status.xpNeeded}</strong></label>
+          <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
+        <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
+        <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
+          <label htmlFor="special-charge"><span className="special-label">
+            <UpgradeIcon id={session.classId === 'knight' ? 'arc' : 'energy'} />{classes[session.classId].special}</span>
+            <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
+          <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
+        </div>
+        <ActiveBuffs buffs={status.buffs} />
+      </div>
+      <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
+        manualPause={pauseMenu !== null}
+        weapon={status.weapon} upgradeRanks={status.upgradeRanks}
+        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
+      <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
+        onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
+        {pauseMenu === 'exit' ? <>
+          <h2 id="pause-title">Voltar ao menu?</h2>
+          <p>O progresso desta partida será perdido.</p>
+          <div className="actions">
+            <button type="button" data-default onClick={() => setPauseMenu('inventory')}>Cancelar</button>
+            <button type="button" className="primary" onClick={home}>Sair da partida</button>
+          </div>
+        </> : pauseMenu === 'inventory' ? <>
+          <h2 id="pause-title">Jogo pausado</h2>
+          <PauseInventory status={status} choices={session.replay.choices} />
+          <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>
+          <div className="actions">
+            <button type="button" data-default className="primary" onClick={() => setPauseMenu(null)}>Continuar partida</button>
+            <button type="button" onClick={() => setPauseMenu('exit')}>Voltar ao menu</button>
+          </div>
+        </> : null}
+      </dialog>
+    </section>
+  )
+}

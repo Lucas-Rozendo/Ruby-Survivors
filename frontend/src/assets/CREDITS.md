@@ -1,8 +1,25 @@
 # Créditos de arte
 
+- `ruby-mark.png`: ícone original em pixel art criado para o Ruby Survivors. Usado na aba do navegador e na interface.
+
+## Marco 9.6
+
+- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 10 linhas, células de 96 × 96 px. A última linha inclui seis poses do Ruby Golem criadas no Marco 9.6.4. O projeto pode usar e adaptar a folha e seu código-fonte.
+- `crypt-upgrades.png`: relíquias originais geradas com OpenAI ImageGen para Ruby Survivors, selecionadas e preparadas para o atlas RGBA de 4 × 4. Inclui ícones reutilizados no HUD e variações de cor para reservas. O projeto pode usar e adaptar as imagens.
+- Cenário da cripta, arma e efeitos: arte original desenhada para o jogo. As imagens do usuário e Death Must Die serviram de referência para a direção artística. Nenhuma imagem de referência ou sprite de terceiros foi incorporado.
+
+## Arte de versões anteriores
+
 - `ruby-mage.png`: pixel art original criada para Ruby Survivors no Marco 3. A folha tem seis quadros de 48 × 48 px, com dois de repouso e quatro de caminhada. O espelhamento horizontal acontece no Canvas.
 - Cenário `src/game/paintArena.ts`: arte procedural original do projeto, adaptada a partir da cripta do Marco 2.
-- Ruby Slime, Shadow Bat e Skeleton Guardian: sprites em pixel art originais do Marco 4, com dois quadros desenhados em Canvas em `src/game/enemySprites.ts`.
-- Ícones de melhorias: pixel art original desenhada em Canvas em `src/components/UpgradeIcon.tsx`, com composição dos cards inspirada na referência fornecida para o Marco 5.
-- Crimson Cultist e Ruby Golem: pixel art original do Marco 6 em `src/game/enemySprites.ts`.
+- Ruby Slime, Shadow Bat e Skeleton Guardian: pixel art original do Marco 4. Crimson Cultist e Ruby Golem: pixel art original do Marco 6.
+- Ícones de melhorias: pixel art original dos Marcos 5 e 9.5.
 - O projeto pode usar e adaptar esses recursos. Nenhum sprite de terceiros foi incorporado.
+
+- Crimson Knight: sprites e espada originais desenhados em Canvas no Marco 9.4.
+
+- `rare-crystals.png`: folha original de pixel art de Ruby Survivors, com quatro cristais de 16 × 16 px criados para o Marco 10.4. Uso e adaptação pelo projeto.
+
+## Efeitos sonoros
+
+Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.

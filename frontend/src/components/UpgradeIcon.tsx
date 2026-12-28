@@ -1,29 +1,15 @@
-import { useEffect, useRef } from 'react'
-import { upgrades } from '../game/combat'
-import type { Upgrade } from '../game/combat'
+import sheetUrl from '../assets/crypt-upgrades.png'
 
-const art: Record<Upgrade, string[]> = {
-  power: ['.........O', '........O+', '.......O+O', '......O+O.', '.....O+O..', '....O+O...', '..O.OO....', '...OO.O...', '..+O.O....', '.OO.......'],
-  boots: ['..........', '....OOO...', '....O+O..+', '....OOO.+.', '...O#O.+..', '...O#O....', '..O##O....', '.O###O....', 'O+++OO....', '.OOOO.....'],
-  cast: ['.....OO...', '....O+O...', '...O+O....', '..O+OOOO..', '.O++++O...', '..OO+O....', '...O+O....', '..O+O.....', '..OO......', '..O.......'],
-  vitality: ['.OO...OO..', 'O++O.O++O.', 'O+#OO#++O.', 'O#######O.', '.O#####+O.', '..O###+O..', '...O#+O...', '....OO....'],
-  regen: ['....OOO...', '....O+O...', '....O+O...', '.OOOO+OOO.', '.O++++++O.', '.OOOO+OOO.', '....O+O...', '....O+O...', '....OOO...'],
-  magnet: ['..OO..OO..', '..O+..+O..', '..O+..+O..', '..O#..#O..', '..O#..#O..', '..O#..#O..', '..O####O..', '...O##O...', '....OO....'],
-  double: ['..........', '....O....O', '...O+O..O+', 'OOO+#O.O+O', '...O+O..O+', '....O....O', '..O.......', '.O+O......', 'O+#O......', '.O+O......'],
-  orbit: ['....OO....', '...O++O...', '...O+#O...', '..O+##+O..', '.O.O##O.O.', 'O+O.OO.O+O', '.O......O.', '..OO..OO..', '....OO....'],
+const tiles = {
+  power: 0, boots: 1, cast: 2, vitality: 3, regen: 4, magnet: 5, double: 6, range: 7,
+  orbit: 8, crit: 9, critPower: 10, armor: 11, leech: 12, energy: 13, pierce: 14, arc: 15,
+  mend: 4, surge: 13, ward: 11,
 }
 
-export function UpgradeIcon({ id }: { id: Upgrade }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const context = canvas.current?.getContext('2d')
-    if (!context) return
-    context.clearRect(0, 0, 12, 12)
-    art[id].forEach((row, y) => [...row].forEach((pixel, x) => {
-      if (pixel === '.') return
-      context.fillStyle = pixel === '+' ? '#fff1dc' : pixel === '#' ? upgrades[id].color : '#38284d'
-      context.fillRect(x + 1, y + 1, 1, 1)
-    }))
-  }, [id])
-  return <canvas ref={canvas} width={12} height={12} aria-hidden="true" />
+export function UpgradeIcon({ id }: { id: keyof typeof tiles }) {
+  const tile = tiles[id]
+  return <span aria-hidden="true" className="relic-art" data-relic={id} style={{
+    backgroundImage: `url(${sheetUrl})`,
+    backgroundPosition: `${tile % 4 / 3 * 100}% ${Math.floor(tile / 4) / 3 * 100}%`,
+  }} />
 }

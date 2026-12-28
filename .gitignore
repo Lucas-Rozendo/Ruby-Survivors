@@ -13,4 +13,7 @@ Thumbs.db
 /outputs/
 /work/
 /*.zip
+*.tsbuildinfo
+ranking.csv
+ruby-survivors-ranking-*.csv
 

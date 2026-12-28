@@ -1,13 +1,30 @@
 # Ruby Survivors — progresso
 
 ## Objetivo
-Desenvolver um survivor 2D top-down para competição acadêmica, inspirado em Vampire Survivors e Brotato, com partidas de até 3 minutos, ataques automáticos, hordas, XP, níveis, upgrades, chefões, pontuação, ranking global e painel para apresentação. Suporte a desktop e celular; pixel art refinado dark fantasy com cristais Ruby, conforme referências anexadas.
+Desenvolver um survivor 2D para competição acadêmica, com hordas, melhorias, chefões, ranking global competitivo e painel para apresentação. Priorizar desktop e manter suporte completo a smartphones.
 
 ## Stack
 React + TypeScript + Vite e Canvas 2D; Ruby + Sinatra com arrays e hashes temporários; Docker e Render em deploy único. Sem banco de dados e sem Ruby WASM.
 
 ## Estado atual
-Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória, exibido em painel responsivo com atualização automática.
+Marco 9 implementado. Arena e HUD responsivos, joystick de oito direções, efeitos sonoros originais e ajustes de renderização. Validação em smartphones físicos pendente.
+Submarco 9.1 implementado: desbloqueio do áudio por interação, volume/mute persistentes, teclado global, pausa por perda de foco e tela cheia opcional.
+Submarco 9.2 implementado: arena de 1536 × 736, câmera com 30% a mais de área máxima, 480 s de gameplay e ondas progressivas até o chefão final.
+Submarco 9.3 implementado: combate manual com mouse ou joystick de mira, alcance limitado e replay com direção e estado do disparo.
+Submarco 9.4 implementado: seleção de Ruby Mage e Crimson Knight, ataques de longo e curto alcance, especiais carregados por abates e classe vinculada ao resultado oficial.
+Submarco 9.5 implementado: XP mais lento, melhorias por classe e modal com navegação por teclado e ícones pixel art próprios.
+Submarco 9.6 implementado: cripta reformulada, sprites PNG animados e relíquias ilustradas no modal de melhorias.
+Submarco 9.6.1 implementado: progressão contínua, curva avançada e novos patamares de upgrades.
+Submarco 9.6.2 implementado: seis armas, escolha permanente no nível 10 e evoluções nos níveis 20 e 30.
+Submarco 9.6.3 implementado: especiais reforçados, efeitos de impacto e tremor de câmera opcional.
+Submarco 9.6.4 implementado: Ruby Golem com três ataques telegrafados e fase de fúria.
+Submarco 9.7 implementado: revisão competitiva, testes de integração e ajustes no início de partidas e no polling.
+
+## Planejamento antes do Marco 10
+- Sete submarcos (9.1 a 9.7) foram reservados. O escopo individual será definido pelo usuário antes de cada implementação.
+- Gameplay planejado: até 480 segundos (8 minutos) por partida, dificuldade progressiva elevada, combate manual e direcional, classes Ruby Mage e Crimson Knight, especiais carregados por eliminações e XP mais lento e estratégico.
+- Arte: Death Must Die como referência principal e imagens do usuário como orientação. Pixel art refinado, dark fantasy, personagens detalhados, cenários ricos, perspectiva top-down levemente inclinada e animações de combate fluidas. Identidade própria, sem cópia de assets protegidos.
+- Manter o ranking global competitivo, a compatibilidade TypeScript/Ruby e as funcionalidades existentes. Registrar testes relevantes após cada submarco.
 
 ## Marcos
 | Marco | Escopo | Status |
@@ -20,7 +37,24 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 | 6 | Ondas, chefões e conteúdo | Concluído |
 | 7 | Backend, partidas e pontuação oficial | Concluído |
 | 8 | Ranking e competição | Concluído |
-| 9 | A definir pelo usuário | Não iniciado |
+| 9 | Polimento e responsividade | Implementado, validação física pendente |
+| 9.1 | Correções de áudio, foco e controles | Implementado |
+| 9.2 | Mapa, câmera e dificuldade | Implementado |
+| 9.3 | Combate manual e controles | Implementado |
+| 9.4 | Classes e ataques especiais | Implementado |
+| 9.5 | Progressão e upgrades | Implementado |
+| 9.6 | Reformulação artística, sprites, cenário e animações | Implementado |
+| 9.6.1 | Progressão avançada | Implementado |
+| 9.6.2 | Armas e evoluções permanentes | Implementado |
+| 9.6.3 | Ataques especiais e sensação de poder | Implementado |
+| 9.6.4 | Ruby Golem avançado | Implementado |
+| 9.7 | Revisão competitiva e integração final | Implementado, testes físicos pendentes |
+| 9.9 | Ajustes finais pré-publicação | Implementado |
+| 10 | Publicação e finalização | Preparado localmente |
+| 10.1 | Otimização de desempenho e concorrência | Validado localmente |
+| 10.2 | Menu de pausa e inventário | Publicado |
+| 10.3 | Preservação dos buffs nas evoluções | Validado localmente |
+| 10.4 | Drops especiais e buffs temporários | Validado localmente |
 | 10 | A definir pelo usuário | Não iniciado |
 
 ## Validações e pendências
@@ -38,7 +72,69 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 - Marco 7: build e replays compartilhados de morte (79 s) e vitória (180 s) passaram em Node, incluindo rejeição de ticks e escolhas inconsistentes. A suíte HTTP cobre fórmula, expiração, sessão desconhecida, adulteração e duplicatas; execução pendente por ausência de Ruby/Bundler no ambiente.
 - Limite: Ruby reproduz movimento e sorteios e calcula os pontos; o combate usa o motor TypeScript no servidor. O replay não distingue comandos humanos de automação nem comprova a duração individual das pausas.
 - Marco 8: ranking e limite de requisições protegidos por Mutex; testes cobrem concorrência, pontuação decrescente, desempates, melhor resultado por token, CSV seguro, exportação e reinício administrativos. Polling de 5 s é cancelado ao desmontar a tela.
+- Marco 9: build TypeScript/Vite e replays de morte e vitória passaram. As suítes Ruby de sessões e ranking passaram. Rack confirmou a página, os assets e o endpoint de saúde.
+- Marco 9: teste com APIs do navegador simuladas cobriu joystick (zona neutra, oito direções, multitoque, cancelamento e perda de captura), teclado (soltura e perda de foco), volume/mute, redimensionamento do Canvas, level up automático, suspensão e descarte de listeners, temporizadores e renderização. O navegador headless não ficou acessível neste ambiente.
+- Marco 9: testar em Chrome Android e Safari iOS físicos. Conferir retrato/paisagem, áreas seguras e barra do navegador, gesto de arrastar para fora do joystick, multitoque, pinch/scroll e retorno após trocar de app ou bloquear a tela. Testar volume, mute e retomada do som, e avaliar FPS e memória durante hordas e partidas consecutivas em aparelho de entrada.
+- Marco 9.1: sons sintetizados, sem arquivos externos. O fluxo anterior descartava efeitos com o AudioContext suspenso e usava ganho baixo. O teste simulado cobriu nova tentativa após rejeição, limite do mix, volume/mute e os sete efeitos. Validou também campos, teclas presas, cancelamento de toque e pausa do cronômetro de level up. Build, replays e teste Ruby de sessões passaram.
+- Marco 9.1: Edge headless mediu sinal Web Audio (pico 0,080), silêncio em mute e retorno do som. Confirmou persistência após recarregar, teclado fora do Canvas e pausa/retomada ao trocar de aba. A tela cheia nativa foi recusada no headless; mensagem de recusa e alternância de estado foram verificadas. Validar tela cheia em janela visível e saída de áudio nos aparelhos físicos.
+- Marco 9.1: o relógio do gameplay pausa ao sair da janela ou aba; o prazo de expiração do servidor continua correndo.
+- Marco 9.2: regras compartilhadas incluem ondas, limites, 28.800 ticks e sessão de 692 s. Spawn determinístico fora da maior câmera, até 96 inimigos e 48 projéteis hostis. Cultistas sinalizam o disparo, elites entram aos 180 s e o chefão final aos 420 s. O solo reutiliza a arte existente e fica pronto para detalhamento no 9.6. Referência de enquadramento: [Death Must Die](https://store.steampowered.com/app/2334730/Death_Must_Die/).
+- Marco 9.2: Edge renderizou a arena em 1600 × 900 e 390 × 844 sem distorção. Testes cobriram câmera, spawn nos limites, todas as fases, esquiva e encerramento em 08:00. Simulação local: 0,44 ms/tick no cenário com pico de 96 inimigos. Uma de 15 rotas-sementes automatizadas chegou ao fim sem invulnerabilidade. Falta playtest humano e medição de FPS em aparelhos físicos.
+- Marco 9.3: mouse e toque usam 64 direções, mesmas regras de cooldown e mesmo alcance. Sem mira automática. Projéteis acertam o primeiro alvo cruzado e expiram por alcance, tempo ou borda. O móvel tem dois joysticks, botão de ataque com última mira e espaço para o especial. Ruby valida formato, direção e disparo; o motor determinístico reproduz o combate.
+- Marco 9.3: build, mira/câmera, alcance, colisão, cooldown e regressão de balanceamento passaram. Edge confirmou WASD com mouse e multitouch em 390 × 844, incluindo botão e cancelamento. Ruby validou os replays de morte e de vitória aos 08:00 (20 HP), e rejeitou disparos e miras inválidos e um replay com a direção adulterada. Falta testar os controles em aparelhos físicos.
+- Marco 9.4: Ruby Storm espalha 12 projéteis, com até um acerto por alvo; Crimson Whirlwind cobre um círculo. Abates carregam 1 ponto (elite: 3, chefe: 5), com 25 para ativar. Os especiais não geram a própria carga. O cavaleiro tem 140 HP e golpe em arco com preparação e recuperação. Projéteis extras são exclusivos do mago; alcance melhora a arma de cada classe.
+- Marco 9.4: build, hitboxes, carga, upgrades, replays de ambas as classes, partida de 08:00 e ranking/CSV passaram. Edge validou retratos, seleção, HUD, Espaço sem repetição e botão por toque. Na amostra roteirizada sem movimento, mago e cavaleiro sobreviveram 85 s e 87 s; em rotas móveis o mago completou 480 s e o cavaleiro chegou a 469 s. Falta playtest humano de balanceamento e toque em aparelhos físicos.
+- Marco 9.5: inimigos comuns têm 60% de chance de soltar XP. Elites e chefões continuam com drops garantidos. Curva crescente e sorteio compartilhado por classe, com três escolhas distintas, limites de nível e recompensas de reserva.
+- Marco 9.5: build, progressão, efeitos, limites, níveis consecutivos, replays TypeScript e validação HTTP Ruby passaram. No Edge a 390 × 844, o modal passou com WASD, setas, Enter, foco e toque emulado. Uma rota automatizada completou 08:00 no nível 6. Pendentes playtest humano do ritmo de XP e toque em Android/iOS físicos.
+- Marco 9.6: cripta com caminhos de lajes, ruínas, vegetação e cristais, cenário pré-renderizado e sprites PNG originais. Golem de 96 × 96 px por quadro com quatro passadas distintas, preparação, impacto e queda. Relíquias ilustradas nos cards e no especial. Arena, câmera, hitboxes e regras competitivas preservadas.
+- Marco 9.6: build, progressão, replay TypeScript e validação HTTP Ruby passaram. Partida real abriu no Edge a 1366 × 820. Capturas de cenário, golem e inimigos em cena de teste e cards em desktop e 390 × 844 foram inspecionadas. Desempenho em aparelhos físicos e leitura visual em uma partida completa com hordas continuam pendentes.
+- Marco 9.6.1: XP inicial preservado e curva avançada com custos de 44, 72 e 117 XP nos níveis 20, 30 e 40. Cinco upgrades recebem patamares adicionais a partir do 21. Regeneração, roubo de vida, armadura e velocidades mantêm seus tetos. Recompensas de reserva continuam disponíveis. Marcos de evolução de armas registrados em 10, 20 e 30.
+- Marco 9.6.1: regras v6 compartilhadas pelo frontend e backend. O Ruby calcula o limite de escolhas e o prazo de sessão pelo teto de XP das ondas (53 escolhas, 964 s com pausas e margem), valida progressão contra o replay e pontua níveis acima de 20. Permanecem 480 s de gameplay e as mesmas ondas.
+- Marco 9.6.1: build, combate, classes, balanceamento, replays e sessões Ruby passaram. Testes controlados cobriram níveis acima de 30 e paridade das curvas e sorteios. Edge confirmou 21–23 com setas/Enter, mouse e toque emulado. Pendente avaliar o ritmo avançado em partidas humanas.
+- Marco 9.6.2: escolha definitiva entre três armas da classe no nível 10 e evoluções de impacto, alcance ou cadência nos níveis 20 e 30. A escolha ocupa o upgrade do nível. Armas têm sprites, efeitos e hitboxes próprios. O cajado pode alcançar seis projéteis em leque; melhorias incompatíveis ficam inativas e saem do sorteio. Regras v7 e escolhas de armas no replay, com pontuação oficial no Ruby.
+- Marco 9.6.2: build, combate, classes, progressão, replays e sessões Ruby passaram. Testes controlados cobriram as seis armas, os três marcos, alcance, cadência, compatibilidade e limite de projéteis. O Edge executou as seis animações e confirmou seleção por teclado, mouse e toque emulado a 390 × 844. Pendente playtest humano de equilíbrio e toque em Android/iOS físicos.
+- Marco 9.6.3: Ruby Storm dispara 24 estilhaços com perfuração por projétil e alcance de 320. Crimson Whirlwind aplica três pulsos com alcance crescente e repulsão de inimigos comuns. Elites e chefes têm resistência própria, inclusive a sobreposições da Tempestade. Abates do especial não recarregam a habilidade. Regras v8, sem alteração das ondas ou dos 480 s.
+- Marco 9.6.3: build e testes de combate, classes, armas, progressão e ondas passaram. Na horda controlada com 94 alvos e build avançada, cada especial eliminou 92 comuns sem gerar carga. Elite e chefe sobreviveram. Capturas no Edge orientaram a redução de números de dano e partículas sobre os golpes. Teclado, toque emulado, reprodução de sons e tremor opcional de até 3 px verificados. Pendente playtest humano e validação de áudio e toque em aparelho físico.
+- Marco 9.6.3: replays atualizados para as regras v8, incluindo uma vitória do cavaleiro aos 480 s. TypeScript e API Ruby reproduziram os resultados. A API validou expiração, pontuação oficial e rejeição de replays adulterados e duplicados.
+- Marco 9.6.4: impacto sísmico, erupção à distância e rocha com trajetória aérea e dano na aterrissagem. A IA determinística alterna ataques conforme alcance e intervalo. Aos 30% de vida, a fúria acelera o Golem em 19%, encurta o intervalo em 22% e pode marcar uma segunda erupção. Seis poses novas preservam o atlas original. Ondas e duração de 480 s preservadas.
+- Marco 9.6.4: as seis armas venceram o chefe em testes controlados. Avisos, dano e esquiva validados com ambas as classes a 48–505 px. Build, replays v9 e API Ruby passaram. O replay de 480 s passou pelos três tipos de ataque. Capturas no Edge verificaram poses e efeitos em desktop e tela móvel emulada, com Web Audio ativo. Pendente playtest humano com hordas em aparelhos físicos.
+- Marco 9.7: token de jogador compatível com HTTP em rede local, comparação de regras tolerante à ordem de campos JSON fora das tabelas de sorteio, API sem cache e limites de 1 KiB para abertura e 768 KiB para replay. Limpeza de janelas vencidas e limites por IP de 720 leituras e 120 escritas por minuto para rede compartilhada. As regras mantêm 28.800 ticks, até 19 escolhas e 692 s de sessão.
+- Marco 9.7: 12 simulações roteirizadas sem invulnerabilidade, com uma chegada aos 480 s pelo Mage e duas pelo Knight após aproximar para atacar. Pontuação de 2.630 a 18.000; a última fase elevou a pressão e causou mortes nas duas classes. A amostra não justificou reajustar atributos antes do playtest humano.
+- Marco 9.7: build e testes de combate, classes, progressão, limites, replay, sessões, ranking concorrente, desempates e CSV passaram. Edge confirmou abertura das duas classes, áudio Web Audio, mouse, movimento fora do Canvas, navegação por setas e Enter, perda de foco, retomada, partidas consecutivas, encerramento do loop, polling, joysticks duplos e especial por toque. Comparação de capturas com 96 inimigos manteve silhuetas e aviso do golem legíveis. Referência local de 59–60 FPS em desktop e tela móvel emulada, em amostras curtas.
+- Marco 9.7: pendentes playtest humano com ambas as classes, teste concorrente na rede da competição, FPS sustentado, memória, áudio audível e toque em Android/iOS físicos.
+- Marco 9.9: armas retocadas em pixel art, feixe e projéteis alinhados ao cajado e golpes alinhados à altura e à animação da lâmina. Campo vertical máximo de 283 para 303, com largura máxima e região de spawn preservadas.
+- Marco 9.9: Pacto de Sangue cura 0,65% da vida máxima por nível por abate, com intervalo compartilhado de 0,65 s. A cura por contato continua ausente. Regras v10 e fixtures atualizadas, incluindo vitória roteirizada do cavaleiro aos 480 s.
+- Marco 9.9: build, testes das seis armas, cura, combate, especiais, progressão, ondas, Golem, replays e API Ruby passaram. Edge confirmou o campo vertical de 303 e o alinhamento do feixe em desktop e da lança em tela móvel emulada. Pendente playtest humano de equilíbrio.
+- Marco 10: Dockerfile multi-stage com build Vite, motor de replay Node e Sinatra/Puma em um único processo com até cinco threads. Lock de gems portável e contexto sem credenciais. README com publicação, configuração do Render e preparação da rodada.
+- Marco 10: build, oito suítes da simulação e testes Ruby passaram, incluindo replay de vitória aos 480 s, concorrência e CSV. Smoke local em modo produção confirmou fallback da SPA, assets, 12 leituras simultâneas, exportação autenticada e dois ciclos de polling no Edge. Docker indisponível neste ambiente. Pendentes build da imagem, deploy autorizado e ensaio na rede da competição.
+- Acabamento visual pré-deploy: favicon original de rubi, abertura com sprites do Golem e das classes na cripta, e identidade compartilhada entre menu, ranking, resultados e ajuda. Build e navegação no Edge verificados em 1366 e 390 px.
+- Marco 10.1: arena e atlas de relíquias sob demanda, gzip para texto, cache imutável de assets com hash e polling do ranking suspenso em abas ocultas. JS inicial de 301,72 para 260,79 kB (gzip de 99,48 para 84,38 kB). Atlas de 238,79 kB retirado do carregamento inicial, sem alterar a arte ou o áudio sintetizado.
+- Marco 10.1: fila de 64 registros e 16 MiB, um validador Node reutilizável e um processo Puma com até cinco threads. Separação de inimigos usa buffers reutilizáveis na mesma ordem determinística. Ruby calcula a pontuação e guarda o recibo para reenvio, sem duplicar o ranking.
+- Marco 10.1: carga local via `node backend/test/load.cjs`, sem tráfego de produção. Todos os jogadores usaram um replay legítimo de 480 s e finalizaram em rajada. Antes, apenas um por rodada foi aceito. Os demais receberam 503.
+
+| Jogadores | Aceitos antes → depois | p95 acesso inicial antes → depois | p95 entrada na fila | p95 recibo depois |
+| --- | --- | --- | --- | --- |
+| 10 | 1 → 10 | 213 → 246 ms | 142 ms | 16,5 s |
+| 30 | 1 → 30 | 1.048 → 566 ms | 303 ms | 45,4 s |
+| 50 | 1 → 50 | 1.325 → 909 ms | 300 ms | 73,0 s |
+
+- Marco 10.1: na rodada de 50, mediana da validação de 21,44 s para 1,47 s e do trace Ruby de 90 para 30 ms. A rodada depois usou 9,1 s de CPU Ruby e 72,8 s de CPU Node, com picos amostrados de 62,2 e 123,3 MiB, respectivamente. Build, oito suítes da simulação, testes Ruby, idempotência e CSV passaram. As cotas Free, Starter e Standard não foram simuladas neste Windows sem Docker. Standard recomendado para 50 como margem de operação, sujeito a ensaio autorizado no plano escolhido. O Free hiberna após inatividade e perde o placar em memória quando o processo é reiniciado. [Render](https://render.com/docs/free)
+- Marco 10.1: Rack confirmou gzip e cache imutável para JavaScript e revalidação do HTML. Edge confirmou que a abertura não solicita o módulo de arena ou as relíquias e que um resultado salvo pode ser recuperado após recarregar a aba.
+- Marco 10.1, ajuste adicional: a simulação estabiliza a estrutura dos inimigos e descarta pares distantes antes de resolver contato. Os três replays mantiveram posições, vida e inimigos idênticos nos checkpoints. Mediana do replay de 480 s em processo Node de 1,27 s para 0,56 s. A consulta de resultado mostra partidas à frente e usa intervalos adaptativos de 1 a 3 s.
+- Marco 10.1, novo ensaio local de 30 finalizações simultâneas de 480 s: 30/30 aceitas, posição de fila monotônica, p95 de recibo de 45,4 para 23,8 s e mediana do validador de 1,47 para 0,77 s. CPU amostrada de 3,7 s Ruby e 20,5 s Node, com picos de RAM de 58,8 e 89,5 MiB. No Edge, a tela mostrou a fila, a validação e a confirmação. Build e testes Ruby/TypeScript passaram. O tempo e a estabilidade do Render Free seguem pendentes de ensaio autorizado.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.
+- Poção de vida: 4% de chance por abate de inimigos que não são chefes, cura 15% da vida máxima, dura 18 s no chão e há até duas na arena. Sorteio determinístico separado do XP. Regras v11.
+- Marco 10.2: pausa por ESC ou HUD congela ticks e efeitos. Inventário mostra classe, arma, evoluções, atributos efetivos e melhorias adquiridas a partir das escolhas do replay. A saída exige confirmação. A pausa não estende o prazo da sessão nem o tempo de escolha de melhorias. Build e replay passaram. Edge confirmou pausa com melhoria adquirida, tick congelado durante a confirmação, cancelamento, retomada e saída pelo botão.
+- Marco 10.3: perda parcial confirmada. As melhorias gerais já eram preservadas, mas Double Shot, Ponta Perfurante e Meia-Lua Rubra podiam perder efeito ao trocar de arma. Por nível adquirido, Double Shot dá +1 px lateral ao Crimson Ray ou +2 px ao raio base do Cataclysm. Ponta Perfurante dá +5% de alcance base a ambos. Meia-Lua Rubra dá +1 px lateral à Ruby Spear. O nível original permanece e a conversão é calculada uma vez a partir dele. Regras v12.
+- Marco 10.3: modal e inventário exibem conversões e atributos efetivos. Build, oito suítes do motor, sessões e ranking Ruby passaram. Testes comparam as seis armas nos níveis 10, 20 e 30 e as 54 combinações de caminhos, verificam dano crítico e novas áreas de acerto. Renderização local dos componentes conferida. Replays de referência e pontuação oficial preservados. Pendente playtest humano das conversões.
+- Marco 10.4: cura de 4% preservada. Cristais raros para abates de não chefes, com sorteio independente e no máximo um cristal raro por abate. Fúria (0,5%, +50% de dano por 15 s), Agilidade (0,5%, +30% de movimento e cadência por 15 s), Proteção (0,3%, −50% do dano após armadura por 10 s) e Energia (0,5%, +40% da barra). Até dois cristais raros no chão por 20 s. Buff igual renova a duração. Arte original, HUD e inventário com contagem regressiva.
+- Marco 10.4: regras v13. Replay do servidor recalcula loot e buffs, e Ruby usa as transições de Agilidade desse replay para verificar a posição. Build, nove suítes do motor e validação Ruby passaram, incluindo replay com Agilidade, rejeição de adulterações e limite de 480 s. Pausa, retomada e expiração verificadas no loop da arena com relógio controlado. Render de HUD e inventário conferido. Ensaio local com 96 inimigos e 254 coletáveis teve média de 0,119 ms por tick de simulação. Pendente teste visual interativo em navegador e playtest de equilíbrio.
+
+## Evolução comercial — preparação em 26/12/2026
+
+- Criada a branch local `commercial` a partir de `main` (6fad284). Mantidas as alterações locais preexistentes, inclusive as já preparadas para commit.
+- Regras comerciais acrescentadas ao AGENTS.md. GDD.md ausente. Conferidos a branch ativa e o conteúdo anterior dos dois documentos. Sem alterações no jogo ou testes de execução nesta etapa documental.
+- Aguardando o primeiro marco comercial. Nenhum marco iniciado.
 
 ## Marco 11.0 — Game Design Document · 26/12/2026
 
@@ -46,3 +142,19 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 - Proposta para avaliação — aventura de 8 minutos no Claustro das Marcas, Ressonância Rubi entre dois impactos manuais, quatro especializações e três talismãs. Competitivo v13 preservado. Vila, modo infinito e Steam ficam fora da demo.
 - Conferidos estrutura e tabelas do GDD, classes, armas, frequência, duração, limite de inimigos, custo do especial e horários dos chefes contra rules.json. Sem mudanças de código ou assets. Build e suítes do jogo não executados nesta etapa documental.
 - Pendente revisão do design e autorização do próximo marco. Nenhuma mecânica implementada.
+
+## Marco 11.1 — Auditoria arquitetural · 26/12/2026
+
+- Três agentes revisaram arquitetura, modularidade, dependências, motor e renderização. ARCHITECTURE.md reúne os fluxos, as evidências, as recomendações e o plano incremental. Sem alterações de código.
+- A cópia de trabalho usa regras v13, enquanto dfcb138 contém v1. Recomenda-se verificar uma base v13 reproduzível e isolar a aventura do competitivo. Manter Ruby e Canvas 2D. Condicionar um experimento com PixiJS/WebGL a medições gráficas.
+- Os 10 artefatos de replay conferem com a compilação em memória. Passaram nove suítes Node e duas Ruby. Quatro replays repetidos cinco vezes produziram 20 comparações idênticas. Ensaio de simulação com pico de 96 inimigos e 254 coletáveis registrou 0,148 ms/tick em média. Mediana de 537 ms para reproduzir 480 s no Node local, sem fila.
+- Sem build completo da interface, Docker, perfil gráfico ou novo ensaio de carga. Aguardando aprovação para o próximo marco.
+
+## Marco 11.1.1 — Consolidação da versão · 26/12/2026
+
+- A main do GitHub em a59b8ef contém os 21 commits acadêmicos após 6fad284. A referência origin/main desta máquina estava desatualizada. O HEAD comercial dfcb138 acrescenta apenas documentação à base v1.
+- A v13 da pasta local corresponde à main remota nos 68 arquivos técnicos alterados e na remoção de enemySprites.ts. Preservar GDD.md, ARCHITECTURE.md e os acréscimos de AGENTS.md e PROGRESS.md.
+- Na primeira tentativa, nove suítes Node e quatro replays passaram em cópia isolada com o mesmo conteúdo do motor local. Na retomada, os 21 commits foram verificados e origin/main foi sincronizada em a59b8ef. A main local permaneceu intacta.
+- Integração preparada na árvore separada .rs-1111-dfcb138/integracao, ao lado do repositório. Conflito em PROGRESS.md resolvido mantendo ambos os históricos. Revisão confirmou apenas quatro documentos diferentes de a59b8ef.
+- Passaram o build do frontend e do replay, nove suítes Node, duas Ruby e as três rodadas de carga local (10/10, 30/30 e 50/50). O p95 do recibo na última rodada foi de 43,54 s.
+- Após aprovação, integração por commit de merge local na commercial, com dfcb138 e a59b8ef como pais. Sem reset ou push. A main local continua em 6fad284. A cópia de segurança preserva os arquivos e o índice anteriores.

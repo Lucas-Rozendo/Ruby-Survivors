@@ -1,154 +1,129 @@
 {
-  "version": 1,
+  "version": 13,
   "hz": 60,
   "arena": {
-    "width": 768,
-    "height": 368,
-    "viewWidth": 648,
-    "viewHeight": 248,
+    "width": 1536,
+    "height": 736,
+    "viewWidth": 738,
+    "viewHeight": 303,
+    "spawnViewHeight": 283,
     "minX": 34,
     "minY": 38,
-    "maxX": 734,
-    "maxY": 344,
-    "startX": 460,
-    "startY": 210,
-    "speed": 132
+    "maxX": 1502,
+    "maxY": 712,
+    "startX": 768,
+    "startY": 368,
+    "speed": 132,
+    "bootsBonus": 0.15
   },
   "survival": {
     "health": 100,
     "radius": 9,
     "immunity": 0.85,
-    "duration": 180,
+    "duration": 480,
     "firstSpawn": 1,
-    "enemyLimit": 60,
-    "spawnPadding": 24,
+    "enemyLimit": 96,
+    "spawnPadding": 60,
     "choiceSeconds": 8,
-    "hostileShotLimit": 40
+    "hostileShotLimit": 48,
+    "spawnBand": 210,
+    "sessionGrace": 60,
+    "repositionAt": 390,
+    "repositionMargin": 145,
+    "repositionCount": 1
   },
   "enemies": {
     "slime": {
       "name": "Ruby Slime",
       "speed": 34,
-      "health": 18,
+      "health": 24,
       "damage": 8,
       "radius": 9
     },
     "bat": {
       "name": "Shadow Bat",
-      "speed": 82,
-      "health": 12,
+      "speed": 77,
+      "health": 21,
       "damage": 11,
       "radius": 8
     },
     "guardian": {
       "name": "Skeleton Guardian",
       "speed": 43,
-      "health": 45,
+      "health": 58,
       "damage": 18,
       "radius": 11
     },
     "cultist": {
       "name": "Crimson Cultist",
       "speed": 46,
-      "health": 48,
+      "health": 52,
       "damage": 12,
       "radius": 10
     },
     "miniboss": {
       "name": "Ruby Golem Menor",
-      "speed": 33,
-      "health": 220,
+      "speed": 48,
+      "health": 285,
       "damage": 15,
       "radius": 16
     },
     "golem": {
       "name": "Ruby Golem",
-      "speed": 39,
-      "health": 620,
-      "damage": 24,
+      "speed": 82,
+      "health": 780,
+      "damage": 30,
       "radius": 24
+    },
+    "elite": {
+      "name": "Crimson Sentinel",
+      "speed": 64,
+      "health": 96,
+      "damage": 23,
+      "radius": 14
     }
   },
   "waves": [
-    {
-      "at": 0,
-      "interval": 1.9,
-      "pool": [
-        "slime"
-      ]
-    },
-    {
-      "at": 15,
-      "interval": 1.45,
-      "pool": [
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 30,
-      "interval": 1,
-      "pool": [
-        "slime",
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 60,
-      "interval": 0.9,
-      "pool": [
-        "slime",
-        "bat"
-      ]
-    },
-    {
-      "at": 90,
-      "interval": 0.76,
-      "pool": [
-        "slime",
-        "bat",
-        "guardian",
-        "cultist"
-      ]
-    },
-    {
-      "at": 120,
-      "interval": 0.53,
-      "pool": [
-        "bat",
-        "guardian",
-        "cultist",
-        "slime"
-      ]
-    },
-    {
-      "at": 150,
-      "interval": 0.57,
-      "pool": [
-        "bat",
-        "guardian",
-        "cultist"
-      ]
-    }
+    {"at": 0, "interval": 2.5, "count": 1, "cap": 16, "health": 1, "damage": 1, "speed": 1, "pool": ["slime"]},
+    {"at": 30, "interval": 2, "count": 1, "cap": 24, "health": 1.02, "damage": 1.05, "speed": 1.02, "pool": ["slime", "slime", "bat"]},
+    {"at": 60, "interval": 1.8, "count": 2, "cap": 32, "health": 1.05, "damage": 1.1, "speed": 1.06, "pool": ["slime", "slime", "bat", "guardian"]},
+    {"at": 90, "interval": 1.4, "count": 2, "cap": 44, "health": 1.09, "damage": 1.15, "speed": 1.09, "pool": ["slime", "slime", "bat", "guardian"]},
+    {"at": 135, "interval": 1.25, "count": 2, "cap": 50, "health": 1.13, "damage": 1.22, "speed": 1.13, "pool": ["slime", "bat", "bat", "guardian"]},
+    {"at": 180, "interval": 1.1, "count": 2, "cap": 60, "health": 1.18, "damage": 1.27, "speed": 1.17, "pool": ["slime", "bat", "guardian", "cultist", "cultist", "elite"]},
+    {"at": 225, "interval": 1.3, "count": 3, "cap": 66, "health": 1.23, "damage": 1.32, "speed": 1.22, "pool": ["slime", "bat", "guardian", "cultist", "elite"]},
+    {"at": 270, "interval": 1, "count": 3, "cap": 74, "health": 1.27, "damage": 1.4, "speed": 1.25, "pool": ["slime", "bat", "bat", "guardian", "cultist", "elite"]},
+    {"at": 315, "interval": 0.85, "count": 3, "cap": 80, "health": 1.32, "damage": 1.47, "speed": 1.29, "pool": ["slime", "bat", "guardian", "cultist", "elite"]},
+    {"at": 360, "interval": 0.7, "count": 3, "cap": 86, "health": 1.37, "damage": 1.54, "speed": 1.34, "pool": ["bat", "bat", "guardian", "cultist", "elite", "elite"]},
+    {"at": 390, "interval": 0.8, "count": 4, "cap": 90, "health": 1.42, "damage": 1.61, "speed": 1.38, "pool": ["bat", "guardian", "cultist", "cultist", "elite", "elite"]},
+    {"at": 420, "interval": 0.65, "count": 4, "cap": 96, "health": 1.48, "damage": 1.68, "speed": 1.43, "pool": ["bat", "bat", "guardian", "cultist", "cultist", "elite", "elite"]},
+    {"at": 450, "interval": 0.55, "count": 5, "cap": 96, "health": 1.53, "damage": 1.75, "speed": 1.48, "pool": ["bat", "bat", "guardian", "cultist", "elite", "elite"]}
   ],
   "bosses": [
     {
-      "at": 60,
+      "at": 180,
       "kind": "miniboss"
     },
     {
-      "at": 150,
+      "at": 270,
+      "kind": "miniboss"
+    },
+    {
+      "at": 360,
+      "kind": "miniboss"
+    },
+    {
+      "at": 420,
       "kind": "golem"
     }
   ],
   "attacks": {
     "cultist": {
-      "range": 155,
-      "interval": 2.25,
-      "speed": 112,
+      "range": 165,
+      "interval": 1.85,
+      "speed": 134,
       "lifetime": 2.5,
-      "damage": 10
+      "damage": 10,
+      "windup": 0.36
     },
     "miniboss": {
       "range": 100,
@@ -158,48 +133,161 @@
       "damage": 16
     },
     "golem": {
-      "range": 145,
-      "radius": 62,
-      "windup": 1.15,
-      "interval": 3.5,
-      "damage": 25
+      "seismic": {"range": 98, "radius": 73, "windup": 0.95, "damage": 33},
+      "eruption": {"range": 560, "radius": 37, "windup": 0.8, "damage": 27, "spread": 77},
+      "rock": {"range": 480, "minRange": 98, "radius": 39, "windup": 0.62, "damage": 31, "speed": 365, "minFlight": 0.36, "maxFlight": 1.18},
+      "recovery": 0.34,
+      "interval": 2.45,
+      "rageThreshold": 0.3,
+      "rageSpeed": 1.19,
+      "rageInterval": 0.78
     }
+  },
+  "combat": {
+    "aimSteps": 64,
+    "shotSpeed": 330,
+    "shotLifetime": 0.9,
+    "rangeBonus": 0.18,
+    "specialCost": 25,
+    "eliteEnergy": 3,
+    "bossEnergy": 5,
+    "specialResistance": {"elite": 0.6, "boss": 0.26},
+    "stormRepeatDamage": {"common": 0.3, "elite": 0.025, "boss": 0.04}
+  },
+  "classes": {
+    "mage": {
+      "name": "Ruby Mage",
+      "weapon": "Cajado de rubi",
+      "description": "Mantenha distância e acerte as brechas com magia direcional.",
+      "special": "Ruby Storm",
+      "specialDescription": "Dispara 24 estilhaços de longo alcance em todas as direções. Cada estilhaço atravessa os inimigos.",
+      "health": 100,
+      "range": 180,
+      "damage": 18,
+      "attackInterval": 0.62,
+      "specialDamage": 57,
+      "specialRange": 320,
+      "specialShots": 24,
+      "specialLifetime": 1.18,
+      "specialLock": 0.35,
+      "excludedUpgrades": ["arc"]
+    },
+    "knight": {
+      "name": "Crimson Knight",
+      "weapon": "Espada carmesim",
+      "description": "Aproxime-se e abra caminho com golpes que atingem vários inimigos.",
+      "special": "Crimson Whirlwind",
+      "specialDescription": "Executa três giros com alcance crescente, repelindo inimigos comuns.",
+      "health": 140,
+      "range": 72,
+      "damage": 20,
+      "attackInterval": 0.65,
+      "windup": 0.13,
+      "swingDuration": 0.13,
+      "arcDegrees": 132,
+      "specialDamage": 34,
+      "specialRange": 148,
+      "specialRings": [112, 130, 148],
+      "specialPulseInterval": 0.16,
+      "specialPush": 16,
+      "specialLock": 0.52,
+      "excludedUpgrades": ["double", "pierce"]
+    }
+  },
+  "weaponsByClass": {
+    "mage": ["staff", "ray", "cataclysm"],
+    "knight": ["sword", "axe", "spear"]
+  },
+  "weapons": {
+    "staff": {"name": "Ruby Staff", "description": "Disparos precisos em leque. Ganha um projétil por evolução.", "conversions": {}},
+    "ray": {"name": "Crimson Ray", "description": "Segure para canalizar um feixe que atinge todos os alvos alinhados.", "damage": 8, "range": 181, "attackInterval": 0.28, "width": 7, "conversions": {"double": {"stat": "width", "bonus": 1}, "pierce": {"stat": "range", "bonus": 0.05}}},
+    "cataclysm": {"name": "Ruby Cataclysm", "description": "Projétil lento que explode no impacto ou ao atingir o alcance máximo.", "damage": 35, "range": 155, "attackInterval": 1.05, "speed": 230, "blastRadius": 34, "conversions": {"double": {"stat": "blast", "bonus": 2}, "pierce": {"stat": "range", "bonus": 0.05}}},
+    "sword": {"name": "Crimson Sword", "description": "Golpe em arco com equilíbrio entre alcance e velocidade.", "conversions": {}},
+    "axe": {"name": "Executioner's Axe", "description": "Golpe pesado em arco amplo, com preparação mais longa.", "damage": 36, "range": 66, "attackInterval": 0.96, "windup": 0.24, "swingDuration": 0.17, "arcDegrees": 184, "conversions": {}},
+    "spear": {"name": "Ruby Spear", "description": "Estocada de longo alcance que atravessa inimigos alinhados.", "damage": 23, "range": 111, "attackInterval": 0.72, "windup": 0.16, "swingDuration": 0.12, "width": 6, "conversions": {"arc": {"stat": "width", "bonus": 1}}}
+  },
+  "weaponEvolution": {
+    "tierDamage": 0.08,
+    "maxStaffProjectiles": 6,
+    "paths": {
+      "weaponForce": {"name": "Impacto", "description": "Aumenta o dano da arma.", "bonus": 0.14},
+      "weaponReach": {"name": "Alcance", "description": "Aumenta o alcance da arma. Expande também a explosão do Cataclysm.", "bonus": 0.16},
+      "weaponTempo": {"name": "Cadência", "description": "Reduz o intervalo entre ataques ou pulsos.", "bonus": 0.14}
+    }
+  },
+  "progression": {
+    "commonDropChance": 0.6,
+    "healthDrop": {"chance": 0.04, "healFraction": 0.15, "lifetime": 18, "limit": 2},
+    "rareDrops": {
+      "lifetime": 20,
+      "limit": 2,
+      "crystals": {
+        "fury": {"chance": 0.005, "duration": 15, "bonus": 0.50},
+        "agility": {"chance": 0.005, "duration": 15, "bonus": 0.30},
+        "protection": {"chance": 0.003, "duration": 10, "bonus": 0.50},
+        "energy": {"chance": 0.005, "bonus": 0.40}
+      }
+    },
+    "xpByKind": {
+      "slime": 1,
+      "bat": 1,
+      "guardian": 2,
+      "cultist": 2,
+      "elite": 3,
+      "miniboss": 8,
+      "golem": 8
+    },
+    "firstLevelXp": 3,
+    "curveDivisor": 16,
+    "advancedAt": 20,
+    "advancedStep": 2,
+    "advancedCurveDivisor": 12,
+    "weaponEvolutionLevels": [10, 20, 30],
+    "criticalChance": 0.05,
+    "criticalDamage": 1.5
   },
   "upgrades": {
     "power": {
       "name": "Ruby Power",
-      "description": "+25% de dano base",
+      "description": "+15% de dano base",
+      "bonus": 0.15,
       "max": 4,
+      "lateMax": 6,
       "color": "#ff7896"
     },
     "boots": {
       "name": "Swift Boots",
-      "description": "+15% de velocidade base",
+      "description": "+15% de velocidade de movimento base",
       "max": 4,
       "color": "#f3c878"
     },
     "cast": {
       "name": "Rapid Cast",
-      "description": "−12% do intervalo base",
+      "description": "+15% de velocidade de ataque base",
+      "bonus": 0.15,
       "max": 4,
       "color": "#cfa4fd"
     },
     "vitality": {
       "name": "Vitality",
-      "description": "+20 de vida máxima e atual",
+      "description": "+15% da vida máxima base e cura do mesmo valor",
+      "bonus": 0.15,
       "max": 4,
       "color": "#ee8a87"
     },
     "regen": {
       "name": "Regeneration",
-      "description": "+0,65 HP por segundo",
+      "description": "Recupera mais 0,8% da vida máxima por segundo",
+      "bonus": 0.008,
       "max": 3,
       "color": "#8ee5af"
     },
     "magnet": {
       "name": "Crystal Magnet",
-      "description": "+22 px no alcance de coleta",
+      "description": "+20% de alcance de coleta base",
+      "bonus": 0.2,
       "max": 3,
+      "lateMax": 4,
       "color": "#93deff"
     },
     "double": {
@@ -208,11 +296,88 @@
       "max": 2,
       "color": "#ff9db7"
     },
+    "range": {
+      "name": "Ruby Reach",
+      "description": "+18% de alcance base da arma",
+      "max": 3,
+      "color": "#d8adfa"
+    },
     "orbit": {
       "name": "Crystal Orbit",
       "description": "+1 cristal que causa dano em órbita",
       "max": 3,
       "color": "#bb9cff"
+    },
+    "crit": {
+      "name": "Olho Rubro",
+      "description": "+6 pontos percentuais de chance de crítico",
+      "bonus": 0.06,
+      "max": 3,
+      "lateMax": 4,
+      "color": "#ffc391"
+    },
+    "critPower": {
+      "name": "Fenda Carmesim",
+      "description": "+25 pontos percentuais ao multiplicador crítico (base: 150%)",
+      "bonus": 0.25,
+      "max": 3,
+      "lateMax": 5,
+      "color": "#ff9075"
+    },
+    "armor": {
+      "name": "Égide de Ferro",
+      "description": "+6 pontos percentuais de redução de dano recebido",
+      "bonus": 0.06,
+      "max": 3,
+      "color": "#acc3e8"
+    },
+    "leech": {
+      "name": "Pacto de Sangue",
+      "description": "Recupera mais 0,65% da vida máxima por abate. Intervalo mínimo de 0,65 s entre curas",
+      "bonus": 0.0065,
+      "interval": 0.65,
+      "max": 3,
+      "color": "#f56c91"
+    },
+    "energy": {
+      "name": "Condutor Rubro",
+      "description": "+20% de carga base por abate que gera energia",
+      "bonus": 0.2,
+      "max": 3,
+      "color": "#ef9fff"
+    },
+    "pierce": {
+      "name": "Ponta Perfurante",
+      "description": "Projéteis normais atravessam mais 1 inimigo",
+      "max": 2,
+      "color": "#dfd5fd"
+    },
+    "arc": {
+      "name": "Meia-Lua Rubra",
+      "description": "+12% de abertura base dos golpes de espada",
+      "bonus": 0.12,
+      "max": 3,
+      "lateMax": 4,
+      "color": "#ff8e95"
+    }
+  },
+  "reserves": {
+    "mend": {
+      "name": "Frasco Vital",
+      "description": "Cura 20% da vida máxima e guarda o excedente para ferimentos futuros",
+      "bonus": 0.2,
+      "color": "#99e4a1"
+    },
+    "surge": {
+      "name": "Reserva Rubra",
+      "description": "Concede 20% da carga máxima e guarda o excedente para o próximo especial",
+      "bonus": 0.2,
+      "color": "#f4abed"
+    },
+    "ward": {
+      "name": "Selo de Guarda",
+      "description": "Bloqueia um golpe recebido. As cargas de proteção se acumulam",
+      "color": "#efca92"
     }
   }
 }

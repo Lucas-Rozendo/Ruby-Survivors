@@ -1,51 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
-import { GameArena } from '../components/GameArena'
-import type { Session } from '../services/matches'
-import { survivalConfig } from '../game/survival'
+import { useEffect, useState } from 'react'
+import { ArenaArt } from '../components/ArenaArt'
 import type { MatchStatus } from '../game/combat'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
+import { classes } from '../game/classes'
 
-const formatTime = (seconds: number) =>
+export const formatTime = (seconds: number) =>
   [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
-export function MatchPage({ session, player, finish, home }: { session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void }) {
-  const [status, setStatus] = useState<MatchStatus>({
-    health: survivalConfig.health, maxHealth: survivalConfig.health, seconds: 0,
-    ended: false, level: 1, xp: 0, xpNeeded: 3, kills: 0, offers: [],
-    bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
-  })
-  const update = useCallback((next: MatchStatus) => {
-    if (next.ended) finish(next)
-    else setStatus(next)
-  }, [finish])
-
-  return (
-    <section className="screen" aria-labelledby="match-title">
-      <div className="screen-top"><h1 id="match-title">Arena</h1><button onClick={home}>Menu</button></div>
-      <div className="hud" aria-label="Indicadores da partida">
-        <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>
-          <meter id="life" min={0} max={status.maxHealth} value={status.health} /></div>
-        <dl className="match-time"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
-        <div><label htmlFor="xp">XP <strong>{status.xp}/{status.xpNeeded}</strong></label>
-          <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
-        <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
-      </div>
-      {status.boss && <div className="boss-hud">
-        <label htmlFor="boss-life">{status.boss.name} · {status.boss.health}/{status.boss.maxHealth}</label>
-        <meter id="boss-life" min={0} max={status.boss.maxHealth} value={status.boss.health} />
-      </div>}
-      <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
-        choiceSeconds={status.choiceSeconds} />
-    </section>
-  )
-}
 
 export function ResultPage({ player, result, score, home, retry, ranking }: { player: string; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
+      <ArenaArt />
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
-      <p>{player.trim()}</p>
+      <p>{player.trim()} · {classes[result.classId].name}</p>
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>
       {score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
       <dl className="stats">
@@ -66,31 +35,50 @@ export function RankingPage({ home }: { home: () => void }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    let active = true
     let request: AbortController | undefined
+    let timer: number | undefined
     const refresh = async () => {
-      request?.abort()
-      request = new AbortController()
+      if (document.hidden || request) return
+      const current = new AbortController()
+      request = current
       try {
-        const result = await loadRanking(request.signal)
-        if (active) { setRows(result); setError(''); setLoading(false) }
+        const result = await loadRanking(current.signal)
+        if (!current.signal.aborted) { setRows(result); setError(''); setLoading(false) }
       } catch (reason) {
-        if (active && !(reason instanceof DOMException && reason.name === 'AbortError')) {
+        if (!current.signal.aborted) {
           setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o ranking.')
           setLoading(false)
         }
+      } finally {
+        if (request === current) {
+          request = undefined
+          if (!document.hidden) timer = window.setTimeout(refresh, 5000)
+        }
       }
     }
+    const visibility = () => {
+      window.clearTimeout(timer)
+      if (document.hidden) {
+        request?.abort()
+        request = undefined
+      } else void refresh()
+    }
+    document.addEventListener('visibilitychange', visibility)
     refresh()
-    const polling = window.setInterval(refresh, 5000)
-    return () => { active = false; window.clearInterval(polling); request?.abort() }
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      window.clearTimeout(timer)
+      request?.abort()
+      request = undefined
+    }
   }, [])
 
   const podium = rows.slice(0, 3)
   const remaining = rows.slice(3)
   return (
     <section className="screen ranking-board" aria-labelledby="ranking-title">
-      <div className="screen-top">
+      <div className="screen-top ranking-heading">
+        <ArenaArt />
         <div><h1 id="ranking-title">Hall of Survivors</h1><p>Ranking da competição</p></div>
         <span className="live">● AO VIVO</span><button onClick={home}>Menu</button>
       </div>
@@ -99,7 +87,7 @@ export function RankingPage({ home }: { home: () => void }) {
       {!loading && !error && rows.length === 0 && <p className="ranking-empty">Nenhum resultado oficial registrado.</p>}
       {podium.length > 0 && <div className="podium">
         {podium.map(entry => <article key={entry.position} className={`rank-${entry.position}`}>
-          <span>#{entry.position}</span><strong>{entry.name}</strong>
+          <span>#{entry.position}</span><strong>{entry.name}</strong><small>{classes[entry.classId]?.name ?? '—'}</small>
           <b>{entry.score.toLocaleString('pt-BR')}</b>
           <small>{formatTime(entry.seconds)} · {entry.kills} abates</small>
         </article>)}
@@ -108,7 +96,8 @@ export function RankingPage({ home }: { home: () => void }) {
         <caption>Demais sobreviventes</caption>
         <thead><tr><th scope="col">Pos.</th><th scope="col">Sobrevivente</th><th scope="col">Tempo</th><th scope="col">Abates</th><th scope="col">Pontos</th></tr></thead>
         <tbody>{remaining.map(entry => (
-          <tr key={entry.position}><td>{String(entry.position).padStart(2, '0')}</td><th scope="row">{entry.name}</th>
+          <tr key={entry.position}><td>{String(entry.position).padStart(2, '0')}</td>
+            <th scope="row">{entry.name}<small className="ranking-class">{classes[entry.classId]?.name ?? '—'}</small></th>
             <td>{formatTime(entry.seconds)}</td><td>{entry.kills}</td><td>{entry.score.toLocaleString('pt-BR')}</td></tr>
         ))}</tbody>
       </table>}

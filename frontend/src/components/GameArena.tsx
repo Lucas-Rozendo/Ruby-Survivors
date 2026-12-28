@@ -1,37 +1,90 @@
-import { useEffect, useRef, useState } from 'react'
-import mageUrl from '../assets/ruby-mage.png'
-import { loadSprite, startArena } from '../game/arenaEngine'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { loadRareCrystalArt } from '../game/dropArt'
+import { loadActors } from '../game/actorArt'
+import { startArena } from '../game/arenaEngine'
 import { bindKeyboard } from '../game/movement'
-import { upgrades } from '../game/combat'
+import { bindJoystick } from '../game/joystick'
+import { bindAttack } from '../game/attackInput'
+import type { GameAudio } from '../game/audio'
+import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/combat'
 import type { MatchStatus } from '../game/combat'
 import { UpgradeIcon } from './UpgradeIcon'
+import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
+import { evolveWeapon, isWeapon, isWeaponPath, weaponPaths, weapons, weaponStats } from '../game/weapons'
+import { classes } from '../game/classes'
 
 import type { Session } from '../services/matches'
 
 type Props = {
+  manualPause: boolean
   session: Session
   player: string
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
   level: number
+  weapon: MatchStatus['weapon']
+  upgradeRanks: MatchStatus['upgradeRanks']
   choiceSeconds: number
+  audio: GameAudio
+  boss: MatchStatus['boss']
+  specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, choiceSeconds }: Props) {
+export function GameArena({ session, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const padRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLSpanElement>(null)
+  const aimPadRef = useRef<HTMLDivElement>(null)
+  const aimThumbRef = useRef<HTMLSpanElement>(null)
+  const attackRef = useRef<HTMLButtonElement>(null)
+  const specialRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [shake, setShake] = useState(false)
+  const shakeRef = useRef(false)
+  const pauseRef = useRef(manualPause)
   const choosing = offers.length > 0
+  const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    const pad = padRef.current
+    const thumb = thumbRef.current
+    const aimPad = aimPadRef.current
+    const aimThumb = aimThumbRef.current
+    const attackButton = attackRef.current
+    const specialButton = specialRef.current
+    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton) return
     let active = true
-    const keyboard = bindKeyboard(canvas)
+    const enabled = () => !pauseRef.current && !document.hidden && document.hasFocus() && !dialogRef.current?.open
+    const keyboard = bindKeyboard(enabled)
+    const joystick = bindJoystick(pad, thumb)
+    const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled)
+    const clearInput = () => { keyboard.clear(); joystick.clear(); attack.clear() }
+    const gestures = new AbortController()
+    const options = { passive: false, signal: gestures.signal }
+    const preventGesture = (event: Event) => event.preventDefault()
+    const screen = surfaceRef.current?.closest('.match-screen')
+    screen?.addEventListener('gesturestart', preventGesture, options)
+    screen?.addEventListener('gesturechange', preventGesture, options)
+    screen?.addEventListener('wheel', event => {
+      if ((event as WheelEvent).ctrlKey) event.preventDefault()
+    }, options)
     canvas.focus({ preventScroll: true })
-    loadSprite(mageUrl).then((mage) => {
-      if (active) arenaRef.current = startArena(canvas, mage, keyboard.read, onStatus, session.seed, session.replay)
+    Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
+      if (!active) return
+      arenaRef.current = startArena(canvas, actors, dropSheet, () => joystick.read() ?? keyboard.read(), attack.read, status => {
+        if (status.offers.length) clearInput()
+        onStatus(status)
+      }, session.seed, session.classId, session.replay, audio, value => {
+        if (value) clearInput()
+        setPaused(value)
+      }, () => shakeRef.current)
+      arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
     })
@@ -40,44 +93,121 @@ export function GameArena({ session, player, onStatus, offers, level, choiceSeco
       arenaRef.current?.dispose()
       arenaRef.current = null
       keyboard.dispose()
+      joystick.dispose()
+      attack.dispose()
+      gestures.abort()
     }
-  }, [onStatus, session])
+  }, [audio, onStatus, session])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    pauseRef.current = manualPause
+    arenaRef.current?.setManualPause(manualPause)
+    if (!manualPause && !choosing) canvasRef.current?.focus({ preventScroll: true })
+  }, [manualPause, choosing])
+
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    if (choosing) dialog.showModal()
-    else if (dialog.open) {
+    if (choosing) {
+      if (!dialog.open) dialog.showModal()
+      dialog.querySelector<HTMLButtonElement>('.upgrade-grid button')?.focus()
+    } else if (dialog.open) {
       dialog.close()
       canvasRef.current?.focus({ preventScroll: true })
     }
-  }, [choosing])
+  }, [choosing, level])
+
+  function navigateUpgrades(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    const previous = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(event.code)
+    const next = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(event.code)
+    if (!previous && !next && event.key !== 'Enter') return
+    event.preventDefault()
+    if (event.repeat && event.key === 'Enter') return
+    const cards = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.upgrade-grid button'))
+    if (!cards.length) return
+    const index = cards.findIndex(card => card === document.activeElement)
+    if (event.key === 'Enter') cards[Math.max(0, index)].click()
+    else {
+      const target = index < 0 ? (previous ? cards.length - 1 : 0)
+        : (index + cards.length + (previous ? -1 : 1)) % cards.length
+      cards[target].focus()
+    }
+  }
 
   return (
     <>
-      <div className="arena">
-        <canvas ref={canvasRef} tabIndex={0} aria-label="Arena do Ruby Mage" aria-describedby="arena-controls" />
+      <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}>
+        <canvas ref={canvasRef} tabIndex={0} aria-label={`Arena de ${classes[session.classId].name}`} aria-describedby="arena-controls" />
+        {boss && <div className="boss-hud">
+          <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
+          <meter id="boss-life" min={0} max={boss.maxHealth} value={boss.health} />
+        </div>}
         <span className="tag">{player.trim()}</span>
+        <div ref={padRef} className="joystick" aria-hidden="true" hidden={choosing || failed}>
+          <span ref={thumbRef} />
+        </div>
+        <div ref={aimPadRef} className="joystick aim-joystick" aria-hidden="true" hidden={choosing || failed}>
+          <span ref={aimThumbRef} />
+        </div>
+        <div className="attack-actions" hidden={choosing || failed}>
+          <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
+          <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
+            aria-label={classes[session.classId].special}>Especial</button>
+        </div>
       </div>
-      <p id="arena-controls" className="arena-controls">
-        {failed ? 'Não foi possível carregar a arena.' : 'Mova o Ruby Mage com WASD ou as setas.'}
+      <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
+        {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
+          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Espaço para usar o especial.</span>
+          <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
+        </>}
+        {!failed && <button className="shake-toggle" type="button" aria-pressed={shake} onClick={() => {
+          shakeRef.current = !shakeRef.current
+          setShake(shakeRef.current)
+        }}>Tremor de câmera</button>}
       </p>
-      <dialog ref={dialogRef} className="upgrade-modal" aria-labelledby="upgrade-title"
-        aria-describedby="upgrade-help" onCancel={event => event.preventDefault()}>
+      <dialog ref={dialogRef} className={evolving ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
+        aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
         <span className="eyebrow">Nível {level}</span>
-        <h2 id="upgrade-title">LEVEL UP!</h2>
-        <p id="upgrade-help">Partida pausada. Escolha uma melhoria para continuar.</p>
+        <h2 id="upgrade-title">{evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        {evolving && <p>Equipada: <strong>{weapons[weapon.id].name}</strong>. A escolha vale até o fim da partida.</p>}
+        <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
         <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
-            const upgrade = upgrades[id]
+            if (isWeapon(id) || isWeaponPath(id)) {
+              const next = evolveWeapon(weapon, id)
+              const stats = weaponStats(next, session.classId, upgradeRanks)
+              const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
+              const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
+                .flatMap(([key, conversion]) => {
+                  const upgrade = key as keyof typeof upgrades
+                  const rank = upgradeRanks[upgrade]
+                  return rank ? [upgrades[upgrade].name + ' → ' + formatWeaponConversion(conversion, rank)] : []
+                }) : []
+              return (
+                <button key={`${level}:${id}`} type="button"
+                  onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
+                  <div className="upgrade-icon"><WeaponIcon id={next.id} /></div>
+                  <strong>{option.name}</strong>
+                  <small>{option.description}</small>
+                  {conversions.length > 0 && <small>Conversões: {conversions.join(' · ')}</small>}
+                  <small className="upgrade-rank">
+                    Dano {Math.round(stats.damage)} · Alcance {Math.round(stats.range)} · {(1 / stats.interval).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/s
+                    {next.id === 'staff' && ` · ${stats.projectiles} proj.`}
+                  </small>
+                </button>
+              )
+            }
+            const upgrade = isUpgrade(id) ? upgrades[id] : reserves[id]
             return (
-              <button key={id} type="button" style={{ borderColor: upgrade.color }}
-                onClick={() => arenaRef.current?.choose(id)}>
-                <div className="upgrade-icon" style={{ color: upgrade.color }}><UpgradeIcon id={id} /></div>
+              <button key={`${level}:${id}`} type="button"
+                onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
+                <div className="upgrade-icon"><UpgradeIcon id={id} /></div>
                 <strong>{upgrade.name}</strong>
                 <small>{upgrade.description}</small>
-                <small className="upgrade-rank">{rank + 1}/{upgrade.max}</small>
+                <small className="upgrade-rank">{isUpgrade(id)
+                  ? `Nível ${rank} → ${rank + 1} · Limite ${upgradeLimit(id, level)}` : 'Recompensa cumulativa'}</small>
               </button>
             )
           })}

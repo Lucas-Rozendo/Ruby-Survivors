@@ -1,0 +1,218 @@
+# Ruby Survivors · Auditoria arquitetural
+
+**Marco 11.1 · 26/12/2026 · commercial · regras locais v13**
+
+**Decisão recomendada.** Manter o motor TypeScript compartilhado, o Canvas 2D e o servidor Ruby com Sinatra. A prioridade é tornar a base v13 reproduzível a partir do Git e separar a aventura do caminho que grava o ranking. Uma troca de renderizador depende de medições no navegador. A fila de replays merece atenção antes de qualquer troca de linguagem.
+
+Esta auditoria descreve a cópia de trabalho. Os diagramas de proposta e o plano são recomendações sujeitas a aprovação. Nenhuma mudança de execução integra este marco.
+
+## 1. Qual versão foi auditada
+
+| Evidência local | Consequência |
+| --- | --- |
+| A ponta da branch, `dfcb138`, contém o GDD e ainda traz `version: 1` em `frontend/src/game/rules.json`. O arquivo em uso traz `version: 13`. | Um clone desse commit não reproduz a versão testada. O número da versão das regras é independente do número do marco. |
+| Há mudanças preparadas, não preparadas e arquivos fora do índice, inclusive `Dockerfile`, `backend/replay_worker.rb` e `frontend/src/game/rareDrops.ts`. | Antes de refatorar, revisar a base acadêmica local e, mediante autorização, registrar uma referência completa na commercial. Verificar instalação, build e testes em cópia limpa. Preservar main e a seleção atual do índice. |
+
+Foram consultados [AGENTS.md](AGENTS.md), [PROGRESS.md](PROGRESS.md) e [GDD.md](GDD.md). A análise combina revisão dos módulos de interface e dependências, revisão do motor e renderização e verificação do servidor, integração e testes pelo agente principal. Os caminhos de cliente abaixo partem de `frontend/src/` e os de servidor de `backend/`.
+
+## 2. Arquitetura atual
+
+O navegador simula a partida inteira. A API abre uma sessão e recebe o histórico ao final. Por isso, o pico de validação depende de quantas partidas terminam juntas, mesmo quando jogar simultaneamente custa pouco ao servidor.
+
+```mermaid
+flowchart TD
+  UI["React · App e MatchPage"] --> Arena["GameArena e arenaEngine"]
+  Arena -->|comandos| TS["match.ts · advance"]
+  TS -->|estado| Arena
+  Arena --> Canvas["Canvas 2D e áudio"]
+  UI --> Servico["services/matches.ts"]
+  Servico -->|abrir, finalizar, consultar| API["Sinatra · app.rb"]
+  API --> Sessoes["Matches · memória e fila"]
+  Sessoes --> Worker["ReplayWorker · processo Node"]
+  TS -.->|compilação CommonJS| Worker
+  Worker -->|resultado e Agilidade| Verifica["Ruby · trace e pontuação"]
+  Verifica --> Ranking["Rankings · memória"]
+```
+
+- **Distribuição.** Vite produz a interface. O script de build também compila `game/match.ts` e seus módulos para `backend/build` via `frontend/tsconfig.replay.json`. O Dockerfile local reúne estáticos, Ruby 3.4, Node 22 e regras. A imagem não foi construída nesta auditoria.
+- **Dependências.** O cliente declara React e React DOM em produção. O Gemfile lista Sinatra, Puma, Rackup e CSV. O replay carregou nove módulos JavaScript do jogo e o JSON de regras, sem precisar de React, Canvas ou DOM. Manter essa fronteira. O processo Node faz parte do ambiente de produção.
+- **Relógios.** `game/arenaEngine.ts:493–579` controla quadros, pausas, escolhas e publicação condicional do HUD. O mundo avança em passos de 1/60 s. Uma escolha interrompe os ticks e usa um prazo próprio. O servidor mede a validade da sessão pelo relógio monotônico. Pausar o mundo não renova essa validade.
+
+### Caminho de uma finalização
+
+```mermaid
+sequenceDiagram
+  participant C as Cliente
+  participant R as Ruby
+  participant N as Node
+  participant P as Placar
+  C->>R: Criar partida com classe
+  R-->>C: ID, semente e regras
+  C->>C: Simular e gravar comandos e escolhas
+  C->>R: Finalizar com histórico e resultado declarado
+  R-->>C: Aceite para validação e posição na fila
+  R->>N: Reproduzir com classe e semente da sessão
+  N-->>R: Resultado, posição e transições de Agilidade
+  R->>R: Conferir trace, XP, resultado e pontuar
+  alt Partida válida
+    R->>P: Registrar melhor resultado por token
+  else Inconsistência
+    R->>R: Guardar erro sem gravar no placar
+  end
+  C->>R: Consultar recibo até concluir
+  R-->>C: Resultado ou erro
+```
+
+O aceite na fila é provisório. Consultas podem acontecer durante a validação. A sessão pendente não entra duas vezes na fila. O resultado já concluído pode ser recuperado, inclusive após recarregar a página enquanto o recibo ainda existir no servidor.
+
+## 3. Acoplamento, duplicação e responsabilidades
+
+| Prioridade e evidência | Risco | Mudança mínima recomendada |
+| --- | --- | --- |
+| Alta · `App.tsx:37–65,92–93`, `services/matches.ts:7–21,62–87`, `app.rb:80–95` e `matches.rb:69–105,148–155` | O único fluxo abre sessão, salva pendência, envia resultado e registra no ranking. O servidor não distingue modos. Reaproveitar esse fluxo para aventura misturaria resultados. | Separar início, conclusão e recuperação por modo. Vincular elegibilidade à sessão criada no servidor. |
+| Alta · `game/survival.ts:81–88,219` e `game/arenaEngine.ts:255` | Uma fase visual de caminhada consome o mesmo gerador dos spawns. Retirar o sorteio para “limpar” a renderização mudaria as ondas seguintes. | Preservar a chamada e a ordem v13. Para novas regras, derivar a fase visual de um identificador estável ou gerador independente. |
+| Média · `game/arenaEngine.ts:30–145,148–491,493–614` | Entrada, câmera, replay, relógio, desenho, som e HUD convivem no mesmo módulo. O tremor calculado no desenho volta à mira no próximo passo. | Extrair primeiro o desenho. Compartilhar com a entrada a transformação da câmera efetivamente exibida, incluindo tremor e escala. |
+| Média · `components/GameArena.tsx:17–21,83`, `pages/MatchPage.tsx:117`, `components/PauseInventory.tsx:43–49` | A arena recebe a sessão HTTP inteira. A pausa reconstrói melhorias a partir das tuplas mutáveis do replay. Mudanças no transporte afetam a interface. | Entregar à arena dados de partida e gravador. Projetar inventário a partir do estado do jogo ao pausar, sem copiar a cena a cada quadro. |
+| Média · `pages/MatchPage.tsx:21–27`, `components/PauseInventory.tsx:38,58`, `game/combat.ts:111–126,210–211` e `game/weapons.ts:78` | HUD inicial, limite de arco e fórmulas de crítico aparecem em mais de um lugar. Uma atualização de balanceamento pode deixar a descrição incorreta. | Reutilizar o produtor de status e cálculos puros de atributos. Comparar exibição e simulação nas seis armas. |
+| Baixa · `pages/MatchPage.tsx:12` e `components/PauseInventory.tsx:12` | A formatação de tempo depende de uma página que também importa o ranking. | Quando esses arquivos forem alterados, mover a função para um utilitário de apresentação independente. |
+
+**Duplicação intencional.** O Ruby recalcula limites de XP, ofertas e deslocamento em `matches.rb:29–51,178–199,217 em diante`. O Node reproduz o combate completo. Essa redundância oferece uma conferência independente parcial. Mudanças de progressão devem passar por testes cruzados. Remover o trace ou reimplementar o combate inteiro em Ruby aumentaria o risco sem benefício demonstrado.
+
+## 4. Contrato de determinismo
+
+Em `game/match.ts:11–74`, o histórico contém a duração em ticks, mudanças de comando e escolhas. O registro guarda direção, mira quantizada, ataque e especial. A semente e a classe vêm da sessão. Em 480 s, o limite é de 28.800 ticks.
+
+1. Aplicar o comando do próximo tick. Movimento, mira e ataque persistem. Especial vale para o tick registrado.
+2. Avançar movimento, sobrevivência e combate nessa ordem. A janela lógica de spawn é fixa, independente do tamanho do Canvas.
+3. Resolver ofertas do tick em ordem, inclusive escolhas consecutivas. Preservar a ordem das tabelas de melhorias e reservas, explicitamente mantida em `services/matches.ts:50–60`.
+4. Preservar os sorteios separados de melhorias, XP, cura, cristais raros e críticos em `game/combat.ts:66–74`. Não introduzir consumo por áudio, partículas ou taxa de quadros.
+5. Conferir a reprodução até o encerramento, sem comandos ou escolhas excedentes. O Ruby compara posição por eixo com tolerância menor que 0,00001 e usa transições de Agilidade calculadas pelo replay do servidor.
+
+**Limite da garantia.** O cliente compara as regras com a configuração recebida. `replay.cjs:2–5` compara o JSON compilado com o arquivo de origem. JSON idêntico não detecta uma implementação de combate desatualizada. Compilar interface e replay da mesma revisão e identificar também a versão do motor na sessão futura. Os testes locais abaixo não provam igualdade entre todos os navegadores, processadores e versões do Node.
+
+## 5. Desempenho e escalabilidade
+
+### Medições e alcance
+
+| Origem | Resultado | Interpretação |
+| --- | --- | --- |
+| 11.1 · `test/balance.cjs`, Node 24.18.0 local | 0,148 ms por tick em média, pico de 96 inimigos, 254 coletáveis, 1.800 ticks | Últimos 30 s simulados, herói imóvel com imunidade renovada, sem desenho. Não representa o custo de combate intenso ou um quadro completo. |
+| 11.1 · replay de 480 s, execução direta de `reproduce` após aquecimento | 639, 537, 556, 535 e 519 ms. Mediana de **537 ms**. | Tempo local de reprodução no Node, excluindo fila, processo Ruby, transporte e consulta de recibo. |
+| 10.1 · histórico em PROGRESS.md | 30 finalizações simultâneas aceitas, p95 do recibo em 23,8 s. CPU amostrada de 20,5 s no Node e 3,7 s no Ruby. | Evidência histórica de concentração de custo no replay. Outra revisão e outra carga. Não usar como previsão de capacidade da v13 em produção. |
+
+### Hipóteses a medir no cliente
+
+- **Colisões.** `game/survival.ts:151–189` visita até 4.560 pares por tick com 96 inimigos. Já descarta pares distantes por eixo. Os deslocamentos afetam comparações seguintes. Uma grade espacial só compensa se o perfil mostrar custo relevante e a ordem de resolução permanecer equivalente.
+- **Ataques.** `game/combat.ts:262–277,437–456` volta a procurar alvos após cada perfuração. Medir buscas por tick com leque, feixe e especial. Preservar o primeiro impacto e desempates antes de reduzir candidatos.
+- **Efeitos.** `game/combat.ts:61,131–137,529–534` mantém até 64 efeitos mesmo sem tela. Medir alocações e coleta de lixo no replay. Se relevante, avaliar omitir apenas efeitos comprovadamente visuais, com comparação de estado por tick.
+- **Quadros.** O Canvas já reaproveita o terreno, descarta elementos fora da câmera e limita atualizações do HUD. O laço em `game/arenaEngine.ts:533–554` limita o tempo acumulado por quadro a 100 ms. Travamentos mais longos podem atrasar o mundo em relação ao prazo da sessão.
+
+### PixiJS com WebGL
+
+**Viável como alternativa de apresentação.** A [documentação do PixiJS 8](https://pixijs.com/8.x/guides/components/renderers) recomenda WebGL e permite renderizar explicitamente uma cena. Isso permite manter um único relógio no jogo. Reaproveitar os atlas para sprites, testar agrupamento por textura e separar terreno, atores, avisos e efeitos. Caminhos, textos, brilhos e recortes do Canvas exigiriam adaptação. Avaliar memória de textura, carregamento, perda de contexto e nitidez da pixel art.
+
+**Critério para experimentar.** Repetir comandos gravados na mesma máquina, resolução e escala, com aquecimento e pelo menos três execuções. Comparar abertura, horda e Golem em desktop e celular real. Medir p50, p95 e p99 de simulação, desenho e intervalo entre quadros, quadros acima de 16,7 ms e 100 ms, memória e pausas do coletor. Separar CPU e GPU quando o navegador permitir.
+
+Se o desktop ficar sustentadamente abaixo de 60 FPS e o desenho dominar o custo, comparar o Canvas otimizado com um protótipo WebGL da mesma cena. Adotar somente com melhora repetível no p95, sem piora relevante de entrada, carregamento ou legibilidade, com resultados idênticos e opção de retorno ao Canvas atual. Se o custo estiver na simulação ou na fila, trocar o desenho não resolve o problema. Nenhum protótipo gráfico foi executado.
+
+### Servidor e necessidade de substituir Ruby
+
+**Manter Ruby.** O servidor faz HTTP, sessões, validação adicional e placar. A parte que repete todos os ticks já roda fora dele. Migrar para C# manteria o custo do replay se o processo Node fosse preservado. Reescrever também a simulação exigiria provar equivalência de cálculos, sorteios, ordem de contatos e resultados.
+
+| Limite observado | Implicação e ação condicionada à demanda |
+| --- | --- |
+| `puma.rb` usa um processo com 1–5 threads. Sessões, ranking e limites por IP estão na memória do processo. | Reinícios perdem estado. Réplicas isoladas podem desconhecer sessões e divergir no ranking. Se houver requisito de durabilidade ou múltiplas instâncias, definir primeiro armazenamento compartilhado, expiração e gravação idempotente. |
+| `matches.rb:51–66,80–105,148–169` limita a 2.048 sessões e 64 validações pendentes ou 16 MiB. Há um consumidor e um processo Node persistente com prazo de 25 s por chamada. | Mais threads HTTP não aumentam o número de replays simultâneos. Medir tempo de espera, processamento, p95 do recibo, CPU, RAM e respostas 503 em rajadas de 1, 10, 30 e 50 finais. |
+| A posição da fila usa o último ticket concluído. `rankings.rb` atribui ordem de registro para desempate. | Se houver CPU livre e fila excessiva, experimentar dois consumidores com processos separados. Antes, corrigir a contagem para conclusões fora de ordem e definir desempate estável. Testar repetição de envio, erro e retomada. |
+
+Reavaliar a linguagem somente se medições isolarem uma limitação persistente no Ruby após ajustes locais, com meta de latência ou custo definida e comparação equivalente. Qualquer mudança exige autorização.
+
+## 6. Arquitetura proposta para a demo
+
+```mermaid
+flowchart TD
+  UI["React · menu, HUD e pausa"] --> Fluxo["Ciclo da partida por modo"]
+  Fluxo --> A["Aventura local"]
+  Fluxo --> C["Competitivo v13"]
+  A --> S["Motor TypeScript compartilhado"]
+  C --> S
+  S -->|estado somente leitura| V["Apresentação · Canvas e áudio"]
+  S -->|status e inventário| UI
+  A --> F["Resumo local"]
+  C -->|sessão e replay| R["API Ruby e validador Node"]
+  R -->|validação aprovada| P["Ranking competitivo"]
+```
+
+As caixas representam responsabilidades em módulos existentes. A demo pode continuar em um único serviço, sem novo framework ou banco de dados.
+
+| Fronteira | Contrato proposto |
+| --- | --- |
+| Partida | O coordenador escolhe modo, versão das regras e do motor, classe e semente antes do primeiro tick. A aventura gera a semente localmente. O competitivo recebe os valores da sessão oficial. |
+| Simulação | Manter `advance`, `choose` e `reproduce` como entradas do domínio. Novas regras de aventura ficam isoladas do conjunto v13. O domínio não importa React, HTTP, áudio ou bibliotecas de desenho. |
+| Apresentação | O laço fornece estado somente para leitura e câmera comum à entrada e ao desenho. Publicar HUD apenas quando mudar e inventário ao pausar. Evitar cópia profunda por quadro. |
+| Resultado | A aventura termina em resumo local, sem criar sessão remota, sobrescrever pendência competitiva ou enviar replay. Só o competitivo pode chamar finalização e recuperar recibo. |
+
+**Limite de confiança.** O servidor deve aceitar somente sessões competitivas que ele emitiu, vincular modo e versões à sessão e rejeitar declarações incompatíveis antes da fila. Preservar o formato dos comandos v13. Para clientes antigos sem campo de modo, usar apenas o contrato competitivo legado e a reprodução pelas regras oficiais. Nunca confiar na tela de origem nem no total enviado. Um histórico indistinguível de comandos competitivos válidos só pode ser julgado pelo resultado da reprodução oficial.
+
+## 7. Plano incremental sujeito a aprovação
+
+| Ordem | Trabalho isolado | Critério para encerrar ou recuar |
+| --- | --- | --- |
+| 1 | Consolidar a referência v13 após revisar as mudanças locais. Registrar versões e medições de referência. | Cópia limpa compila cliente e replay e passa nas suítes atuais. Sem isso, suspender extrações. |
+| 2 | Separar início e término por modo antes de adicionar conteúdo à aventura. | Aventura não envia resultados. API recusa incompatibilidades. Reenvio e recuperação competitivos continuam funcionando. |
+| 3 | Centralizar atributos e separar inventário do histórico de transporte. | Comparar HUD e pausa das seis armas, evoluções e conversões com os valores do motor. |
+| 4 | Extrair câmera e desenho Canvas mantendo o laço atual. | Conferir mira com tremor, tela cheia, toque e pausa. Comparar estados por tick com e sem desenho, incluindo ordem dos inimigos, vida, escolhas e drops. |
+| 5 | Medir separadamente navegador e rajadas de finalização. Escolher uma intervenção por vez. | Se não houver gargalo demonstrado, manter a implementação. Reverter qualquer experimento com divergência de replay ou regressão de experiência. |
+
+## 8. Validação executada no Marco 11.1
+
+- Windows local, Node 24.18.0 e Ruby 3.4.13. Compilação TypeScript do replay em memória, sem gravar artefatos. Os 10 arquivos coincidiram com `backend/build` após normalização das quebras de linha.
+- Passaram as nove suítes Node de replay, classes, combate, armas, progressão, drops, especiais, Golem e balanceamento. Passaram também `test/sessions.rb` e `test/rankings.rb` com Bundler em modo congelado.
+- Quatro amostras repetidas cinco vezes cada. As 20 comparações coincidiram com a execução de referência local, incluindo posição final e transições de Agilidade. A suíte de replay também confronta resultados esperados e testa históricos inválidos.
+- Não foram executados build completo da interface, Docker, comparação entre navegadores, perfil de GPU, ensaio de concorrência em produção ou migração de tecnologia. Os resultados numéricos deste marco se limitam ao ambiente e aos cenários descritos.
+
+## 9. Consolidação da versão · Marco 11.1.1
+
+**Diagnóstico atualizado.** A referência local do remoto estava desatualizada. O [histórico acadêmico no GitHub](https://github.com/Lucas-Rozendo/Ruby-Survivors/compare/6fad284...a59b8ef) já contém a v13. O risco descrito na seção 1 se aplica ao checkout isolado de `dfcb138`. Registrar novamente o código acadêmico como uma nova implementação duplicaria mudanças já publicadas.
+
+| Ponto verificado | Regras e duração | Evidência |
+| --- | --- | --- |
+| `main` local e referência local `origin/main` | v1 · 180 s | `6fad284`, último avanço local pelo reflog em 01/12. |
+| `commercial` local e HEAD | v1 · 180 s | `dfcb138`, um commit exclusivo com GDD.md e sete linhas de PROGRESS.md. |
+| Índice | v1 · 180 s | 14 caminhos preparados. O conjunto de caminhos coincide com o Marco 9 em `cedc273`. O arquivo de regras ainda é o de HEAD. |
+| Pasta local e [main consultada no GitHub](https://github.com/Lucas-Rozendo/Ruby-Survivors/commit/a59b8efab37bcb3775d34981f9cecb9a8f6d5606) | v13 · 480 s | Mesmo objeto Git de regras `b2796979445685791ac92c1b5ca35e3baa55986d`. A main remota avançou 21 commits depois de `6fad284`. Não foi encontrada commercial remota. |
+
+A troca para commercial em 26/12 manteve as edições locais. O Git registra o histórico das referências, mas não indica por qual ferramenta cada arquivo pendente chegou à pasta. Os commits acadêmicos incluem fila de validação, poções, pausa, conversões de armas e cristais raros. O último commit comercial apenas documentou o GDD.
+
+### Inventário e decisão
+
+- Em relação a HEAD, 35 caminhos rastreados com diferenças (32 modificações, duas adições e uma remoção) e 37 arquivos não rastreados. Os 14 caminhos no índice também têm mudanças fora dele. Não somar os dois conjuntos como se fossem independentes.
+- Dos 71 caminhos alterados entre `6fad284` e `a59b8ef`, 68 arquivos coincidem por identificador de objeto Git após os filtros locais, incluindo regras, cliente, API, validador, testes, arte e arquivos de distribuição. A exclusão de `frontend/src/game/enemySprites.ts` coincide. Os dois restantes, AGENTS.md e PROGRESS.md, contêm integralmente os textos remotos seguidos das adições comerciais, comparados com quebras de linha normalizadas.
+- Preservar quatro documentos comerciais. GDD.md já está em `dfcb138`. ARCHITECTURE.md ainda é local. Manter as seções adicionais de AGENTS.md e PROGRESS.md, com uma única ocorrência do Marco 11.0. Os demais arquivos do jogo devem vir da história acadêmica existente.
+- Não misturar versões. A v1 prevê 180 s e arena de 768 × 368. A v13 prevê 480 s e 1536 × 736. O cliente confere a configuração, o processo Node confere o JSON compilado e Ruby valida o resultado. Usar a mesma revisão para cliente, motor compilado, regras, servidor e amostras de teste. Não presumir que gravações v1 funcionam no motor v13.
+
+### Procedimento recomendado, pendente de autorização
+
+1. Preservar separadamente a árvore local, os não rastreados e a seleção do índice. Confirmar o estado remoto novamente e obter os objetos da revisão verificada sem alterar a main local.
+2. Em uma árvore de trabalho limpa e separada, partir de `dfcb138` e integrar a ancestralidade de `a59b8ef` por merge. Resolver eventual sobreposição em PROGRESS.md mantendo a história acadêmica e as seções comerciais. Levar os quatro documentos à versão local revisada.
+3. Conferir que a diferença final contra a main verificada se limita aos quatro documentos. Recompilar e executar as suítes com os artefatos dessa árvore. Somente após revisão e autorização concluir a integração na commercial. Não aplicar um pull sobre a pasta atual nem preparar todos os arquivos indiscriminadamente.
+
+### Evidências de compatibilidade do Marco 11.1.1
+
+Em cópia isolada, foram comparados os objetos Git dos nove módulos TypeScript do replay, das regras, dos nove testes Node, das amostras e de `backend/replay.cjs` com a pasta local. Node 24.24.0 carregou os fontes TypeScript diretamente, com resolução temporária de módulos no lugar da compilação CommonJS. As nove suítes passaram. O worker reproduziu os quatro resultados esperados (86, 480, 82 e 83 s), inclusive transições de Agilidade nos ticks 360 e 1259.
+
+A primeira tentativa de validação no Windows foi interrompida durante a preparação da cópia. Na retomada, o conector do GitHub forneceu os objetos da main acadêmica porque o Git local não conseguiu resolver o endereço do GitHub. A verificação dos identificadores dos 21 commits, das árvores e dos arquivos, a importação estrita do pacote Git e o git fsck passaram. A referência remota local origin/main foi sincronizada em a59b8ef. A branch main local permaneceu em 6fad284.
+
+### Verificação da integração no Windows
+
+A cópia de segurança preserva os 89 arquivos presentes, o índice anterior e as diferenças preparadas e pendentes. O merge entre dfcb138 e a59b8ef foi preparado em uma árvore de trabalho separada. O único conflito ocorreu em PROGRESS.md. O histórico acadêmico completo precede as entradas comerciais. A comparação com a59b8ef e a revisão independente confirmaram apenas quatro diferenças documentais, sem alterações em código, dependências, configuração, testes ou arte.
+
+O build de produção com TypeScript e Vite e a compilação do replay CommonJS passaram. Foram reutilizadas as dependências instaladas localmente. O Bundler confirmou as dependências do Gemfile. As regras compiladas coincidiram com o JSON do frontend na v13, a 60 Hz e com duração máxima de 480 segundos. Passaram as nove suítes Node e as duas Ruby, inclusive os testes de sessões e ranking.
+
+O teste existente de carga local usou a partida gravada de 480 segundos em lotes de finalizações simultâneas. Resultados referentes ao Windows local, com Node 24.18.0 e Ruby 3.4.13, sem extrapolação para hospedagem.
+
+| Partidas | Recibos válidos | Tempo até o recibo no percentil 95 |
+| --- | --- | --- |
+| 10 | 10 | 10,41 s |
+| 30 | 30 | 27,91 s |
+| 50 | 50 | 43,54 s |
