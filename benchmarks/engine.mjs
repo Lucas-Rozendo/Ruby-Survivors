@@ -19,13 +19,16 @@ const samplesByScene = Object.fromEntries(scenes.map(s => [s.name, []]))
 
 // Keep counters out of timed runs. Only instrument an in-memory copy of the compiled module.
 function instrument(mode, probe) {
-  let source = readFileSync(require.resolve('./survival'), 'utf8')
+  const survivalSource = readFileSync(require.resolve('./survival'), 'utf8')
+  let source = mode === 'time' ? survivalSource : readFileSync(require.resolve('./collisions'), 'utf8')
   function insert(marker, code) {
     assert.equal(source.split(marker).length, 2, 'Recheck instrumentation at ' + marker)
     source = source.replace(marker, code)
   }
   if (mode === 'time') {
-    insert('separateEnemies(state);', 'const t0 = performance.now(); separateEnemies(state); probe.ms = performance.now() - t0;')
+    // Keep the timer immediately around the call, without wrapping the measured function.
+    const call = '(0, collisions_1.separateEnemies)(state);'
+    insert(call, 'const t0 = performance.now(); ' + call + ' probe.ms = performance.now() - t0;')
   } else {
     insert('const size = enemies.length;', 'const size = enemies.length; probe.pairs = size * (size - 1) / 2; probe.tests = probe.overlap = 0;')
     insert('const distanceSquared = dx', 'probe.tests++; const distanceSquared = dx')
@@ -36,7 +39,9 @@ function instrument(mode, probe) {
     compileFunction(js, ['exports', 'require', 'probe'])(exports, resolve, probe)
     return exports
   }
-  const survival = load(source, require)
+  const measured = load(source, require)
+  const survival = mode === 'time' ? measured
+    : load(survivalSource, id => id === './collisions' ? measured : require(id))
   return load(readFileSync(require.resolve('./match'), 'utf8'), id => id === './survival' ? survival : require(id))
 }
 

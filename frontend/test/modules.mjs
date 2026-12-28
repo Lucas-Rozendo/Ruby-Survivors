@@ -1,0 +1,98 @@
+// Run from the frontend directory. Use Vite's TS/JSON resolution without a browser or an HTTP server.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { readFileSync } from 'node:fs'
+
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true } })
+const load = file => vite.ssrLoadModule('/src/' + file + '.ts')
+try {
+  const { beginSession, finishSession } = await load('services/matchFlow')
+  const { readPendingResult, saveAudioSettings, readAudioSettings } = await load('services/storage')
+  const rules = JSON.parse(readFileSync('src/game/rules.json'))
+  const { createMatch, choose } = await load('game/match')
+  const { inventoryStats, matchStatus } = await load('game/matchStatus')
+  const { equippedStats } = await load('game/combat')
+  const { furyScale, agilityScale } = await load('game/rareDrops')
+  for (const [classId, weapons] of Object.entries(rules.weaponsByClass)) {
+    for (const weapon of weapons) {
+      const m = createMatch(2, classId)
+      const { combat, survival } = m
+      const initial = matchStatus(combat, survival)
+      const pick = id => {
+        combat.offers = [id]
+        assert(choose(m, id))
+      }
+      const upgrades = classId === 'mage' ? ['double', 'pierce'] : ['arc']
+      for (const id of [...upgrades, 'power', 'crit', 'ward', 'power', 'ward', weapon,
+        'weaponReach', 'weaponTempo', 'weaponForce']) pick(id)
+      assert(!choose(m, 'power'))
+      assert.deepEqual(initial.acquired, {})
+      survival.buffs.fury = survival.buffs.agility = 5
+      const snapshot = matchStatus(combat, survival)
+      assert.deepEqual(Object.keys(snapshot.acquired), [...upgrades, 'power', 'crit', 'ward'])
+      assert.equal(snapshot.acquired.ward, 2)
+      assert.equal(snapshot.acquired.power, 2)
+      assert.equal(snapshot.weapon.id, weapon)
+      const stats = inventoryStats(snapshot)
+      const actual = equippedStats(combat)
+      for (const k of ['projectiles', 'range', 'width', 'blast', 'arc']) assert.equal(stats[k], actual[k])
+      assert.equal(stats.damage, actual.damage * furyScale(true))
+      assert.equal(stats.attacksPerSecond, agilityScale(true) / actual.interval)
+      assert.equal(stats.crit, rules.progression.criticalChance + rules.upgrades.crit.bonus)
+      survival.elapsed = 5
+      assert.equal(inventoryStats(matchStatus(combat, survival)).damage, actual.damage)
+    }
+  }
+  console.log('OK: inventory, weapons, conversions, evolution, buffs and reserves.')
+  const memory = new Map()
+  globalThis.localStorage = globalThis.sessionStorage = {
+    getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k),
+  }
+  const key = 'ruby-survivors-pending-result'
+  const status = { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bossesDefeated: 0 }
+  const legacy = JSON.stringify({ session: { id: 'old', classId: 'mage', seed: 2,
+    replay: { ticks: 60, commands: [], choices: [] } }, status, player: 'A' })
+  memory.set(key, legacy)
+  assert.equal(readPendingResult().session.game.seed, 2)
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push([url, JSON.parse(options.body)])
+    return Response.json({ id: 'test', classId: 'mage', seed: 2, config: rules })
+  }
+  const local = await beginSession('adventure', 'A', 'knight')
+  assert.equal(await finishSession(local, status, 'A', assert.fail), null)
+  assert.equal(calls.length, 0)
+  assert.equal(memory.get(key), legacy)
+  const online = await beginSession('competitive', 'A', 'mage')
+  assert.equal(calls[0][1].mode, 'competitive')
+  assert.equal(calls[0][1].rulesVersion, rules.version)
+  assert.equal(online.game.seed, 2)
+  globalThis.fetch = async () => { throw Error('offline') }
+  await assert.rejects(finishSession(online, status, 'A', assert.fail), /offline/)
+  const pending = readPendingResult()
+  assert.deepEqual(pending.session, online)
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/partidas/test/finalizar')
+    assert.deepEqual(JSON.parse(options.body), {
+      mode: 'competitive', rulesVersion: rules.version, engineVersion: 1, ...online.game.replay,
+      result: { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bosses: 0 },
+    })
+    return Response.json({ result: { score: 42 } }, { status: 409 })
+  }
+  assert.equal(await finishSession(pending.session, pending.status, 'A', assert.fail), 42)
+  assert.equal(readPendingResult(), null)
+  for (const bad of [{ mode: 'adventure' }, { rulesVersion: 12 }, { engineVersion: 2 }]) {
+    memory.set(key, JSON.stringify({ ...pending, session: { ...online, ...bad } }))
+    assert.equal(readPendingResult(), null)
+  }
+  for (const classId of [undefined, 'knight']) {
+    memory.set(key, JSON.stringify({ ...pending, status: { ...status, classId } }))
+    assert.equal(readPendingResult(), null)
+  }
+  saveAudioSettings({ volume: 20, muted: true })
+  assert.deepEqual(readAudioSettings(), { volume: 20, muted: true })
+  console.log('OK: local/competitive isolation, legacy receipts, retry, audio settings.')
+} finally {
+  await vite.close()
+}

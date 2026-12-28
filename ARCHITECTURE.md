@@ -4,7 +4,7 @@
 
 **Decisão recomendada.** Manter o motor TypeScript compartilhado, o Canvas 2D e o servidor Ruby com Sinatra. A prioridade é tornar a base v13 reproduzível a partir do Git e separar a aventura do caminho que grava o ranking. Uma troca de renderizador depende de medições no navegador. A fila de replays merece atenção antes de qualquer troca de linguagem.
 
-Esta auditoria descreve a cópia de trabalho. Os diagramas de proposta e o plano são recomendações sujeitas a aprovação. Nenhuma mudança de execução integra este marco.
+A seção 10 registra os módulos entregues no Marco 11.3. Esta auditoria descreve a cópia de trabalho do Marco 11.1. Os diagramas de proposta e o plano são recomendações sujeitas a aprovação. Nenhuma mudança de execução integra este marco.
 
 ## 1. Qual versão foi auditada
 
@@ -216,3 +216,33 @@ O teste existente de carga local usou a partida gravada de 480 segundos em lotes
 | 10 | 10 | 10,41 s |
 | 30 | 30 | 27,91 s |
 | 50 | 50 | 43,54 s |
+
+## 10. Arquitetura após o Marco 11.3 · 28/12/2026
+
+A seção 2 descreve a versão auditada no Marco 11.1. Este é o mapa da implementação modular na `commercial`. A aplicação continua usando React, Canvas 2D, Ruby/Sinatra e o validador Node no mesmo serviço.
+
+| Responsabilidade | Entrada e dependências |
+| --- | --- |
+| Sessão | [matchFlow.ts](frontend/src/services/matchFlow.ts) coordena início e fim. [session.ts](frontend/src/game/session.ts) separa os dados da partida do contrato HTTP. [matches.ts](frontend/src/services/matches.ts) envia e recupera resultados. [storage.ts](frontend/src/services/storage.ts) concentra token, pendência competitiva e preferências de áudio. |
+| Simulação | [match.ts](frontend/src/game/match.ts) mantém `advance`, `choose` e `reproduce`. Cada passo de 1/60 s aplica movimento, sobrevivência e combate nessa ordem. [random.ts](frontend/src/game/random.ts) mantém a sequência pseudoaleatória. O replay compila sem tipos DOM. |
+| Encontros | [survival.ts](frontend/src/game/survival.ts) controla ondas, tempo e dano recebido. [enemyAI.ts](frontend/src/game/enemyAI.ts) coordena perseguição e ataques com o módulo do Golem. [collisions.ts](frontend/src/game/collisions.ts) resolve separação na ordem original e primeiro contato de projéteis. |
+| Combate e progressão | [combat.ts](frontend/src/game/combat.ts) resolve ataques, especiais e dano. [loot.ts](frontend/src/game/loot.ts) controla drops e coleta. [progression.ts](frontend/src/game/progression.ts) trata XP, ofertas e escolhas. [effects.ts](frontend/src/game/effects.ts) mantém a fila limitada de efeitos. |
+| HUD e pausa | [matchStatus.ts](frontend/src/game/matchStatus.ts) projeta o estado, detecta mudanças e calcula atributos para a pausa. As escolhas atualizam a lista de melhorias em ordem de aquisição. O inventário não consulta os comandos nem as escolhas do replay. |
+| Apresentação | [arenaEngine.ts](frontend/src/game/arenaEngine.ts) agenda os quadros, administra pausa, escolhas e gravação. [controls.ts](frontend/src/game/controls.ts) agrega teclado, mouse e toque. [arenaRenderer.ts](frontend/src/game/arenaRenderer.ts) recebe uma visão somente leitura. [arenaAudio.ts](frontend/src/game/arenaAudio.ts) identifica os sons pela mudança de estado e delega a reprodução a `audio.ts`. |
+
+**Regras e replays.** [rules.json](frontend/src/game/rules.json) permanece idêntico à v13. Classes, armas, conversões, inimigos, especiais e melhorias conservam seus dados e a ordem de sorteio. Os parâmetros da órbita ficaram em [abilities.ts](frontend/src/game/abilities.ts) para preservar o JSON oficial. [camera.ts](frontend/src/game/camera.ts) mantém a janela lógica de geração de inimigos independente do tamanho do Canvas. A mira usa o deslocamento efetivo do último desenho, já limitado às bordas.
+
+**Contrato competitivo.** A interface continua oferecendo apenas o competitivo. [matches.rb](backend/matches.rb) vincula `competitive`, regras 13 e motor 1 à sessão emitida pelo servidor. A versão 1 identifica o contrato inicial do motor modular. Sessões legadas podem omitir os três campos juntos. Declarações parciais ou incompatíveis falham antes da fila. O formato dos comandos e a reprodução oficial permanecem iguais. O caminho interno de aventura local não inicia sessão remota, envia pontuação ou altera pendências. Não há nova tela nem conteúdo de aventura.
+
+**Regressão.** Após `npm --prefix frontend run build`, executar as suítes existentes do [baseline](benchmarks/README.md) e, na raiz do repositório, os testes adicionais.
+
+```powershell
+node backend/test/determinism.cjs
+Push-Location frontend
+try {
+  node test/modules.mjs
+  node test/arena.mjs
+} finally { Pop-Location }
+```
+
+As quatro assinaturas de [determinism.cjs](backend/test/determinism.cjs) foram obtidas de `b985427`. Cada assinatura agrega em ordem os campos observáveis de cada tick antes de aplicar escolhas, incluindo posições, vida, inimigos, efeitos, ofertas e drops. [arena.mjs](frontend/test/arena.mjs) repete a verificação com o desenho ativo sobre um contexto simulado e testa controles, pausas e a regravação completa de 480 s. Para o Canvas real, usar o teste de navegador do baseline. A sonda de tempo continua envolvendo diretamente a chamada de separação e a de contagem instrumenta uma cópia de `collisions.js` em memória.

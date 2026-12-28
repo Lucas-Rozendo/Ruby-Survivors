@@ -1,0 +1,76 @@
+import type { ClassId } from './classes'
+import type { Progress } from './combat'
+import { armorReduction, criticalChance, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
+import type { Acquired, Choice, Upgrade } from './progression'
+import { agilityScale, buffSeconds, furyScale, movementSpeed, protectionScale, timedBuffs } from './rareDrops'
+import type { BuffTimers } from './rareDrops'
+import { elapsedSeconds, enemiesConfig, survivalConfig } from './survival'
+import type { Enemy, Survival, SurvivalStatus } from './survival'
+import { weaponStats } from './weapons'
+import type { Weapon } from './weapons'
+
+export type MatchStatus = SurvivalStatus & {
+  maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
+  offers: { id: Choice; rank: number }[]
+  bossesDefeated: number
+  classId: ClassId
+  weapon: Weapon
+  upgradeRanks: Readonly<Record<Upgrade, number>>
+  acquired: Readonly<Acquired>
+  buffs: BuffTimers
+  specialCharge: number
+  boss: { name: string; health: number; maxHealth: number } | null
+  choiceSeconds: number
+}
+
+export function activeBoss(survival: Survival) {
+  let minor: Enemy | undefined
+  for (const enemy of survival.enemies) {
+    if (enemy.kind === 'golem') return enemy
+    if (enemy.kind === 'miniboss') minor = enemy
+  }
+  return minor
+}
+
+export function matchStatus(combat: Progress, survival: Survival,
+  choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
+  const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
+    maxHealth: enemy.maxHealth } : null
+  return {
+    health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
+    seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
+    xp: combat.xp, xpNeeded: xpForLevel(combat.level),
+    offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : 0 })),
+    bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
+    classId: combat.classId, specialCharge: combat.specialCharge,
+    buffs: {
+      fury: buffSeconds(survival.buffs.fury, survival.elapsed),
+      agility: buffSeconds(survival.buffs.agility, survival.elapsed),
+      protection: buffSeconds(survival.buffs.protection, survival.elapsed),
+    },
+    weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks },
+  }
+}
+
+export function inventoryStats({ weapon, classId, upgradeRanks: ranks, maxHealth, buffs }: MatchStatus) {
+  const stats = weaponStats(weapon, classId, ranks)
+  return {
+    ...stats,
+    damage: stats.damage * furyScale(buffs.fury > 0),
+    attacksPerSecond: agilityScale(buffs.agility > 0) / stats.interval,
+    speed: movementSpeed(ranks.boots, buffs.agility > 0),
+    regen: regeneration(maxHealth, ranks.regen),
+    crit: criticalChance(ranks.crit),
+    multiplier: criticalDamage(ranks.critPower),
+    reduction: 1 - (1 - armorReduction(ranks.armor)) * protectionScale(buffs.protection > 0),
+  }
+}
+
+export function hudChanged(reported: MatchStatus, combat: Progress, survival: Survival, boss: Enemy | undefined) {
+  return survival.ended || combat.offers.length > 0 || reported.kills !== combat.kills || reported.xp !== combat.xp
+    || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
+    || reported.specialCharge !== combat.specialCharge
+    || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
+    || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
+    || (boss !== undefined && reported.boss?.health !== Math.ceil(boss.health))
+}

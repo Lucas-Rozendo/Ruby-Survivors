@@ -1,0 +1,29 @@
+import type { Vector } from './movement'
+import type { RareCrystal } from './rareDrops'
+import type { EnemyKind } from './survival'
+
+const maxEffects = 64
+
+export type Effect = Vector & {
+  kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'whirlwind'
+  life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
+  crystal?: RareCrystal; defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
+}
+
+export function effect(combat: { effects: Effect[] }, position: Vector, kind: Effect['kind'], duration: number,
+  details?: Omit<Effect, keyof Vector | 'kind' | 'life' | 'duration'>) {
+  if (combat.effects.length >= maxEffects) {
+    const expendable = combat.effects.findIndex(fx => fx.powered && !fx.major)
+    combat.effects.splice(Math.max(0, expendable), 1)
+  }
+  combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, ...details })
+}
+
+export function ageEffects(effects: Effect[], dt: number) {
+  let visibleEffects = 0
+  for (const effect of effects) {
+    effect.life -= dt
+    if (effect.life > 0) effects[visibleEffects++] = effect
+  }
+  effects.length = visibleEffects
+}

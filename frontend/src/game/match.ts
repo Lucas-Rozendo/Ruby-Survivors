@@ -1,10 +1,12 @@
 import rules from './rules.json'
 import { buffActive, movementSpeed } from './rareDrops'
-import { clamp, move } from './movement'
+import { cameraView } from './camera'
+import { move } from './movement'
 import type { Vector } from './movement'
 import { createSurvival, elapsedSeconds, updateSurvival } from './survival'
-import { createCombat, updateCombat, chooseUpgrade } from './combat'
-import type { Choice } from './combat'
+import { createCombat, updateCombat } from './combat'
+import { chooseUpgrade } from './progression'
+import type { Choice } from './progression'
 import { classes, isClassId } from './classes'
 import type { ClassId } from './classes'
 
@@ -13,17 +15,14 @@ export type Replay = { ticks: number; commands: Command[]; choices: [number, Cho
 const a = rules.arena
 const dt = 1 / rules.hz
 const min = { x: a.minX, y: a.minY }, max = { x: a.maxX, y: a.maxY }
-export function cameraView(x: number, y: number, width = a.viewWidth, height = a.viewHeight) {
-  return { width, height,
-    x: Math.round(clamp(x - width / 2, 0, a.width - width)),
-    y: Math.round(clamp(y - height / 2, 0, a.height - height)) }
-}
+
+export { cameraView } from './camera'
 
 export function createMatch(seed: number, classId: ClassId = 'mage') {
   return { tick: 0, survival: createSurvival(seed, classes[classId].health), combat: createCombat(seed, classId),
     position: { x: a.startX, y: a.startY } }
 }
-type Match = ReturnType<typeof createMatch>
+export type Match = ReturnType<typeof createMatch>
 const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agility, survival.elapsed + dt)
 export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false) {
   m.tick++
@@ -36,6 +35,16 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
 export function choose(m: Match, id: Choice) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
 }
+
+export function recordCommand(replay: Replay, tick: number, input: Vector, attack: { aim: number; firing: boolean; special: boolean }) {
+  const { aim } = attack
+  const firing = attack.firing ? 1 : 0
+  const last = replay.commands.at(-1)
+  if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0)
+    || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special)
+    replay.commands.push([tick, input.x, input.y, aim, firing, attack.special ? 1 : 0])
+}
+
 export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[]) {
   if (!isClassId(classId)) throw Error('invalid class')
   const m = createMatch(seed, classId)

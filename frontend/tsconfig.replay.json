@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "CommonJS", "strict": true, "resolveJsonModule": true,
-    "esModuleInterop": true, "skipLibCheck": true, "types": [], "outDir": "../backend/build"
+    "esModuleInterop": true, "skipLibCheck": true, "lib": ["ES2022"], "types": [], "outDir": "../backend/build"
   },
   "files": ["src/game/match.ts"]
 }

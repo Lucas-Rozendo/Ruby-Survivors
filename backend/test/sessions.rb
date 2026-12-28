@@ -36,6 +36,22 @@ samples.each do |sample|
   post(client, '/api/partidas', { player: '' }, 422)
   post(client, '/api/partidas', { player: 'Mago', token: 'curto' }, 422)
   post(client, '/api/partidas', { player: 'Mago', classId: 'inválida' }, 422)
+  if sample == samples.first
+    meta = { 'mode' => 'competitive', 'rulesVersion' => 13, 'engineVersion' => 1 }
+    session = post(client, '/api/partidas', meta.merge('player' => 'Teste', 'classId' => class_id), 201)
+    check(session.slice(*meta.keys) == meta, 'contrato competitivo')
+    now += sample['ticks'] / Matches::HZ.to_f
+    endpoint = "/api/partidas/#{session.fetch('id')}/finalizar"
+    post(client, endpoint, sample, 422)
+    [meta.merge('mode' => 'adventure'), meta.merge('rulesVersion' => 12),
+     meta.merge('engineVersion' => 2), meta.except('mode')].each do |wrong|
+      post(client, '/api/partidas', wrong.merge('player' => 'Teste'), 422)
+      post(client, endpoint, sample.merge(wrong), 422)
+    end
+    check(rankings.list.empty?, 'partida incompatível fora do ranking')
+    check(post(client, endpoint, sample.merge(meta), 200)['score'] == sample.fetch('score'), 'contrato aceito')
+    rankings.reset
+  end
   id = open.call
   path = "/api/partidas/#{id}/finalizar"
   post(client, '/api/partidas/ausente/finalizar', sample, 404)

@@ -2,6 +2,7 @@ import rules from './rules.json'
 import { classes } from './classes'
 import type { ClassId } from './classes'
 
+export const maxArcDegrees = 275
 export const weaponTip = { sword: 29, axe: 31, spear: 39, staff: 22, ray: 30, cataclysm: 31 }
 export const weaponGrip = { forward: 9, height: 16 }
 
@@ -75,7 +76,7 @@ export function weaponStats(weapon: Weapon, classId: ClassId, ranks: WeaponRanks
       / (1 + ranks.cast * rules.upgrades.cast.bonus + weapon.paths.weaponTempo * weaponPaths.weaponTempo.bonus),
     windup: rule.windup ?? classes.knight.windup,
     sweep: rule.swingDuration ?? classes.knight.swingDuration,
-    arc: Math.min(275, (rule.arcDegrees ?? classes.knight.arcDegrees) * (1 + (rule.conversions.arc ? 0 : ranks.arc) * rules.upgrades.arc.bonus))
+    arc: Math.min(maxArcDegrees, (rule.arcDegrees ?? classes.knight.arcDegrees) * (1 + (rule.conversions.arc ? 0 : ranks.arc) * rules.upgrades.arc.bonus))
       * Math.PI / 180,
     width,
     speed: rule.speed ?? rules.combat.shotSpeed,

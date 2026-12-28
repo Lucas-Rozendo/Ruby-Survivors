@@ -1,0 +1,143 @@
+// Run from frontend. The real drawing code runs against a no-op 2D context.
+// benchmarks/browser.mjs exercises the browser's actual rasterization.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { readFileSync } from 'node:fs'
+import { replay as replayStream } from '../../benchmarks/scenes.mjs'
+import checkTicks from '../../backend/test/determinism.cjs'
+
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true } })
+const load = file => vite.ssrLoadModule('/src/game/' + file + '.ts')
+const noop = () => {}
+const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop: noop }) },
+  { get: (target, key) => target[key] ?? noop })
+const element = () => Object.assign(new EventTarget(), {
+  style: {}, classList: { add: noop, remove: noop }, closest: () => null,
+  setPointerCapture: noop, hasPointerCapture: () => false,
+  getBoundingClientRect: () => ({ width: 100, height: 100, left: 0, top: 0 }),
+  getContext: () => ctx,
+})
+const canvas = element()
+globalThis.document = Object.assign(new EventTarget(), { hasFocus: () => true, createElement: element })
+globalThis.window = new EventTarget()
+globalThis.HTMLElement = globalThis.HTMLInputElement = class {}
+let frame, resize
+globalThis.requestAnimationFrame = callback => { frame = callback; return 1 }
+globalThis.cancelAnimationFrame = () => { frame = undefined }
+globalThis.ResizeObserver = class {
+  constructor(callback) { resize = callback }
+  observe() {}
+  disconnect() { resize = undefined }
+}
+
+try {
+  const rules = (await vite.ssrLoadModule('/src/game/rules.json')).default
+  const { drawCamera, screenPlayer } = await load('camera')
+  const { aimFromPointer } = await load('aim')
+  const { width, height } = rules.arena
+  for (const p of [{ x: 0, y: 0 }, { x: width / 2, y: height / 2 }, { x: width, y: height }]) {
+    for (const shake of [false, true]) {
+      const { cameraX, cameraY, offset } = drawCamera(p.x, p.y, 738, 303, .02, shake)
+      const screen = screenPlayer(p, 738, 303, offset)
+      assert.deepEqual(screen, { x: p.x - cameraX, y: p.y - cameraY })
+      if (!shake || p.x === width) assert.deepEqual(offset, { x: 0, y: 0 })
+      else assert.deepEqual(offset, { x: 3, y: 2 })
+      const rect = { left: 10, top: 30, width: 1476, height: 606 }
+      const pointer = { x: screen.x * 2 + 10, y: screen.y * 2 + 50 }
+      assert.equal(aimFromPointer(pointer, rect, screen, 738, 303, 0), rules.combat.aimSteps / 4)
+    }
+  }
+
+  const { bindControls } = await load('controls')
+  const pad = element(), aimPad = element(), specialButton = element()
+  const controls = bindControls({ canvas, pad, aimPad, specialButton, attackButton: element(),
+    thumb: element(), aimThumb: element() }, () => true)
+  const send = (target, type, data) => target.dispatchEvent(Object.assign(new Event(type), data))
+  send(window, 'keydown', { code: 'KeyA' })
+  assert.deepEqual(controls.readMovement(), { x: -1, y: 0 })
+  const touch = { pointerType: 'touch', pointerId: 1, button: 0, clientX: 90, clientY: 90 }
+  send(pad, 'pointerdown', touch)
+  send(aimPad, 'pointerdown', { ...touch, pointerId: 2, clientX: 50 })
+  send(specialButton, 'click')
+  assert.deepEqual(controls.readMovement(), { x: 1, y: 1 })
+  assert.deepEqual(controls.readAttack(), { aim: rules.combat.aimSteps / 4, firing: true, special: true })
+  assert.equal(controls.readAttack().special, false)
+  controls.clear()
+  assert.deepEqual(controls.readMovement(), { x: 0, y: 0 })
+  assert.equal(controls.readAttack().firing, false)
+  controls.dispose()
+
+  const { startArena } = await load('arenaEngine')
+  const events = []
+  const audio = { play: cue => events.push(cue), stop: () => events.push('stop'), resume: () => events.push('resume') }
+  const replay = { commands: [], choices: [], ticks: 0 }
+  const arena = startArena(canvas, {}, {}, () => ({ x: 1, y: 0 }),
+    () => ({ aim: 0, firing: true, special: false }), noop, 2, 'mage', replay, audio, noop)
+  frame(0)
+  frame(55)
+  assert.equal(replay.ticks, 3)
+  assert.deepEqual(replay.commands, [[1, 1, 0, 0, 1, 0]])
+  assert(events.includes('attack'))
+  arena.setManualPause(true)
+  assert.equal(frame, undefined)
+  canvas.getBoundingClientRect = () => ({ width: 1920, height: 1080 })
+  resize()
+  assert.equal(canvas.height, rules.arena.viewHeight)
+  assert.equal(ctx.imageSmoothingEnabled, false)
+  arena.setManualPause(false)
+  frame(20000)
+  assert.equal(replay.ticks, 3)
+  frame(20020)
+  assert.equal(replay.ticks, 4)
+  assert.deepEqual(events.slice(-2), ['stop', 'resume'])
+  arena.dispose()
+  assert.equal(frame, undefined)
+  assert.equal(resize, undefined)
+  console.log('OK: camera, aim, shake, keyboard, touch, pause, resize, timing, audio, recording.')
+
+  // Drive the real scheduler with irregular frames and resolve upgrades through its public API.
+  const sample = JSON.parse(readFileSync('../backend/test/fixtures.json')).find(s => s.result.seconds === 480)
+  const recorded = { commands: [], choices: [], ticks: 0 }
+  const stream = replayStream(sample)
+  window.setTimeout = setTimeout
+  let input, status, now = 0
+  const run = startArena(canvas, {}, {}, () => {
+    input = stream.input(recorded.ticks + 1)
+    return input.movement
+  }, () => input, next => { status = next }, sample.seed, sample.result.classId, recorded, audio, noop, () => true)
+  try {
+    for (let i = 0; i < sample.ticks && !status?.ended; i++) {
+      const next = frame
+      frame = undefined
+      next(now)
+      now += i % 2 ? 82 : 13
+      while (status?.offers.length) {
+        const [tick, id] = sample.choices[recorded.choices.length]
+        assert.equal(recorded.ticks, tick)
+        assert(status.offers.some(offer => offer.id === id))
+        run.choose(id)
+        assert.deepEqual(recorded.choices.at(-1), [tick, id])
+      }
+    }
+    assert(status.ended)
+    assert.equal(recorded.ticks, sample.ticks)
+    assert.deepEqual(recorded.commands, sample.commands)
+    assert.deepEqual(recorded.choices, sample.choices)
+    const { classId, health, seconds, kills, level, bossesDefeated: bosses } = status
+    assert.deepEqual({ classId, health, seconds, kills, level, bosses }, sample.result)
+    console.log('OK: complete arena replay, ' + recorded.commands.length + ' commands, ' + recorded.choices.length + ' choices.')
+  } finally {
+    run.dispose()
+  }
+
+  const { createArenaRenderer } = await load('arenaRenderer')
+  const renderer = createArenaRenderer(canvas, {}, {})
+  renderer.resize()
+  checkTicks(await load('match'), (m, previous, aim) => {
+    renderer.render(m, { previous, aim, walking: true, facing: 1, animationTime: m.survival.elapsed,
+      castStarted: -1, channeling: true, specialAngle: 0 }, 0.5, true)
+  })
+} finally {
+  await vite.close()
+}

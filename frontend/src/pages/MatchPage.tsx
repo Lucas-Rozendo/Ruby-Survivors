@@ -1,29 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
-import type { Session } from '../services/matches'
-import { survivalConfig } from '../game/survival'
-import type { MatchStatus } from '../game/combat'
-import { emptyUpgradeRanks, xpForLevel } from '../game/combat'
+import type { GameSetup } from '../game/session'
+import { createMatch } from '../game/match'
+import type { MatchStatus } from '../game/matchStatus'
+import { matchStatus } from '../game/matchStatus'
 import type { GameAudio } from '../game/audio'
 import { classes, specialCost } from '../game/classes'
 import { UpgradeIcon } from '../components/UpgradeIcon'
-import { startingWeapon, weapons } from '../game/weapons'
-import { formatTime } from './PreviewPages'
+import { weapons } from '../game/weapons'
+import { formatTime } from '../formatTime'
 import { ActiveBuffs } from '../components/ActiveBuffs'
-import { emptyBuffs } from '../game/rareDrops'
 import { PauseInventory } from '../components/PauseInventory'
 
-export function MatchPage({ session, player, finish, home, audio, audioControls }: {
-  session: Session; player: string; finish: (status: MatchStatus) => void; home: () => void
+export function MatchPage({ game, player, finish, home, audio, audioControls }: {
+  game: GameSetup; player: string; finish: (status: MatchStatus) => void; home: () => void
   audio: GameAudio; audioControls: ReactNode
 }) {
-  const [status, setStatus] = useState<MatchStatus>({
-    health: classes[session.classId].health, maxHealth: classes[session.classId].health, seconds: 0,
-    ended: false, level: 1, xp: 0, xpNeeded: xpForLevel(1), kills: 0, offers: [],
-    bossesDefeated: 0, boss: null, choiceSeconds: survivalConfig.choiceSeconds,
-    classId: session.classId, specialCharge: 0, weapon: startingWeapon(session.classId),
-    upgradeRanks: emptyUpgradeRanks(), buffs: emptyBuffs(),
+  const [status, setStatus] = useState<MatchStatus>(() => {
+    const { combat, survival } = createMatch(game.seed, game.classId)
+    return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
   const pauseDialog = useRef<HTMLDialogElement>(null)
@@ -93,13 +89,13 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
-            <UpgradeIcon id={session.classId === 'knight' ? 'arc' : 'energy'} />{classes[session.classId].special}</span>
+            <UpgradeIcon id={game.classId === 'knight' ? 'arc' : 'energy'} />{classes[game.classId].special}</span>
             <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
         <ActiveBuffs buffs={status.buffs} />
       </div>
-      <GameArena session={session} player={player} onStatus={update} offers={status.offers} level={status.level}
+      <GameArena game={game} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
         weapon={status.weapon} upgradeRanks={status.upgradeRanks}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
@@ -114,7 +110,7 @@ export function MatchPage({ session, player, finish, home, audio, audioControls 
           </div>
         </> : pauseMenu === 'inventory' ? <>
           <h2 id="pause-title">Jogo pausado</h2>
-          <PauseInventory status={status} choices={session.replay.choices} />
+          <PauseInventory status={status} />
           <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>
           <div className="actions">
             <button type="button" data-default className="primary" onClick={() => setPauseMenu(null)}>Continuar partida</button>

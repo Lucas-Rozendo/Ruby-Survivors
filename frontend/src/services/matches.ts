@@ -1,36 +1,9 @@
 import rules from '../game/rules.json'
-import type { MatchStatus } from '../game/combat'
-import type { Replay } from '../game/match'
+import type { MatchStatus } from '../game/matchStatus'
+import { compatible, competitive, gameSetup } from '../game/session'
+import type { CompetitiveSession } from '../game/session'
 import { isClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
-
-export type Session = { id: string; seed: number; classId: ClassId; replay: Replay }
-type PendingResult = { session: Session; status: MatchStatus; player: string }
-const pendingKey = 'ruby-survivors-pending-result'
-
-export function readPendingResult(): PendingResult | null {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null')
-    return saved?.session?.id && isClassId(saved.session.classId) && saved.status && typeof saved.player === 'string'
-      ? saved : null
-  } catch { return null }
-}
-
-export function savePendingResult(value: PendingResult | null) {
-  try {
-    if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value))
-    else sessionStorage.removeItem(pendingKey)
-  } catch { /* The current screen can still retry if storage is unavailable. */ }
-}
-
-function playerToken() {
-  const stored = localStorage.getItem('ruby-survivors-player-token')
-  if (stored) return stored
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-    byte => byte.toString(16).padStart(2, '0')).join('')
-  localStorage.setItem('ruby-survivors-player-token', token)
-  return token
-}
 
 async function post(path: string, data: unknown) {
   const response = await fetch('/api/partidas' + path, { method: 'POST',
@@ -59,18 +32,19 @@ function comparableRules(config: unknown) {
 
 const localRules = comparableRules(rules)
 
-export async function openMatch(player: string, classId: ClassId): Promise<Session> {
-  const session = await post('', { player, token: playerToken(), classId })
-  if (comparableRules(session.config) !== localRules) throw Error('Recarregue para atualizar as regras.')
+export async function openMatch(player: string, classId: ClassId, token: string): Promise<CompetitiveSession> {
+  const session = await post('', { ...competitive, player, token, classId })
+  if (!compatible(session) || comparableRules(session.config) !== localRules) throw Error('Recarregue para atualizar as regras.')
   if (!isClassId(session.classId) || session.classId !== classId) throw Error('Classe da partida inválida.')
-  return { id: session.id, seed: session.seed, classId: session.classId, replay: { ticks: 0, commands: [], choices: [] } }
+  return { ...competitive, id: session.id, game: gameSetup(session.seed, session.classId) }
 }
 
-export async function finalize(session: Session, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
+export async function finalize(session: CompetitiveSession, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
+  if (!compatible(session)) throw Error('Sessão incompatível.')
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
   const path = '/' + session.id
   let answer = await post(path + '/finalizar', {
-    ...session.replay, result: { classId: session.classId, health, seconds, kills, level, bosses }
+    ...session.game.replay, ...competitive, result: { classId: session.game.classId, health, seconds, kills, level, bosses }
   })
   const deadline = Date.now() + 120000
   while (answer.status === 'validating') {

@@ -3,22 +3,20 @@ import type { KeyboardEvent } from 'react'
 import { loadRareCrystalArt } from '../game/dropArt'
 import { loadActors } from '../game/actorArt'
 import { startArena } from '../game/arenaEngine'
-import { bindKeyboard } from '../game/movement'
-import { bindJoystick } from '../game/joystick'
-import { bindAttack } from '../game/attackInput'
+import { bindControls } from '../game/controls'
 import type { GameAudio } from '../game/audio'
-import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/combat'
-import type { MatchStatus } from '../game/combat'
+import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/progression'
+import type { MatchStatus } from '../game/matchStatus'
 import { UpgradeIcon } from './UpgradeIcon'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
 import { evolveWeapon, isWeapon, isWeaponPath, weaponPaths, weapons, weaponStats } from '../game/weapons'
 import { classes } from '../game/classes'
 
-import type { Session } from '../services/matches'
+import type { GameSetup } from '../game/session'
 
 type Props = {
   manualPause: boolean
-  session: Session
+  game: GameSetup
   player: string
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
@@ -31,7 +29,7 @@ type Props = {
   specialReady: boolean
 }
 
-export function GameArena({ session, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
+export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -40,7 +38,6 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
   const attackRef = useRef<HTMLButtonElement>(null)
   const specialRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const surfaceRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -61,27 +58,15 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
     if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton) return
     let active = true
     const enabled = () => !pauseRef.current && !document.hidden && document.hasFocus() && !dialogRef.current?.open
-    const keyboard = bindKeyboard(enabled)
-    const joystick = bindJoystick(pad, thumb)
-    const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled)
-    const clearInput = () => { keyboard.clear(); joystick.clear(); attack.clear() }
-    const gestures = new AbortController()
-    const options = { passive: false, signal: gestures.signal }
-    const preventGesture = (event: Event) => event.preventDefault()
-    const screen = surfaceRef.current?.closest('.match-screen')
-    screen?.addEventListener('gesturestart', preventGesture, options)
-    screen?.addEventListener('gesturechange', preventGesture, options)
-    screen?.addEventListener('wheel', event => {
-      if ((event as WheelEvent).ctrlKey) event.preventDefault()
-    }, options)
+    const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton }, enabled)
     canvas.focus({ preventScroll: true })
     Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
       if (!active) return
-      arenaRef.current = startArena(canvas, actors, dropSheet, () => joystick.read() ?? keyboard.read(), attack.read, status => {
-        if (status.offers.length) clearInput()
+      arenaRef.current = startArena(canvas, actors, dropSheet, controls.readMovement, controls.readAttack, status => {
+        if (status.offers.length) controls.clear()
         onStatus(status)
-      }, session.seed, session.classId, session.replay, audio, value => {
-        if (value) clearInput()
+      }, game.seed, game.classId, game.replay, audio, value => {
+        if (value) controls.clear()
         setPaused(value)
       }, () => shakeRef.current)
       arenaRef.current.setManualPause(pauseRef.current)
@@ -92,12 +77,9 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
       active = false
       arenaRef.current?.dispose()
       arenaRef.current = null
-      keyboard.dispose()
-      joystick.dispose()
-      attack.dispose()
-      gestures.abort()
+      controls.dispose()
     }
-  }, [audio, onStatus, session])
+  }, [audio, onStatus, game])
 
   useLayoutEffect(() => {
     pauseRef.current = manualPause
@@ -137,8 +119,8 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
 
   return (
     <>
-      <div ref={surfaceRef} className="arena" onContextMenu={event => event.preventDefault()}>
-        <canvas ref={canvasRef} tabIndex={0} aria-label={`Arena de ${classes[session.classId].name}`} aria-describedby="arena-controls" />
+      <div className="arena" onContextMenu={event => event.preventDefault()}>
+        <canvas ref={canvasRef} tabIndex={0} aria-label={`Arena de ${classes[game.classId].name}`} aria-describedby="arena-controls" />
         {boss && <div className="boss-hud">
           <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
           <meter id="boss-life" min={0} max={boss.maxHealth} value={boss.health} />
@@ -153,7 +135,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
         <div className="attack-actions" hidden={choosing || failed}>
           <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
           <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
-            aria-label={classes[session.classId].special}>Especial</button>
+            aria-label={classes[game.classId].special}>Especial</button>
         </div>
       </div>
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
@@ -177,7 +159,7 @@ export function GameArena({ session, player, onStatus, offers, level, weapon, up
           {offers.map(({ id, rank }) => {
             if (isWeapon(id) || isWeaponPath(id)) {
               const next = evolveWeapon(weapon, id)
-              const stats = weaponStats(next, session.classId, upgradeRanks)
+              const stats = weaponStats(next, game.classId, upgradeRanks)
               const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
               const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
                 .flatMap(([key, conversion]) => {

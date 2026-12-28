@@ -14,6 +14,8 @@ end
 
 class Matches
   RULES = JSON.parse(File.read(File.expand_path('../frontend/src/game/rules.json', __dir__), encoding: 'UTF-8'))
+  # Optional on the legacy wire format. Only the competitive contract can enter the queue.
+  CONTRACT = { 'mode' => 'competitive', 'rulesVersion' => RULES.fetch('version'), 'engineVersion' => 1 }.freeze
   HZ = RULES.fetch('hz')
   DURATION = RULES.dig('survival', 'duration')
   PROGRESSION = RULES.fetch('progression')
@@ -66,7 +68,8 @@ class Matches
     @issued_ticket = @retired_ticket = 0
   end
 
-  def start(player, token = nil, class_id = 'mage')
+  def start(player, token = nil, class_id = 'mage', metadata: {})
+    check_contract(metadata, CONTRACT)
     name = player.is_a?(String) ? player.strip.gsub(/\s+/, ' ') : ''
     unless name.size.between?(1, 24) && name.bytesize <= 72 && !name.match?(/[[:cntrl:]]/)
       raise MatchError.new(422, 'Nome inválido.')
@@ -79,8 +82,9 @@ class Matches
       cleanup(now)
       raise MatchError.new(503, 'Arena ocupada.') if @sessions.size >= 2048
       id, seed = SecureRandom.hex(16), @seed_source.call
-      @sessions[id] = { start: now, expires: now + TTL, seed: seed, player: name, token: token, class_id: class_id }
-      { id: id, seed: seed, token: token, classId: class_id, config: RULES, expires_in: TTL }
+      @sessions[id] = { start: now, expires: now + TTL, seed: seed, player: name, token: token, class_id: class_id,
+                        contract: CONTRACT, legacy: !metadata.key?('mode') }
+      CONTRACT.merge(id: id, seed: seed, token: token, classId: class_id, config: RULES, expires_in: TTL)
     end
   end
 
@@ -88,6 +92,7 @@ class Matches
     entry = JSON.generate(data.slice('ticks', 'commands', 'choices', 'result'))
     @lock.synchronize do
       session = current_session(id)
+      check_contract(data, session.fetch(:contract), legacy: session.fetch(:legacy))
       raise MatchError.new(409, 'Partida já finalizada.', session[:done]) if session[:done]
       return queue_status(session) if session[:pending]
       ticks = data['ticks']
@@ -123,6 +128,14 @@ class Matches
   end
 
   private
+
+  def check_contract(data, contract, legacy: true)
+    return if legacy && contract.keys.none? { |key| data.key?(key) }
+
+    contract.each do |key, value|
+      raise MatchError.new(422, 'Modo ou versão incompatível.') unless data[key].eql?(value)
+    end
+  end
 
   def queue_status(session)
     { status: 'validating', ahead: session.fetch(:pending) - @retired_ticket - 1 }

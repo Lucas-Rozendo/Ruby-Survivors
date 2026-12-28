@@ -10,7 +10,7 @@ export function aimFromVector(x: number, y: number, previous: number) {
   return (Math.round(Math.atan2(y, x) * steps / turn) + steps) % steps
 }
 
-export function aimFromPointer(point: Vector, rect: Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>,
+export function aimFromPointer(point: Vector, rect: { left: number; top: number; width: number; height: number },
   player: Vector, width: number, height: number, previous: number) {
   if (!rect.width || !rect.height) return previous
   const x = (point.x - rect.left) * width / rect.width - player.x

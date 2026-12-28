@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
-import type { MatchStatus } from '../game/combat'
+import type { MatchStatus } from '../game/matchStatus'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 import { classes } from '../game/classes'
-
-export const formatTime = (seconds: number) =>
-  [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
+import { formatTime } from '../formatTime'
 
 export function ResultPage({ player, result, score, home, retry, ranking }: { player: string; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
   return (

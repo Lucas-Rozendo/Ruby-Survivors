@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { openMatch, finalize, readPendingResult, savePendingResult } from './services/matches'
-import type { Session } from './services/matches'
+import { beginSession, finishSession } from './services/matchFlow'
+import { readPendingResult, readAudioSettings, saveAudioSettings } from './services/storage'
+import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
 import { RankingPage, ResultPage } from './pages/PreviewPages'
-import type { MatchStatus } from './game/combat'
-import { createGameAudio, readAudioSettings, saveAudioSettings } from './game/audio'
+import type { MatchStatus } from './game/matchStatus'
+import { createGameAudio } from './game/audio'
 import type { ClassId } from './game/classes'
 
 const loadMatchPage = () => import('./pages/MatchPage')
@@ -14,7 +15,7 @@ export function App() {
   const [saved] = useState(readPendingResult)
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>(saved ? 'result' : 'home')
   const [player, setPlayer] = useState(saved?.player ?? '')
-  const [classId, setClassId] = useState<ClassId>(saved?.session.classId ?? 'mage')
+  const [classId, setClassId] = useState<ClassId>(saved?.session.game.classId ?? 'mage')
   const [result, setResult] = useState<MatchStatus | null>(saved?.status ?? null)
   const [session, setSession] = useState<Session | null>(saved?.session ?? null)
   const [score, setScore] = useState<number | null>(null)
@@ -41,7 +42,7 @@ export function App() {
     setPending(true)
     setError('')
     try {
-      const [, next] = await Promise.all([loadMatchPage(), openMatch(player, classId)])
+      const [, next] = await Promise.all([loadMatchPage(), beginSession('competitive', player, classId)])
       setSession(next)
       setScore(null)
       setScreen('match')
@@ -55,10 +56,8 @@ export function App() {
     setError('')
     setResult(status)
     setScreen('result')
-    savePendingResult({ session, status, player })
     try {
-      setScore(await finalize(session, status, setQueueAhead))
-      savePendingResult(null)
+      setScore(await finishSession(session, status, player, setQueueAhead))
     }
     catch (err) { setError(err instanceof Error ? err.message : 'Falha na validação.') }
     finally { busy.current = false; setPending(false); setQueueAhead(null) }
@@ -80,7 +79,7 @@ export function App() {
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         classId={classId} setClassId={setClassId}
         play={play} ranking={() => setScreen('ranking')} />}
-      {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage session={session} player={player} finish={finish} home={home}
+      {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage game={session.game} player={player} finish={finish} home={home}
         audio={audio} audioControls={<div className="audio-controls">
           <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volume dos efeitos"
             onChange={event => changeAudio(event.currentTarget.valueAsNumber, muted)} />
@@ -89,7 +88,7 @@ export function App() {
         </div>} /></Suspense>}
       {screen === 'result' && result && <ResultPage player={player} result={result} home={home}
         score={score} retry={play} ranking={() => setScreen('ranking')} />}
-      {screen === 'result' && !pending && session && result && score === null
+      {screen === 'result' && !pending && session?.mode === 'competitive' && result && score === null
         && <button className="primary" onClick={() => finish(result)}>Recuperar pontuação</button>}
       {screen === 'ranking' && <RankingPage home={home} />}
       </fieldset>

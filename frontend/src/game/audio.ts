@@ -20,24 +20,7 @@ const cues = {
 }
 
 export type SoundCue = keyof typeof cues
-const storageKey = 'ruby-survivors.audio'
-
-export function readAudioSettings(): { volume: number; muted: boolean } {
-  try {
-    const settings = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    if (settings && Number.isFinite(settings.volume) && typeof settings.muted === 'boolean')
-      return { volume: Math.max(0, Math.min(100, settings.volume)), muted: settings.muted }
-  } catch {
-    // Storage may be unavailable in private or embedded sessions.
-  }
-  return { volume: 50, muted: false }
-}
-
-export function saveAudioSettings(settings: ReturnType<typeof readAudioSettings>) {
-  try { localStorage.setItem(storageKey, JSON.stringify(settings)) } catch { /* Keep the in-memory setting. */ }
-}
-
-export function createGameAudio(settings = readAudioSettings()) {
+export function createGameAudio(settings: { volume: number; muted: boolean }) {
   let context: AudioContext | undefined
   let output: GainNode | undefined
   let volume = settings.volume / 100
