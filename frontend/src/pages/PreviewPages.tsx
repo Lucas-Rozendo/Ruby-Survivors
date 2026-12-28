@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
+import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
 import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 import { classes } from '../game/classes'
 import { formatTime } from '../formatTime'
 
-export function ResultPage({ player, result, score, home, retry, ranking }: { player: string; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
+export function ResultPage({ player, mode, result, score, home, retry, ranking }: { player: string; mode: Session['mode']; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
       <ArenaArt />
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
       <p>{player.trim()} · {classes[result.classId].name}</p>
+      {mode === 'adventure' && <p>Resultado local da aventura. Esta partida não participa do ranking oficial.</p>}
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>
-      {score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
+      {mode === 'competitive' && score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
       <dl className="stats">
         <div><dt>Vida restante</dt><dd>{result.health} HP</dd></div>
         <div><dt>Nível</dt><dd>{result.level}</dd></div>
@@ -22,7 +24,7 @@ export function ResultPage({ player, result, score, home, retry, ranking }: { pl
         <div><dt>Chefões derrotados</dt><dd>{result.bossesDefeated}</dd></div>
       </dl>
       <button className="primary" onClick={retry}>Jogar novamente</button>
-      <div className="actions"><button onClick={home}>Menu</button><button onClick={ranking}>Ranking</button></div>
+      <div className="actions"><button onClick={home}>Menu</button>{mode === 'competitive' && <button onClick={ranking}>Ranking</button>}</div>
     </section>
   )
 }

@@ -246,3 +246,18 @@ try {
 ```
 
 As quatro assinaturas de [determinism.cjs](backend/test/determinism.cjs) foram obtidas de `b985427`. Cada assinatura agrega em ordem os campos observáveis de cada tick antes de aplicar escolhas, incluindo posições, vida, inimigos, efeitos, ofertas e drops. [arena.mjs](frontend/test/arena.mjs) repete a verificação com o desenho ativo sobre um contexto simulado e testa controles, pausas e a regravação completa de 480 s. Para o Canvas real, usar o teste de navegador do baseline. A sonda de tempo continua envolvendo diretamente a chamada de separação e a de contagem instrumenta uma cópia de `collisions.js` em memória.
+
+## 11. Gameplay offline · Marco 12.1
+
+A interface passou a oferecer aventura offline e competitivo online. A aventura usa a mesma simulação v13 nesta etapa, com semente local, sem ID de sessão oficial, sem nome obrigatório e apenas resumo individual. O botão de repetição conserva o modo. Pendências competitivas permanecem recuperáveis pelo menu. As mecânicas futuras do GDD continuam planejadas.
+
+O build de produção gera `offline-worker.js` com o HTML da própria versão e a lista de assets gerados, incluindo o chunk da arena. Após a primeira carga e preparação bem-sucedida em HTTPS ou localhost, é possível reabrir o jogo sem acesso ao servidor. O cache é versionado; HTML e assets permanecem da mesma versão enquanto as abas antigas estão abertas. Fechar todas as abas do jogo permite ativar uma atualização já instalada. Nenhuma rota da API é interceptada ou armazenada pelo worker. No ambiente de desenvolvimento, o modo local funciona com o frontend disponível, mesmo sem Sinatra.
+
+Para reproduzir a verificação na raiz, após instalar as dependências:
+
+```powershell
+npm --prefix frontend run build
+node frontend/test/offline-browser.mjs
+```
+
+O teste usa um perfil separado do Edge/Chromium, carrega o build com um servidor estático local e o desliga antes de recarregar a página e jogar. Não usa a API de produção. Um primeiro acesso sem arquivos armazenados, bloqueio de service workers ou limpeza de dados do navegador exige uma nova preparação.

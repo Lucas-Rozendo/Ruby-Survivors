@@ -1,3 +1,4 @@
+import type { Session } from '../game/session'
 import { useRef } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
 import { survivalConfig } from '../game/survival'
@@ -8,13 +9,15 @@ import { ClassPortrait } from '../components/ClassPortrait'
 type Props = {
   player: string
   setPlayer: (name: string) => void
-  play: () => void
+  play: (mode: Session['mode']) => void
+  offlineReady: boolean | null
+  recover?: () => void
   ranking: () => void
   classId: ClassId
   setClassId: (classId: ClassId) => void
 }
 
-export function HomePage({ player, setPlayer, play, ranking, classId, setClassId }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, classId, setClassId }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
 
   return (
@@ -29,10 +32,10 @@ export function HomePage({ player, setPlayer, play, ranking, classId, setClassId
       </section>
       <form className="menu" onSubmit={(event) => {
         event.preventDefault()
-        if (player.trim()) play()
+        if (player.trim()) play('competitive')
       }}>
         <label className="field">
-          Nome do sobrevivente
+          Nome do sobrevivente (competitivo)
           <input required maxLength={24} pattern={'.*\\S.*'} value={player}
             onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
         </label>
@@ -58,7 +61,13 @@ export function HomePage({ player, setPlayer, play, ranking, classId, setClassId
             })}
           </div>
         </fieldset>
-        <button className="primary" type="submit">Jogar</button>
+        <button className="primary" type="button" onClick={() => play('adventure')}>Jogar aventura offline</button>
+        <p className="arena-controls">Partida local, sem ranking e sem necessidade de informar um nome.
+          {offlineReady ? ' Jogo preparado para abrir sem conexão neste navegador.'
+            : offlineReady === null ? ' A abertura sem conexão requer o build de produção com cache habilitado.'
+            : ' Para abrir sem conexão, carregue o jogo primeiro e aguarde a preparação dos arquivos.'}</p>
+        <button type="submit">Jogar competitivo online</button>
+        {recover && <button type="button" onClick={recover}>Recuperar partida competitiva</button>}
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
           <button type="button" onClick={() => guide.current?.showModal()}>Como jogar</button>

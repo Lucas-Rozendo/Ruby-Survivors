@@ -38,6 +38,11 @@ samples.each do |sample|
   post(client, '/api/partidas', { player: 'Mago', classId: 'inválida' }, 422)
   if sample == samples.first
     meta = { 'mode' => 'competitive', 'rulesVersion' => 13, 'engineVersion' => 1 }
+    offline = meta.merge('mode' => 'adventure')
+    post(client, '/api/partidas', offline.merge('player' => 'Teste', 'classId' => class_id), 422)
+    post(client, '/api/partidas/local/finalizar', sample.merge(offline), 404)
+    post(client, '/api/partidas/local/finalizar', sample.merge(meta), 404)
+    check(rankings.list.empty?, 'sem sessão oficial, sem classificação')
     session = post(client, '/api/partidas', meta.merge('player' => 'Teste', 'classId' => class_id), 201)
     check(session.slice(*meta.keys) == meta, 'contrato competitivo')
     now += sample['ticks'] / Matches::HZ.to_f

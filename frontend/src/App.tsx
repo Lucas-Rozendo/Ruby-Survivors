@@ -13,6 +13,10 @@ const MatchPage = lazy(() => loadMatchPage().then(page => ({ default: page.Match
 
 export function App() {
   const [saved] = useState(readPendingResult)
+  const [hasRecovery, setHasRecovery] = useState(Boolean(saved))
+  const [offlineReady, setOfflineReady] = useState<boolean | null>(
+    import.meta.env.PROD && 'serviceWorker' in navigator ? false : null,
+  )
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>(saved ? 'result' : 'home')
   const [player, setPlayer] = useState(saved?.player ?? '')
   const [classId, setClassId] = useState<ClassId>(saved?.session.game.classId ?? 'mage')
@@ -27,6 +31,18 @@ export function App() {
   const [audio] = useState(() => createGameAudio({ volume, muted }))
   useEffect(() => () => audio.dispose(), [audio])
 
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    const ready = () => setOfflineReady(Boolean(navigator.serviceWorker.controller))
+    navigator.serviceWorker.addEventListener('controllerchange', ready)
+    ready()
+    navigator.serviceWorker.register('/offline-worker.js').catch(() => {
+      // A blocked or failed cache must never prevent a normal online or local game.
+      setOfflineReady(navigator.serviceWorker.controller ? true : null)
+    })
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', ready)
+  }, [])
+
   function changeAudio(value: number, silent: boolean) {
     const settings = { volume: value, muted: silent }
     setAudioSettings(settings)
@@ -35,14 +51,14 @@ export function App() {
     if (!silent && value) audio.unlock(muted || volume === 0)
   }
 
-  async function play() {
+  async function play(mode: Session['mode']) {
     if (busy.current) return
     audio.unlock(true)
     busy.current = true
     setPending(true)
     setError('')
     try {
-      const [, next] = await Promise.all([loadMatchPage(), beginSession('competitive', player, classId)])
+      const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId)])
       setSession(next)
       setScore(null)
       setScreen('match')
@@ -52,7 +68,8 @@ export function App() {
   const finish = useCallback(async (status: MatchStatus) => {
     if (!session || busy.current) return
     busy.current = true
-    setPending(true)
+    const online = session.mode === 'competitive'
+    setPending(online)
     setError('')
     setResult(status)
     setScreen('result')
@@ -60,9 +77,21 @@ export function App() {
       setScore(await finishSession(session, status, player, setQueueAhead))
     }
     catch (err) { setError(err instanceof Error ? err.message : 'Falha na validação.') }
-    finally { busy.current = false; setPending(false); setQueueAhead(null) }
+    finally { busy.current = false; setPending(false); setQueueAhead(null); if (online) setHasRecovery(Boolean(readPendingResult())) }
   }, [session, player])
   const home = () => { setError(''); setScreen('home') }
+  function recover() {
+    const receipt = readPendingResult()
+    if (!receipt) { setHasRecovery(false); return }
+    setSession(receipt.session)
+    setPlayer(receipt.player)
+    setClassId(receipt.session.game.classId)
+    setResult(receipt.status)
+    setScore(null)
+    setError('')
+    setScreen('result')
+  }
+  const displayPlayer = session?.mode === 'adventure' ? player.trim() || 'Sobrevivente' : player
 
   return (
     <main className={screen === 'match' ? 'shell shell--playing' : 'shell'}>
@@ -78,16 +107,16 @@ export function App() {
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         classId={classId} setClassId={setClassId}
-        play={play} ranking={() => setScreen('ranking')} />}
-      {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage game={session.game} player={player} finish={finish} home={home}
+        play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')} />}
+      {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage game={session.game} mode={session.mode} player={displayPlayer} finish={finish} home={home}
         audio={audio} audioControls={<div className="audio-controls">
           <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volume dos efeitos"
             onChange={event => changeAudio(event.currentTarget.valueAsNumber, muted)} />
           <button type="button" aria-label="Silenciar áudio" aria-pressed={muted}
             onClick={() => changeAudio(volume, !muted)}>{muted ? 'Sem som' : 'Som'}</button>
         </div>} /></Suspense>}
-      {screen === 'result' && result && <ResultPage player={player} result={result} home={home}
-        score={score} retry={play} ranking={() => setScreen('ranking')} />}
+      {screen === 'result' && result && session && <ResultPage player={displayPlayer} mode={session.mode} result={result} home={home}
+        score={score} retry={() => play(session.mode)} ranking={() => setScreen('ranking')} />}
       {screen === 'result' && !pending && session?.mode === 'competitive' && result && score === null
         && <button className="primary" onClick={() => finish(result)}>Recuperar pontuação</button>}
       {screen === 'ranking' && <RankingPage home={home} />}

@@ -40,7 +40,7 @@ export async function openMatch(player: string, classId: ClassId, token: string)
 }
 
 export async function finalize(session: CompetitiveSession, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
-  if (!compatible(session)) throw Error('Sessão incompatível.')
+  if (session.mode !== 'competitive' || !session.id || !compatible(session)) throw Error('Sessão incompatível.')
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
   const path = '/' + session.id
   let answer = await post(path + '/finalizar', {

@@ -1,0 +1,161 @@
+// Run after npm run build. Starts only a static server, then shuts it down.
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const root = fileURLToPath(new URL('../dist/', import.meta.url))
+const bin = process.env.BROWSER_BIN || [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium',
+].find(existsSync)
+assert(bin, 'Set BROWSER_BIN to Chromium or Edge')
+const profile = mkdtempSync(join(tmpdir(), 'ruby-offline-'))
+const server = createServer((req, res) => {
+  const path = new URL(req.url, 'http://localhost').pathname
+  const file = path === '/' ? 'index.html' : path.slice(1)
+  if (!/^(index\.html|offline-worker\.js|assets\/[\w.-]+\.(js|css|png))$/.test(file)
+    || !existsSync(join(root, file))) { res.writeHead(404); res.end(); return }
+  const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png' }
+  res.setHeader('Content-Type', mime[file.split('.').at(-1)])
+  res.setHeader('Cache-Control', 'no-store')
+  res.end(readFileSync(join(root, file)))
+})
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+const origin = 'http://127.0.0.1:' + server.address().port
+const child = spawn(bin, ['--headless=new', '--no-first-run', '--no-default-browser-check',
+  '--disable-background-networking', '--window-size=1366,820', '--remote-debugging-port=0',
+  '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+let diagnostics = '', ws, closed = false
+child.stderr.on('data', data => { diagnostics = (diagnostics + data).slice(-1500) })
+const until = async (check, label, limit = 25000) => {
+  const end = Date.now() + limit
+  while (Date.now() < end) {
+    if (child.exitCode !== null) throw Error('Browser exited: ' + diagnostics)
+    try {
+      if (await check()) return
+    } catch (error) {
+      if (!/Execution context was destroyed|Cannot find context/.test(String(error))) throw error
+    }
+    await sleep(150)
+  }
+  throw Error('Timed out: ' + label)
+}
+const requests = [], pending = new Map()
+let id = 0
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const key = ++id
+    const timeout = setTimeout(() => { pending.delete(key); reject(Error(method + ' timeout')) }, 15000)
+    pending.set(key, { resolve, reject, timeout })
+    ws.send(JSON.stringify({ id: key, method, params }))
+  })
+}
+async function evaluate(expression) {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
+  return r.result.value
+}
+const selector = label => 'Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === ' + JSON.stringify(label) + ')'
+const click = async label => {
+  await until(() => evaluate('Boolean(' + selector(label) + ' && !(' + selector(label) + ').disabled)'), label)
+  await evaluate(selector(label) + '.click()')
+}
+const contains = value => 'document.body?.innerText.includes(' + JSON.stringify(value) + ')'
+const waitText = (value, limit) => until(() => evaluate(contains(value)), value, limit)
+const apiCalls = () => requests.filter(url => url.startsWith(origin + '/api/'))
+async function stopServer() {
+  if (closed) return
+  closed = true
+  const done = new Promise(resolve => server.close(resolve))
+  server.closeAllConnections()
+  await done
+}
+try {
+  const portFile = join(profile, 'DevToolsActivePort')
+  await until(() => existsSync(portFile), 'DevTools')
+  const port = Number(readFileSync(portFile, 'utf8').split(/\r?\n/)[0])
+  const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()
+  ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true })
+    ws.addEventListener('error', reject, { once: true })
+  })
+  ws.addEventListener('message', event => {
+    const data = JSON.parse(event.data)
+    if (data.method === 'Network.requestWillBeSent') requests.push(data.params.request.url)
+    const awaiting = pending.get(data.id)
+    if (!awaiting) return
+    clearTimeout(awaiting.timeout)
+    pending.delete(data.id)
+    if (data.error) awaiting.reject(Error(JSON.stringify(data.error)))
+    else awaiting.resolve(data.result)
+  })
+  await send('Page.enable')
+  await send('Network.enable')
+  await send('Page.navigate', { url: origin + '/' })
+  await send('Page.bringToFront')
+  await waitText('Jogo preparado para abrir sem conexão neste navegador.')
+  const keys = await evaluate('(async () => (await (await caches.open((await caches.keys()).find(k => k.startsWith("ruby-survivors-offline-")))).keys()).map(r => new URL(r.url).pathname))()')
+  assert(keys.includes('/index.html') && keys.some(p => p.includes('MatchPage-')))
+  assert(keys.every(p => !p.startsWith('/api/')))
+  assert.deepEqual(apiCalls(), [])
+  await stopServer()
+  await assert.rejects(fetch(origin + '/'))
+  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
+  await send('Page.reload')
+  await waitText('Jogar aventura offline')
+  await until(() => evaluate('Boolean(navigator.serviceWorker.controller) && !document.hidden && document.hasFocus()'), 'offline page focus')
+  assert.equal(await evaluate('document.querySelector("input[required]").value'), '')
+  await click('Jogar aventura offline')
+  await waitText('Aventura offline')
+  await until(() => evaluate('Boolean(document.querySelector("canvas"))'), 'arena')
+  await sleep(1500)
+  await click('Pausar')
+  await waitText('Jogo pausado')
+  assert(!(await evaluate(contains('O prazo da sessão continua correndo'))))
+  await click('Continuar partida')
+  await waitText('Resultado local da aventura.', 90000)
+  assert(!(await evaluate(contains('Pontuação oficial'))))
+  assert(!(await evaluate(contains('Recuperar pontuação'))))
+  assert.equal(await evaluate('sessionStorage.getItem("ruby-survivors-pending-result")'), null)
+  assert.deepEqual(apiCalls(), [])
+  console.log('OK: offline reload without origin, start, pause, resume and finish; zero API calls.')
+  await click('Jogar novamente')
+  await waitText('Aventura offline')
+  await click('Pausar')
+  await click('Voltar ao menu')
+  await click('Sair da partida')
+
+  const legacy = JSON.stringify({ session: { id: 'legacy', classId: 'mage', seed: 2,
+    replay: { ticks: 60, commands: [], choices: [] } },
+    player: 'Competidor', status: { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bossesDefeated: 0 } })
+  await evaluate('sessionStorage.setItem("ruby-survivors-pending-result", ' + JSON.stringify(legacy) + ')')
+  await send('Page.reload')
+  await waitText('Recuperar pontuação')
+  await click('Menu')
+  await click('Jogar aventura offline')
+  await waitText('Aventura offline')
+  await click('Pausar')
+  await click('Voltar ao menu')
+  await click('Sair da partida')
+  await click('Recuperar partida competitiva')
+  await waitText('Recuperar pontuação')
+  assert.equal(await evaluate('sessionStorage.getItem("ruby-survivors-pending-result")'), legacy)
+  assert.deepEqual(apiCalls(), [])
+  await click('Menu')
+  await click('Jogar competitivo online')
+  await until(() => evaluate('Boolean(document.querySelector("[role=alert]"))'), 'competitive failure without API')
+  assert(await evaluate(contains('Jogar aventura offline')))
+  assert.deepEqual(apiCalls(), [origin + '/api/partidas'])
+  assert.equal(await evaluate('sessionStorage.getItem("ruby-survivors-pending-result")'), legacy)
+  console.log('OK: local retry, competitive receipt retained, online failure without automatic conversion.')
+} finally {
+  ws?.close()
+  await stopServer()
+  if (child.exitCode === null) child.kill()
+}

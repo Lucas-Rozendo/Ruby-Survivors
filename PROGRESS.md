@@ -179,3 +179,11 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 
 - AGENTS.md atualizado para priorizar um agente por padrão, leituras e testes proporcionais, reutilização de evidências e minimarcos quando necessários. Regras anteriores preservadas.
 - Alteração exclusivamente documental. Verificação do diff e preservação das instruções anteriores; testes do jogo dispensados. Commit local autorizado. Sem push ou deploy.
+
+## Marco 12.1 — Gameplay offline · 28/12/2026
+
+- Concluído na commercial. Menu, arena, pausa e resumo passam a distinguir aventura offline e competitivo online. Aventura inicia sem nome obrigatório nem sessão remota, repete no mesmo modo e não acessa pontuação ou recuperação competitiva. O menu permite retomar uma pendência oficial anterior. Sem mudanças na simulação, rules.json v13, backend de produção, dependências ou benchmarks.
+- Build de produção prepara cache local e versionado do HTML e assets, incluindo a arena. O service worker exclui a API e conserva HTML e chunks da mesma versão durante a atualização. Primeiro carregamento e preparação em localhost ou HTTPS são necessários; sem PWA instalável nem conteúdo novo de aventura.
+- Validações aprovadas: build TypeScript/Vite/replay; módulos (incluindo partida offline com fetch indisponível e pendência preservada); replays e assinatura dos 43.892 ticks; sessões e ranking Ruby (incluindo tentativa sem ID oficial); entrega do worker por Sinatra com MIME JavaScript.
+- Edge headless em perfil novo com servidor exclusivamente estático: após preparação, servidor desligado e rede desabilitada, recarga, início, pausa, retomada e finalização local aprovados, sem chamadas à API. Repetição local, restauração de recibo legado e falha explícita do competitivo sem API aprovadas. Teste repetido após ajustes finais; sem teste em celular físico. Reprodução na seção 11 de ARCHITECTURE.md.
+- Sem commit, push ou deploy. Aguardando aprovação.

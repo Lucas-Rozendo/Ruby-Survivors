@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { GameArena } from '../components/GameArena'
-import type { GameSetup } from '../game/session'
+import type { GameSetup, Session } from '../game/session'
 import { createMatch } from '../game/match'
 import type { MatchStatus } from '../game/matchStatus'
 import { matchStatus } from '../game/matchStatus'
@@ -13,8 +13,8 @@ import { formatTime } from '../formatTime'
 import { ActiveBuffs } from '../components/ActiveBuffs'
 import { PauseInventory } from '../components/PauseInventory'
 
-export function MatchPage({ game, player, finish, home, audio, audioControls }: {
-  game: GameSetup; player: string; finish: (status: MatchStatus) => void; home: () => void
+export function MatchPage({ game, mode, player, finish, home, audio, audioControls }: {
+  game: GameSetup; mode: Session['mode']; player: string; finish: (status: MatchStatus) => void; home: () => void
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
@@ -73,7 +73,7 @@ export function MatchPage({ game, player, finish, home, audio, audioControls }: 
     <section ref={screen} className="screen match-screen" aria-labelledby="match-title"
       onPointerUpCapture={() => audio.unlock()} onKeyDownCapture={event => { if (!event.repeat) audio.unlock() }}>
       <div className="screen-top">
-        <h1 id="match-title">Arena</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
+        <h1 id="match-title">{mode === 'adventure' ? 'Aventura offline' : 'Arena competitiva'}</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
         {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
           aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
@@ -111,7 +111,7 @@ export function MatchPage({ game, player, finish, home, audio, audioControls }: 
         </> : pauseMenu === 'inventory' ? <>
           <h2 id="pause-title">Jogo pausado</h2>
           <PauseInventory status={status} />
-          <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>
+          {mode === 'competitive' && <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>}
           <div className="actions">
             <button type="button" data-default className="primary" onClick={() => setPauseMenu(null)}>Continuar partida</button>
             <button type="button" onClick={() => setPauseMenu('exit')}>Voltar ao menu</button>

@@ -7,6 +7,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
   optimizeDeps: { noDiscovery: true } })
 const load = file => vite.ssrLoadModule('/src/' + file + '.ts')
 try {
+  const { finalize } = await load('services/matches')
   const { beginSession, finishSession } = await load('services/matchFlow')
   const { readPendingResult, saveAudioSettings, readAudioSettings } = await load('services/storage')
   const rules = JSON.parse(readFileSync('src/game/rules.json'))
@@ -60,10 +61,20 @@ try {
     calls.push([url, JSON.parse(options.body)])
     return Response.json({ id: 'test', classId: 'mage', seed: 2, config: rules })
   }
-  const local = await beginSession('adventure', 'A', 'knight')
+  const onlineFetch = globalThis.fetch
+  globalThis.fetch = async () => { calls.push('unexpected'); throw Error('offline') }
+  const local = await beginSession('adventure', '', 'knight')
+  assert.equal(local.mode, 'adventure')
+  assert.equal(local.game.classId, 'knight')
+  assert(Number.isInteger(local.game.seed))
+  assert(!('id' in local))
+  assert.equal(local.game.replay.ticks, 0)
+  await assert.rejects(finalize(local, status, assert.fail), /Sessão incompatível/)
+
   assert.equal(await finishSession(local, status, 'A', assert.fail), null)
   assert.equal(calls.length, 0)
   assert.equal(memory.get(key), legacy)
+  globalThis.fetch = onlineFetch
   const online = await beginSession('competitive', 'A', 'mage')
   assert.equal(calls[0][1].mode, 'competitive')
   assert.equal(calls[0][1].rulesVersion, rules.version)
@@ -72,6 +83,13 @@ try {
   await assert.rejects(finishSession(online, status, 'A', assert.fail), /offline/)
   const pending = readPendingResult()
   assert.deepEqual(pending.session, online)
+  const pendingBeforeLocal = memory.get(key)
+  const offlineRetry = await beginSession('adventure', '', 'mage')
+  assert.notEqual(offlineRetry.game.replay, local.game.replay)
+  await finishSession(offlineRetry, status, '', assert.fail)
+  assert.equal(memory.get(key), pendingBeforeLocal)
+  await assert.rejects(beginSession('competitive', 'A', 'mage'), /offline/)
+  assert.equal(memory.get(key), pendingBeforeLocal)
   globalThis.fetch = async (url, options) => {
     assert.equal(url, '/api/partidas/test/finalizar')
     assert.deepEqual(JSON.parse(options.body), {
