@@ -56,3 +56,15 @@ Ruby Survivors é um survival ARPG de fantasia sombria para navegador, com poss�
 - O agente principal deve integrar e validar os resultados.
 - Economizar tokens sem comprometer a qualidade.
 - Executar exclusivamente o marco solicitado.
+
+## Economia de tokens e execução
+
+- Utilizar um único agente por padrão. Acionar subagentes somente quando houver benefício técnico claro, respeitando as regras de revisão e os limites de participação existentes.
+- Limitar a leitura aos arquivos relevantes e aos trechos necessários.
+- Evitar auditorias completas repetidas. Revisitar apenas o que mudou ou precisa de verificação.
+- Reutilizar a documentação, os benchmarks e as evidências existentes sempre que aplicáveis.
+- Não realizar refatorações fora do escopo autorizado.
+- Dividir tarefas extensas em minimarcos dentro do marco solicitado, respeitando as aprovações existentes.
+- Executar testes proporcionais ao escopo e ao risco das alterações, preservando as verificações obrigatórias de regressão e determinismo.
+- Manter respostas e registros objetivos, sem repetir informações desnecessariamente.
+- Priorizar simplicidade, qualidade e facilidade de manutenção.
