@@ -39,3 +39,10 @@ Marco 8 implementado. Resultados aceitos alimentam um ranking global em memória
 - Limite: Ruby reproduz movimento e sorteios e calcula os pontos; o combate usa o motor TypeScript no servidor. O replay não distingue comandos humanos de automação nem comprova a duração individual das pausas.
 - Marco 8: ranking e limite de requisições protegidos por Mutex; testes cobrem concorrência, pontuação decrescente, desempates, melhor resultado por token, CSV seguro, exportação e reinício administrativos. Polling de 5 s é cancelado ao desmontar a tela.
 - Os dados do ranking são temporários e são apagados ao reiniciar o servidor.
+
+## Marco 11.0 — Game Design Document · 26/12/2026
+
+- Concluída somente a documentação. GDD.md distingue a base local v13, a demo proposta e as ideias futuras a partir do código e das duas pranchas conceituais.
+- Proposta para avaliação — aventura de 8 minutos no Claustro das Marcas, Ressonância Rubi entre dois impactos manuais, quatro especializações e três talismãs. Competitivo v13 preservado. Vila, modo infinito e Steam ficam fora da demo.
+- Conferidos estrutura e tabelas do GDD, classes, armas, frequência, duração, limite de inimigos, custo do especial e horários dos chefes contra rules.json. Sem mudanças de código ou assets. Build e suítes do jogo não executados nesta etapa documental.
+- Pendente revisão do design e autorização do próximo marco. Nenhuma mecânica implementada.
