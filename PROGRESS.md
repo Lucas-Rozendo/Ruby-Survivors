@@ -200,3 +200,8 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Comparação direta de distância ao quadrado em ordem original, buffers reutilizáveis com crescimento sob demanda, raio reaproveitado, limites compartilhados e câmera de spawn sob demanda. Grade descartada por regressão em grupos densos. Sem pool de entidades por identidade dos alvos. Teto de 96 e regras v13 intactos.
 - [Método e resultados](benchmarks/simulation-13.1.md). Estresse pareado com 100/300/500 inimigos, 1.800 ticks conferidos. Com 500, p95 de avanço caiu 35,6% no disperso e 43,9% no concentrado. Variação nas cenas leves e no avanço do Golem entre execuções. Sem inferência sobre FPS.
 - Build, módulos, arena, nove suítes do motor, 43.892 ticks com e sem desenho simulado e duas suítes Ruby aprovados. Alterações locais anteriores do 12.2 preservadas. Sem commit, push ou deploy.
+
+## Marco 13.2 - Renderização - 28/12/2026
+
+- [Comparação e reprodução](benchmarks/render-13.2.md). WebView2, quatro estados finais do 11.2 conferidos. Canvas atual a 59,99 FPS no Golem. Em cena sintética com 500 atores, 1.500 partículas e oito luzes, Canvas 57,61 FPS e PixiJS 60,00 FPS. Heap JS compartilhado, sem medição de VRAM ou celular.
+- Mantido Canvas 2D. Protótipo PixiJS 7.4.2/WebGL isolado em benchmarks. Sem alterações no Game Core, no jogo ou nas dependências de produção. Sem commit, push ou deploy.
