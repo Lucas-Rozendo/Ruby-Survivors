@@ -158,3 +158,10 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Integração preparada na árvore separada .rs-1111-dfcb138/integracao, ao lado do repositório. Conflito em PROGRESS.md resolvido mantendo ambos os históricos. Revisão confirmou apenas quatro documentos diferentes de a59b8ef.
 - Passaram o build do frontend e do replay, nove suítes Node, duas Ruby e as três rodadas de carga local (10/10, 30/30 e 50/50). O p95 do recibo na última rodada foi de 43,54 s.
 - Após aprovação, integração por commit de merge local na commercial, com dfcb138 e a59b8ef como pais. Sem reset ou push. A main local continua em 6fad284. A cópia de segurança preserva os arquivos e o índice anteriores.
+
+## Marco 11.2 — Baseline técnico · 26/12/2026
+
+- Referência v13 no commit 499c773. Cenários, método, limitações e reprodução em [benchmarks/README.md](benchmarks/README.md). Dados por rodada em benchmarks/engine-v13.json, canvas-v13.json e load-v13.json.
+- Build, nove suítes Node, sessões e ranking Ruby passaram. Quatro cenas de 300 ticks com sementes 2 e 12345, três rodadas cada. Os campos finais conferidos coincidiram entre Node e Edge. Pico amostrado de RSS do Node de 59,36 MiB.
+- Golem com 96 inimigos, 4.560 pares por tick e até 113 entidades. Medianas dos p95 de avanço, separação de inimigos e desenho de 0,0574, 0,0417 e 1,48 ms. Edge headless registrou 60,00, 43,73 e 59,99 FPS nessa cena. Sem medição da interface completa ou de celular físico.
+- Carga local com 90/90 recibos válidos. P95 de 8,25 s, 19,63 s e 35,10 s em lotes de 10, 30 e 50 finalizações. Nenhuma otimização ou alteração no jogo. Aguardando aprovação do próximo marco.

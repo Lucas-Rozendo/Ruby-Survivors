@@ -1,0 +1,53 @@
+[
+  {
+    "players": 10,
+    "status": {
+      "200": 10
+    },
+    "menu_p95_ms": 274.7,
+    "open_batch_ms": 85.3,
+    "dispatch_p95_ms": 150.1,
+    "receipt_p95_ms": 8247.5,
+    "finish_batch_ms": 8285,
+    "validate_p50_ms": 646.4,
+    "trace_p50_ms": 31.4,
+    "ruby_cpu_s": 1.173,
+    "ruby_ram_peak_mb": 56.1,
+    "worker_cpu_s": 7.875,
+    "worker_ram_peak_mb": 67.5
+  },
+  {
+    "players": 30,
+    "status": {
+      "200": 30
+    },
+    "menu_p95_ms": 540.3,
+    "open_batch_ms": 96.4,
+    "dispatch_p95_ms": 266.2,
+    "receipt_p95_ms": 19625.8,
+    "finish_batch_ms": 19700.2,
+    "validate_p50_ms": 629.2,
+    "trace_p50_ms": 24.1,
+    "ruby_cpu_s": 3.328,
+    "ruby_ram_peak_mb": 58,
+    "worker_cpu_s": 18.359,
+    "worker_ram_peak_mb": 85.2
+  },
+  {
+    "players": 50,
+    "status": {
+      "200": 50
+    },
+    "menu_p95_ms": 1046.6,
+    "open_batch_ms": 279,
+    "dispatch_p95_ms": 326.9,
+    "receipt_p95_ms": 35103.7,
+    "finish_batch_ms": 39983.3,
+    "validate_p50_ms": 700.2,
+    "trace_p50_ms": 29.9,
+    "ruby_cpu_s": 6.204,
+    "ruby_ram_peak_mb": 61.7,
+    "worker_cpu_s": 34.906,
+    "worker_ram_peak_mb": 121.3
+  }
+]
