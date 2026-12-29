@@ -108,7 +108,7 @@ try {
   console.log('OK: camera, aim, shake, keyboard, touch, pause, resize, timing, audio, recording.')
 
   // Drive the real scheduler with irregular frames and resolve upgrades through its public API.
-  const sample = JSON.parse(readFileSync('../backend/test/fixtures-v15.json')).find(s => s.result.seconds === 480)
+  const sample = JSON.parse(readFileSync('../backend/test/fixtures-v16.json')).find(s => s.result.seconds === 480)
   const recorded = { commands: [], choices: [], ticks: 0 }
   const stream = replayStream(sample)
   window.setTimeout = setTimeout

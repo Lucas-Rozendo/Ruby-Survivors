@@ -5,7 +5,7 @@ const { createServer } = require('node:net')
 const assert = require('node:assert/strict')
 const { setTimeout: sleep } = require('node:timers/promises')
 const safeHost = '127.0.0.1'
-const sample = require('./fixtures-v15.json').find(row => row.result.seconds === 480)
+const sample = require('./fixtures-v16.json').find(row => row.result.seconds === 480)
 const exec = promisify(execFile)
 const percentile = (items, p) => items.length
   ? +items.slice().sort((a, b) => a - b)[Math.ceil(items.length * p) - 1].toFixed(1) : null

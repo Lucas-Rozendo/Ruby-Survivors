@@ -73,6 +73,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
       .filter(([id]) => weapon.paths[id as keyof typeof weapon.paths] > 0)
       .map(([id, path]) => `${path.name} ×${weapon.paths[id as keyof typeof weapon.paths]}`).join(' · ')}</p>}
     <h3>Habilidades equipadas</h3>
+    <p>A arma marca por {fmt(rules.resonance.markTicks / rules.hz)} s. O losango rubi indica a marca. Quando uma secundária automática atinge esse inimigo, ela consome a marca se a reação estiver pronta.</p>
     <ul className="pause-items skill-slots">
       {Array.from({ length: rules.skillSlots.secondary }, (_, index) => {
         const id = secondary[index]
@@ -82,6 +83,8 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
           {id && <UpgradeIcon id={id} />}
           <div><small>Secundária {index + 1} · Automática</small>
             <strong>{id ? (id === 'orbit' ? upgrades.orbit.name : skills[id].name) + ` · Nível ${rank}` : 'Espaço vazio'}</strong>
+            {id && <small>{id === 'orbit' ? 'Físico · Onda de impacto' : id === 'ashSeal'
+              ? 'Fogo · Explosões em cadeia' : 'Gelo · Estilhaçamento'}</small>}
             <small>{id === 'orbit' ? `${rank} cristal(is) em órbita` : stats ? `${fmt(stats.damage)} de dano base · ${stats.range} px · ${fmt(stats.interval)} s` : 'Adquira ao subir de nível.'}</small>
           </div>
         </li>

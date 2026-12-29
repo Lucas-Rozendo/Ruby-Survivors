@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict')
-const fixtures = require('./fixtures-v15.json')
+const fixtures = require('./fixtures-v16.json')
 const { reproduce } = require('../build/match.js')
 const { hz, survival } = require('../build/rules.json')
 assert(fixtures.some(sample => sample.result.health === 0))

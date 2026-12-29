@@ -1,3 +1,5 @@
+import { createResonance, prime, trigger, resolveReactions } from './resonance'
+import type { Element } from './resonance'
 import rules from './rules.json'
 import { agilityScale, buffActive, furyScale } from './rareDrops'
 import type { RareCrystal } from './rareDrops'
@@ -51,6 +53,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     lastImpactAt: -Infinity,
     lastCast: null as { aim: number; at: number; weapon: WeaponId } | null,
     ranks: emptyUpgradeRanks(),
+    resonance: createResonance(),
     skillRanks: emptySkillRanks(),
     skillReadyAt: { runicShard: 0, ashSeal: 0 },
     acquired: {} as Acquired,
@@ -80,11 +83,13 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
   }
 }
 
-function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true) {
+function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true, source: 'manual' | 'special' | 'reaction' | Element = charge ? 'manual' : 'special') {
   const { enemies } = survival
   const enemy = enemies[index]
+  if (source === 'manual') prime(enemy, survival.elapsed)
+  else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
-  const critical = combat.critRandom() < criticalChance(combat.ranks.crit)
+  const critical = source !== 'reaction' && combat.critRandom() < criticalChance(combat.ranks.crit)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
   combat.hitCount++
   if (critical) combat.criticalHits++
@@ -125,7 +130,7 @@ function strikeArea(combat: Progress, player: Vector, survival: Survival, radius
     const dy = enemies[index].y - player.y
     const distance = dx * dx + dy * dy
     if (distance > radius * radius || (angle !== undefined && dx * ux + dy * uy < Math.sqrt(distance) * threshold)) continue
-    hit(combat, survival, index, power, charge)
+    hit(combat, survival, index, power, charge, charge ? 'manual' : 'fire')
   }
 }
 
@@ -160,7 +165,7 @@ function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vec
     if (id === 'runicShard') {
       const target = enemies[nearest]
       effect(combat, player, 'runicShard', .22, { radius: Math.sqrt(squared), angle: Math.atan2(target.y - player.y, target.x - player.x) })
-      hit(combat, survival, nearest, stats.damage, false)
+      hit(combat, survival, nearest, stats.damage, false, 'ice')
     } else {
       strikeArea(combat, player, survival, stats.range, stats.damage, undefined, 0, false)
       effect(combat, player, 'ashSeal', .35, { radius: stats.range })
@@ -338,11 +343,13 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       if ((enemy.x - orbit.x) ** 2 + (enemy.y - orbit.y) ** 2 > (enemiesConfig[enemy.kind].radius + orbitRule.hitRadius) ** 2) continue
       if ((combat.orbitHits.get(enemy) ?? 0) > elapsed) continue
       combat.orbitHits.set(enemy, elapsed + orbitRule.repeatSeconds)
-      hit(combat, survival, index, classRule.damage * powerScale * orbitRule.damageScale)
+      hit(combat, survival, index, classRule.damage * powerScale * orbitRule.damageScale, true, 'physical')
     }
   }
 
   updateAutomaticSkills(combat, survival, player)
+  resolveReactions(combat.resonance, survival, player, classRule.damage * powerScale, combat,
+    (index, damage) => hit(combat, survival, index, damage, false, 'reaction'))
 
   collectLoot(combat, survival, player, dt)
   ageEffects(effects, dt)

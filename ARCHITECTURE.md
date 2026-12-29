@@ -302,3 +302,15 @@ Regras v15. O `skills.ts` define os espaços de build, ranks e parâmetros a par
 `combat.ts` executa as secundárias depois da arma, em ordem fixa, com temporizadores de simulação e desempate por ordem existente dos inimigos. Alvos ausentes não gastam recarga. O dano das novas habilidades usa o fluxo único de impacto, crítico, fúria e drops; o dano da órbita conserva o comportamento anterior. O desenho recebe efeitos confirmados e não escreve no mundo. O servidor reproduz a mesma lista de IDs autorizados, disponibilidade, ordem e RNG em Ruby, além do replay oficial TypeScript. O formato de comandos permanece, com as escolhas adicionais por ID. Recibos explicitamente v14 não são compatíveis com o contrato v15; o save v1 continua inalterado.
 
 Os fixtures históricos v13 ficam intactos e pertencem às medições anteriores. A suíte ativa usa `backend/test/fixtures-v15.json`, reproduzível por `node backend/test/generate-fixtures-v15.cjs` após o build. O teste `node backend/test/skills.cjs` verifica slots, limites, recarga, dano, drops, efeitos, atributos e evolução para ambas as classes. Os benchmarks v13 devem ser executados nos respectivos commits históricos, não no motor v15.
+
+## 15. Ressonância Rubi — Marco 14.3
+
+Nas regras v16, cada acerto da arma principal aplica ou renova um losango rubi no inimigo por 150 ticks. Para este marco, a marca acompanha o alvo e uma secundária a consome, conforme o pedido de reações elementais. O traço A–B do GDD continua como proposta. Cada elemento tem recarga independente de 24 ticks. Se estiver em recarga, preserva a marca. Se dois elementos coincidirem, vale a ordem de resolução da simulação (órbita, estilhaço, selo). Especiais e reações não marcam.
+
+- Selo de Cinzas produz fogo. Até quatro explosões de raio 46, com seis ticks entre elas. Cada uma reserva a marca viva mais próxima em até 70 px, com desempate por ordem de surgimento, antes do dano da explosão. O próximo centro fica fixo. Cada alvo sofre dano uma única vez por cadeia.
+- Estilhaço Rúnico produz gelo. Oito raios até 96 px, com largura de colisão de 4 px mais o raio do alvo. Um alvo atingido por múltiplos raios recebe um único acerto.
+- Crystal Orbit produz uma onda física de raio 65 e desloca inimigos comuns em até 22 px, respeitando os limites da arena. Elites e chefes recebem dano sem deslocamento.
+
+As reações usam respectivamente 70%, 95% e 60% do dano base da classe com Ruby Power e Fúria, sem crítico extra nem carga de especial. O fluxo de abates, drops e cura é compartilhado. Só a rotina de fogo agenda uma continuação, sem recursão. O agendamento usa o tempo da simulação e independe dos efeitos descartáveis do Canvas. Parâmetros em rules.json, lógica em resonance.ts e desenho em resonanceArt.ts. A pausa e as cartas explicam as combinações.
+
+O contrato competitivo v16 requer cliente e servidor compatíveis. As escolhas e comandos conservam o formato. Fixtures v15 permanecem históricos. Após o build, use node backend/test/resonance.cjs e node backend/test/determinism.cjs. Para regenerar os cenários v16, use node backend/test/generate-fixtures-v16.cjs.

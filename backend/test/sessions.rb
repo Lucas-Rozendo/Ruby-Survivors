@@ -19,7 +19,7 @@ def post(client, path, data, expected)
   JSON.parse(response.body)
 end
 
-samples = JSON.parse(File.read(File.join(__dir__, 'fixtures-v15.json')))
+samples = JSON.parse(File.read(File.join(__dir__, 'fixtures-v16.json')))
 samples.each do |sample|
   now = 1000.0
   rankings = Rankings.new

@@ -1,3 +1,4 @@
+import { drawMark, drawReaction } from './resonanceArt'
 import { crystalArt } from './dropArt'
 import { aimAngle } from './aim'
 import rules from './rules.json'
@@ -223,6 +224,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         drawBoulder(ctx, 31, -4 - 50 * lift, .62 + .38 * lift, .28 * lift)
       }
       ctx.restore()
+      if (enemy.rubyUntil) drawMark(ctx, enemyX, enemyY - size * .85, enemy.rubyUntil - Math.round(time * rules.hz))
       if (enemy.castAt !== undefined) {
         const remaining = enemy.castAt - survival.elapsed
         crystal(enemy.x, enemy.y - 20, remaining < 0.15 ? 5 : 3, '#fbd3ff')
@@ -360,6 +362,10 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
       if (fx.radius !== undefined) {
         const px = fx.x - cameraX, py = fx.y - cameraY
+        if (fx.kind === 'fire' || fx.kind === 'ice' || fx.kind === 'physical') {
+          drawReaction(ctx, fx.kind, px, py, fx.radius, progress)
+          continue
+        }
         if (fx.kind === 'runicShard') {
           const dx = Math.cos(fx.angle ?? 0), dy = Math.sin(fx.angle ?? 0)
           const tx = px + dx * fx.radius, ty = py + dy * fx.radius

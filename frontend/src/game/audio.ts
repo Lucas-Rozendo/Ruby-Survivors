@@ -1,4 +1,7 @@
 const cues = {
+  fire: { from: 205, to: 43, seconds: .22, strength: .42, gap: .09 },
+  ice: { from: 1320, to: 475, seconds: .17, strength: .33, gap: .15 },
+  physical: { from: 140, to: 37, seconds: .26, strength: .50, gap: .18 },
   ready: { from: 440, to: 660, seconds: 0.13, strength: 0.36, gap: 0.18 },
   attack: { from: 550, to: 265, seconds: 0.075, strength: 0.27, gap: 0.10 },
   sword: { from: 260, to: 118, seconds: 0.14, strength: 0.34, gap: 0.14 },

@@ -1,5 +1,11 @@
 {
-  "version": 15,
+  "version": 16,
+  "resonance": {
+    "markTicks": 150, "cooldownTicks": 24,
+    "fire": {"radius": 46, "scale": 0.7, "maxBursts": 4, "delayTicks": 6, "linkRange": 70},
+    "ice": {"radius": 96, "scale": 0.95, "shards": 8, "width": 4},
+    "physical": {"radius": 65, "scale": 0.6, "push": 22}
+  },
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -260,8 +266,8 @@
   },
   "skillSlots": {"secondary": 2, "relic": 1, "special": 1},
   "skills": {
-    "runicShard": {"slot": "secondary", "name": "Estilhaço Rúnico", "description": "Dispara automaticamente contra o inimigo mais próximo. Evoluções aumentam dano e alcance.", "max": 3, "range": 110, "rangeBonus": 15, "intervalTicks": 84, "damageScale": 0.65, "damageBonus": 0.35},
-    "ashSeal": {"slot": "secondary", "name": "Selo de Cinzas", "description": "Pulsa automaticamente ao redor do herói quando há inimigos próximos. Evoluções ampliam dano e raio.", "max": 3, "range": 50, "rangeBonus": 8, "intervalTicks": 162, "damageScale": 0.5, "damageBonus": 0.25},
+    "runicShard": {"slot": "secondary", "name": "Estilhaço Rúnico", "description": "Gelo · Atinge o mais próximo. Uma marca rubi libera estilhaços radiais. Evolui dano e alcance.", "max": 3, "range": 110, "rangeBonus": 15, "intervalTicks": 84, "damageScale": 0.65, "damageBonus": 0.35},
+    "ashSeal": {"slot": "secondary", "name": "Selo de Cinzas", "description": "Fogo · Pulsa ao redor do herói. Marcas rubi explodem em cadeia. Evolui dano e raio.", "max": 3, "range": 50, "rangeBonus": 8, "intervalTicks": 162, "damageScale": 0.5, "damageBonus": 0.25},
     "rubyHeart": {"slot": "relic", "name": "Coração de Rubi", "description": "+8% da vida máxima base e cura do mesmo valor por nível.", "max": 3, "bonus": 0.08},
     "ironSigil": {"slot": "relic", "name": "Sigilo de Ferro", "description": "+4 pontos percentuais de redução de dano por nível.", "max": 3, "bonus": 0.04},
     "specialAttunement": {"slot": "special", "name": "Rito do Especial", "description": "+20% de dano do especial da classe por evolução. Não altera o custo de energia.", "max": 2, "bonus": 0.2}
@@ -324,7 +330,7 @@
     },
     "orbit": {
       "name": "Crystal Orbit",
-      "description": "+1 cristal que causa dano em órbita",
+      "description": "Físico · +1 cristal em órbita. Marcas rubi liberam uma onda de impacto.",
       "max": 3,
       "color": "#bb9cff"
     },

@@ -5,7 +5,7 @@ import type { EnemyKind } from './survival'
 const maxEffects = 64
 
 export type Effect = Vector & {
-  kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'whirlwind' | 'runicShard' | 'ashSeal'
+  kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'whirlwind' | 'runicShard' | 'ashSeal' | 'fire' | 'ice' | 'physical'
   life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
   crystal?: RareCrystal; defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
 }
