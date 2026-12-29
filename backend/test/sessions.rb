@@ -37,7 +37,7 @@ samples.each do |sample|
   post(client, '/api/partidas', { player: 'Mago', token: 'curto' }, 422)
   post(client, '/api/partidas', { player: 'Mago', classId: 'inválida' }, 422)
   if sample == samples.first
-    meta = { 'mode' => 'competitive', 'rulesVersion' => 13, 'engineVersion' => 1 }
+    meta = Matches::CONTRACT
     offline = meta.merge('mode' => 'adventure')
     post(client, '/api/partidas', offline.merge('player' => 'Teste', 'classId' => class_id), 422)
     post(client, '/api/partidas/local/finalizar', sample.merge(offline), 404)
@@ -66,6 +66,8 @@ samples.each do |sample|
   post(client, path, sample.merge('commands' => [[1, 0, 0, Matches::AIM_STEPS, 1, 0]]), 422)
   post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 2, 0]]), 422)
   post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 1, 2]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 1, 0, 2]]), 422)
+  post(client, path, sample.merge('commands' => [[1, 0, 0, 0, 1, 0, nil]]), 422)
   if sample['result']['health'].zero? && class_id == 'mage'
     redirected = sample.fetch('commands').map { |tick, x, y, aim, firing, special| [tick, x, y, (aim + Matches::AIM_STEPS / 2) % Matches::AIM_STEPS, firing, special] }
     post(client, path, sample.merge('commands' => redirected), 422)
@@ -95,6 +97,31 @@ samples.each do |sample|
   expired = open.call
   now += Matches::TTL
   post(client, "/api/partidas/#{expired}/finalizar", sample, 410)
+end
+raw, error, process = Open3.capture3('node', File.join(__dir__, 'manual.cjs'), '--fixtures')
+check(process.success?, "replays com esquiva: #{error}")
+JSON.parse(raw).each do |sample|
+  class_id = sample.dig('result', 'classId')
+  now = 1000.0
+  rankings = Rankings.new
+  matches = Matches.new(rankings: rankings, clock: -> { now }, seed_source: -> { sample['seed'] })
+  expected_position = sample.fetch('position')
+  actual_position = matches.send(:trace, sample['seed'], class_id, sample['ticks'], sample['commands'], sample['choices'])
+  check(%w[x y].each_with_index.all? { |axis, i| (actual_position[i] - expected_position[axis]).abs < 0.00001 },
+        'paridade Ruby/TS da esquiva')
+  RubySurvivorsApi.set :rankings, rankings
+  RubySurvivorsApi.set :matches, matches
+  RubySurvivorsApi.set :limiter, RateLimiter.new(clock: -> { now })
+  client = Rack::MockRequest.new(RubySurvivorsApi)
+  session = post(client, '/api/partidas', Matches::CONTRACT.merge('player' => 'Esquiva', 'classId' => class_id), 201)
+  path = "/api/partidas/#{session.fetch('id')}/finalizar"
+  now += sample['ticks'] / Matches::HZ.to_f
+  payload = sample.merge(Matches::CONTRACT)
+  invalid_commands = sample['commands'].map(&:dup)
+  invalid_commands[0][6] = 2
+  post(client, path, payload.merge('commands' => invalid_commands), 422)
+  answer = post(client, path, payload, 200)
+  check(answer.except('score') == sample.fetch('result') && rankings.list.one?, 'replay de esquiva validado')
 end
 check(Matches::DURATION == 480 && Matches::MAX_TICKS == 28_800 && Matches::MAX_CHOICES >= 30, 'duração e escolhas')
 check(Matches::TTL == 540 + Matches::MAX_CHOICES * 8, 'prazo inclui escolhas avançadas')

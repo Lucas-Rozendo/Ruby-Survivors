@@ -190,10 +190,10 @@ class Matches
 
   def validate_replay(session, data)
     ticks, commands, choices = data.values_at('ticks', 'commands', 'choices')
-    validate_events(commands, ticks, 6, ticks, true) do |_, x, y, aim, firing, special|
+    validate_events(commands, ticks, [6, 7], ticks, true) do |_, x, y, aim, firing, special, dodge = 0|
       [x, y].all? { |v| v.is_a?(Integer) && (-1..1).cover?(v) } &&
         aim.is_a?(Integer) && aim.between?(0, AIM_STEPS - 1) &&
-        [firing, special].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
+        [firing, special, dodge].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
     end
     validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
       RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
@@ -220,7 +220,7 @@ class Matches
     invalid unless rows.is_a?(Array) && rows.size <= limit
     previous = 0
     rows.each do |row|
-      invalid unless row.is_a?(Array) && row.size == width && row.first.is_a?(Integer) &&
+      invalid unless row.is_a?(Array) && Array(width).include?(row.size) && row.first.is_a?(Integer) &&
         row.first.between?(1, ticks) && row.first >= previous && (!strict || row.first > previous) && yield(*row)
       previous = row.first
     end
@@ -239,7 +239,10 @@ class Matches
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
     agility_bonus = RULES.dig('progression', 'rareDrops', 'crystals', 'agility', 'bonus')
-    ci = ui = ai = dx = dy = 0
+    ci = ui = ai = dx = dy = aim = 0
+    dodge_config = RULES.dig('combat', 'dodge', class_id)
+    dodge_left = dodge_cooldown = 0
+    dodge_x = dodge_y = 0.0
     agility_scale = 1
     step_x = step_y = 0
     moving_speed = speed.to_f
@@ -250,16 +253,34 @@ class Matches
         agility_scale = ai.odd? ? 1 + agility_bonus : 1
       end
       command_changed = commands.dig(ci, 0) == tick
+      dodge_requested = false
       if command_changed
-        _, dx, dy = commands[ci]
+        _, dx, dy, aim, _, _, dodge = commands[ci]
+        dodge_requested = dodge == 1
         ci += 1
       end
       if command_changed || agility_changed
         distance = moving_speed * agility_scale / HZ / [1, Math.hypot(dx, dy)].max
         step_x, step_y = dx * distance, dy * distance
       end
-      x = (x + step_x).clamp(min_x, max_x)
-      y = (y + step_y).clamp(min_y, max_y)
+      dodge_cooldown = [0, dodge_cooldown - 1].max
+      if dodge_requested && dodge_cooldown.zero? && dodge_left.zero?
+        angle = aim * Math::PI * 2 / AIM_STEPS
+        vx, vy = dx.zero? && dy.zero? ? [Math.cos(angle), Math.sin(angle)] : [dx, dy]
+        length = Math.hypot(vx, vy)
+        dodge_x, dodge_y = vx / length, vy / length
+        dodge_left = dodge_config.fetch('durationTicks')
+        dodge_cooldown = dodge_config.fetch('cooldownTicks')
+      end
+      if dodge_left.positive?
+        distance = dodge_config.fetch('speed').to_f / HZ / [1, Math.hypot(dodge_x, dodge_y)].max
+        x = (x + dodge_x * distance).clamp(min_x, max_x)
+        y = (y + dodge_y * distance).clamp(min_y, max_y)
+        dodge_left -= 1
+      else
+        x = (x + step_x).clamp(min_x, max_x)
+        y = (y + step_y).clamp(min_y, max_y)
+      end
       while choices.dig(ui, 0) == tick
         level = ui + 2
         id = choices[ui][1]

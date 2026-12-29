@@ -21,7 +21,7 @@ type ReadView<T> = { readonly [K in keyof T]: ReadView<T[K]> }
 type Scene = ReadView<Pick<Match, 'position' | 'combat' | 'survival'>>
 type Animation = Readonly<{
   previous: Vector; facing: number; aim: number; walking: boolean; animationTime: number
-  castStarted: number; channeling: boolean; specialAngle: number
+  specialAngle: number
 }>
 
 const step = 1 / rules.hz
@@ -62,12 +62,14 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const { position, combat, survival } = scene
     const { classId } = combat
     const knight = classId === 'knight'
-    const { previous, facing, aim, walking, animationTime, castStarted, channeling, specialAngle } = animation
+    const { previous, facing, aim, walking, animationTime, specialAngle } = animation
     const x = Math.round(previous.x + (position.x - previous.x) * blend)
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
     const { width: viewWidth, height: viewHeight } = canvas
     const specialAge = survival.elapsed - combat.lastSpecialAt
-    const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake)
+    const feedback = rules.combat.feedback[combat.weapon.id]
+    const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
+      survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45))
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
@@ -256,14 +258,37 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const spin = knight && specialAge < rules.classes.knight.specialLock
     const storm = combat.effects.find(fx => fx.kind === 'storm')
-    const castAge = survival.elapsed - castStarted
+    const cast = combat.lastCast?.weapon === weapon ? combat.lastCast : null
+    const castAge = cast ? survival.elapsed - cast.at : Infinity
     const attackInterval = stats.interval / agilityScale(buffActive(survival.buffs.agility, survival.elapsed))
-    const rayOn = weapon === 'ray' && !storm && (castAge < .08 || (channeling && castAge <= attackInterval + step))
+    const rayOn = weapon === 'ray' && !storm && castAge < Math.min(.12, attackInterval)
+    const recoilAge = knight ? (swing?.struck ? Math.max(0, swingAge - stats.windup) : Infinity) : castAge
+    const recoil = recoilAge < feedback.recoilSeconds
+      ? feedback.recoil * Math.sin(Math.PI * recoilAge / feedback.recoilSeconds) : 0
+    // Hold the weapon at the direction of the confirmed cast through its recoil.
+    const weaponAngle = !knight && cast && castAge < feedback.recoilSeconds && !storm ? aimAngle(cast.aim) : angle
     const mageFrame = storm || rayOn ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
+    const dodge = survival.dodge
+    if (dodge.active) {
+      for (let i = 3; i >= 1; i--) {
+        ctx.save()
+        ctx.globalAlpha = (4 - i) * .12
+        ctx.translate(Math.round(screenX - dodge.x * i * 7), Math.round(screenY - dodge.y * i * 7))
+        ctx.scale(Math.abs(dodge.x) > .05 ? Math.sign(dodge.x) : facing, 1)
+        drawActor(ctx, actors, classId, 2, 0, 0, 55)
+        ctx.restore()
+      }
+      ctx.strokeStyle = '#86d5e6'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.ellipse(screenX, screenY + 1, 17, 6, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
     ctx.save()
     ctx.translate(screenX, screenY)
-    ctx.scale(facing, 1)
+    const poseFacing = Math.abs(Math.cos(weaponAngle)) > .05 && !knight ? Math.sign(Math.cos(weaponAngle)) : facing
+    ctx.scale(poseFacing, 1)
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
@@ -271,22 +296,28 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     ctx.restore()
     ctx.save()
     const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / rules.classes.knight.specialPulseInterval : angle
-    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(angle)) * weaponGrip.forward,
-      screenY - weaponGrip.height + (knight ? 0 : Math.sin(angle) * weaponGrip.forward))
+    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(weaponAngle)) * weaponGrip.forward,
+      screenY - weaponGrip.height + (knight ? 0 : Math.sin(weaponAngle) * weaponGrip.forward))
     if (knight) {
       const recovery = Math.max(0.01, stats.interval - stats.windup - stats.sweep)
       const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
       const sweep = weapon === 'spear' ? 0 : stats.arc
       const swordAngle = swing ? aimAngle(swing.aim) + sweep * (strikeProgress - 0.5) * resetBlade : angle
       ctx.rotate(spin ? spinAngle : swordAngle)
-      if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) : -7, 0)
+      if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) - recoil : -7, 0)
+      else if (!spin) ctx.translate(-recoil, 0)
     } else {
-      ctx.rotate(angle)
-      if (weapon === 'cataclysm' && castAge < .13) ctx.translate(-5 * Math.sin(Math.PI * castAge / .13), 0)
+      ctx.rotate(weaponAngle)
+      // Keep the beam attached to the tip even during the recoil.
+      ctx.translate(-recoil, 0)
     }
     drawWeapon(ctx, weapon, Boolean(storm) || rayOn || castAge < .11)
-    if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward,
+    if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward + recoil,
       stats.width, 1 - ready, true)
+    if (!knight && !storm && castAge < .075) {
+      ctx.fillStyle = '#fff1c4'
+      ctx.fillRect(weaponTip[weapon] - 2, -2, 5, 4)
+    }
     ctx.restore()
 
     for (const shot of combat.shots) {
@@ -390,9 +421,9 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
         ctx.stroke()
       }
-      if (fx.kind === 'kill' || fx.kind === 'collect' || (fx.powered && progress < .35)) {
+      if (fx.kind === 'kill' || fx.kind === 'collect' || (fx.kind === 'hit' && progress < .35)) {
         ctx.fillStyle = ctx.strokeStyle
-        const distance = 4 + progress * (fx.powered ? 35 : 24)
+        const distance = 4 + progress * (fx.critical ? 42 : fx.powered ? 35 : 24)
         for (let i = 0; i < sparks.length; i += fx.powered ? 2 : 1) {
           const [dx, dy] = sparks[i]
           ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, fx.powered ? 4 : 3, 2)
@@ -400,9 +431,13 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
       if (fx.damage !== undefined && (!fx.powered || fx.major || specialDamageLabels++ < 6)) {
         ctx.fillStyle = fx.critical ? '#ffc260' : '#ffe0b6'
-        ctx.font = 'bold 12px monospace'
+        ctx.font = fx.critical ? 'bold 14px monospace' : 'bold 12px monospace'
         ctx.textAlign = 'center'
-        ctx.fillText(String(Math.round(fx.damage)), fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
+        const label = (fx.critical ? 'CRIT ' : '') + Math.round(fx.damage)
+        ctx.strokeStyle = '#171421'
+        ctx.lineWidth = 2
+        ctx.strokeText(label, fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
+        ctx.fillText(label, fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
       }
     }
     ctx.globalAlpha = 1
@@ -413,7 +448,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.strokeRect(2, 2, viewWidth - 4, viewHeight - 4)
       ctx.globalAlpha = 1
     }
-    return offset
+    return { ...offset, player: { x: screenX, y: screenY } }
   }
 
   return { resize, render }

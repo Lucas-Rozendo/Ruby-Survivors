@@ -94,11 +94,15 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
         <ActiveBuffs buffs={status.buffs} />
+        <div className="dodge-status">
+          <span>Esquiva</span><strong>{status.dodgeCooldown === 0 ? 'Pronta · Shift' : `${status.dodgeCooldown.toFixed(1)} s`}</strong>
+        </div>
       </div>
       <GameArena game={game} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
         weapon={status.weapon} upgradeRanks={status.upgradeRanks}
-        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost} />
+        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost}
+        dodgeCooldown={status.dodgeCooldown} />
       <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
         onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
         {pauseMenu === 'exit' ? <>

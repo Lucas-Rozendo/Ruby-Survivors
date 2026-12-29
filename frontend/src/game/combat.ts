@@ -16,6 +16,7 @@ import { contactDistance, struckEnemy } from './collisions'
 import { enemiesConfig, isBoss } from './survival'
 import type { Enemy, Survival } from './survival'
 import { startingWeapon, weaponGrip, weaponStats, weaponTip } from './weapons'
+import type { WeaponId } from './weapons'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -44,6 +45,10 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     healthDropRandom: createRandom(seed ^ 0x27d4eb2f),
     rareDropRandom: createRandom(seed ^ 0x4cf5ad43),
     critRandom: createRandom(seed ^ 0xc2b2ae35),
+    hitCount: 0,
+    criticalHits: 0,
+    lastImpactAt: -Infinity,
+    lastCast: null as { aim: number; at: number; weapon: WeaponId } | null,
     ranks: emptyUpgradeRanks(),
     acquired: {} as Acquired,
     shots: [] as Shot[],
@@ -78,6 +83,9 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
   const critical = combat.critRandom() < criticalChance(combat.ranks.crit)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
+  combat.hitCount++
+  if (critical) combat.criticalHits++
+  combat.lastImpactAt = survival.elapsed
   enemy.health -= power
   if (enemy.health > 0) {
     effect(combat, enemy, 'hit', 0.42, { damage: power, critical, powered: !charge,
@@ -241,6 +249,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     combat.cooldown = interval
   } else if (combat.cooldown === 0 && firing && weapon.id === 'ray') {
     strikeLine(combat, player, survival, range, width, power, aimAngle(aim))
+    combat.lastCast = { aim, at: elapsed, weapon: weapon.id }
     combat.cooldown = interval
   } else if (combat.cooldown === 0 && firing && shots.length < maxShots - classes.mage.specialShots) {
     const angle = aimAngle(aim)
@@ -258,6 +267,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
         remaining: range, damage: power,
         ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}) })
     }
+    combat.lastCast = { aim, at: elapsed, weapon: weapon.id }
     combat.cooldown = interval
   }
 

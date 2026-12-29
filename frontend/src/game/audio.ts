@@ -2,6 +2,9 @@ const cues = {
   ready: { from: 440, to: 660, seconds: 0.13, strength: 0.36, gap: 0.18 },
   attack: { from: 550, to: 265, seconds: 0.075, strength: 0.27, gap: 0.10 },
   sword: { from: 260, to: 118, seconds: 0.14, strength: 0.34, gap: 0.14 },
+  impact: { from: 165, to: 80, seconds: 0.085, strength: 0.29, gap: 0.09 },
+  critical: { from: 780, to: 185, seconds: 0.15, strength: 0.42, gap: 0.16 },
+  dodge: { from: 290, to: 590, seconds: 0.12, strength: 0.30, gap: 0.12 },
   storm: { from: 275, to: 1140, seconds: 0.42, strength: 0.57, gap: 0.42 },
   whirlwind: { from: 242, to: 67, seconds: 0.46, strength: 0.6, gap: 0.46 },
   sweep: { from: 325, to: 91, seconds: 0.15, strength: 0.34, gap: 0.1 },
@@ -49,7 +52,7 @@ export function createGameAudio(settings: { volume: number; muted: boolean }) {
     if (now - (played[cue] ?? -Infinity) < gap) return
     if (voices.size >= 3) {
       const lowPriority = (effect: SoundCue) =>
-        effect === 'attack' || effect === 'sword' || effect === 'kill' || effect === 'collect'
+        effect === 'attack' || effect === 'sword' || effect === 'kill' || effect === 'collect' || effect === 'impact'
       if (lowPriority(cue)) return
       const special = cue === 'storm' || cue === 'whirlwind'
       const quiet = [...voices].find(([, effect]) => lowPriority(effect)

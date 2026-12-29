@@ -50,9 +50,10 @@ try {
   }
 
   const { bindControls } = await load('controls')
-  const pad = element(), aimPad = element(), specialButton = element()
-  const controls = bindControls({ canvas, pad, aimPad, specialButton, attackButton: element(),
-    thumb: element(), aimThumb: element() }, () => true)
+  const pad = element(), aimPad = element(), specialButton = element(), dodgeButton = element()
+  let enabled = true
+  const controls = bindControls({ canvas, pad, aimPad, specialButton, dodgeButton, attackButton: element(),
+    thumb: element(), aimThumb: element() }, () => enabled)
   const send = (target, type, data) => target.dispatchEvent(Object.assign(new Event(type), data))
   send(window, 'keydown', { code: 'KeyA' })
   assert.deepEqual(controls.readMovement(), { x: -1, y: 0 })
@@ -61,8 +62,18 @@ try {
   send(aimPad, 'pointerdown', { ...touch, pointerId: 2, clientX: 50 })
   send(specialButton, 'click')
   assert.deepEqual(controls.readMovement(), { x: 1, y: 1 })
-  assert.deepEqual(controls.readAttack(), { aim: rules.combat.aimSteps / 4, firing: true, special: true })
+  send(dodgeButton, 'click')
+  assert.deepEqual(controls.readAttack(), { aim: rules.combat.aimSteps / 4, firing: true, special: true, dodge: true })
   assert.equal(controls.readAttack().special, false)
+  assert.equal(controls.readAttack().dodge, false)
+  send(window, 'keydown', { code: 'ShiftLeft', repeat: false })
+  assert.equal(controls.readAttack().dodge, true)
+  send(window, 'keydown', { code: 'ShiftLeft', repeat: true })
+  assert.equal(controls.readAttack().dodge, false)
+  enabled = false
+  send(dodgeButton, 'click')
+  assert.equal(controls.readAttack().dodge, false)
+  enabled = true
   controls.clear()
   assert.deepEqual(controls.readMovement(), { x: 0, y: 0 })
   assert.equal(controls.readAttack().firing, false)
@@ -136,7 +147,7 @@ try {
   renderer.resize()
   checkTicks(await load('match'), (m, previous, aim) => {
     renderer.render(m, { previous, aim, walking: true, facing: 1, animationTime: m.survival.elapsed,
-      castStarted: -1, channeling: true, specialAngle: 0 }, 0.5, true)
+      specialAngle: 0 }, 0.5, true)
   })
 } finally {
   await vite.close()

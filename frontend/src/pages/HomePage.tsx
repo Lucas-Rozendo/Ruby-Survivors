@@ -76,6 +76,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
       <dialog ref={guide} aria-labelledby="guide-title">
         <h2 id="guide-title">Como jogar</h2>
         <p>Use WASD ou as setas no teclado, ou arraste o joystick na tela.</p>
+        <p>Pressione Shift ou toque em Esquiva para escapar na direção do movimento. Parado, segue a mira. Aguarde a recarga.</p>
         <p>No computador, mire com o mouse e segure o botão esquerdo para atacar. No celular, use o joystick direito para mirar e atacar, ou toque em Atacar para usar a última mira.</p>
         <p>Abates comuns carregam 1 de {specialCost} pontos de energia. Elites e chefões carregam mais. Com a barra cheia, pressione Espaço ou toque em Especial. Abates do próprio especial não devolvem carga.</p>
         <p>Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>

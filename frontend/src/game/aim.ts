@@ -15,5 +15,6 @@ export function aimFromPointer(point: Vector, rect: { left: number; top: number;
   if (!rect.width || !rect.height) return previous
   const x = (point.x - rect.left) * width / rect.width - player.x
   const y = (point.y - rect.top) * height / rect.height - player.y
+  if (x * x + y * y < 4) return previous
   return aimFromVector(x, y, previous)
 }

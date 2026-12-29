@@ -6,6 +6,7 @@ import { buffActive, emptyBuffs, protectionScale } from './rareDrops'
 import { updateGolemRock } from './golem'
 import { updateEnemies } from './enemyAI'
 import { separateEnemies } from './collisions'
+import { createDodge } from './dodge'
 import { createRandom } from './random'
 export { createRandom } from './random'
 import type { GolemAttack, GolemCast, GolemRock } from './golem'
@@ -46,6 +47,7 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
     wards: 0,
     elapsed: 0,
     immunity: 0,
+    dodge: createDodge(),
     nextSpawn: Number(survivalConfig.firstSpawn),
     wave: 0,
     bossIndex: 0,
@@ -92,7 +94,7 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
 }
 
 function hurt(state: Survival, damage: number) {
-  if (state.immunity > 0 || damage <= 0) return
+  if (state.dodge.active || state.immunity > 0 || damage <= 0) return
   const protection = protectionScale(buffActive(state.buffs.protection, state.elapsed))
   const reduced = Math.max(1, Math.round(damage * (1 - state.damageReduction) * protection))
   if (state.wards > 0) state.wards--

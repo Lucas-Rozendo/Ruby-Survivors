@@ -7,13 +7,14 @@ type Controls = {
   pad: HTMLDivElement; thumb: HTMLSpanElement
   aimPad: HTMLDivElement; aimThumb: HTMLSpanElement
   attackButton: HTMLButtonElement; specialButton: HTMLButtonElement
+  dodgeButton?: HTMLButtonElement
 }
 
-export function bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton }: Controls,
+export function bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton, dodgeButton }: Controls,
   enabled: () => boolean) {
   const keyboard = bindKeyboard(enabled)
-  const joystick = bindJoystick(pad, thumb)
-  const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled)
+  const joystick = bindJoystick(pad, thumb, undefined, enabled)
+  const attack = bindAttack(canvas, aimPad, aimThumb, attackButton, specialButton, enabled, dodgeButton)
   const clearInput = () => { keyboard.clear(); joystick.clear(); attack.clear() }
   const gestures = new AbortController()
   const options = { passive: false, signal: gestures.signal }

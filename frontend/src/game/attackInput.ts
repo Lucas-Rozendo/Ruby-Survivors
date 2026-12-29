@@ -3,17 +3,18 @@ import { bindJoystick } from './joystick'
 import type { Vector } from './movement'
 
 export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb: HTMLSpanElement,
-  button: HTMLButtonElement, specialButton: HTMLButtonElement, enabled: () => boolean) {
+  button: HTMLButtonElement, specialButton: HTMLButtonElement, enabled: () => boolean, dodgeButton?: HTMLButtonElement) {
   let aim = 0
   let mouse: Vector | null = null
   let mouseId: number | null = null
   let buttonId: number | null = null
   let queued = false
   let specialQueued = false
+  let dodgeQueued = false
   const stick = bindJoystick(pad, thumb, ({ x, y }) => {
     mouse = null
     aim = aimFromVector(x, y, aim)
-  })
+  }, enabled)
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
 
@@ -28,6 +29,7 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
     mouseId = buttonId = null
     queued = false
     specialQueued = false
+    dodgeQueued = false
     mouse = null
     stick.clear()
     if (capturedMouse !== null && canvas.hasPointerCapture(capturedMouse)) canvas.releasePointerCapture(capturedMouse)
@@ -36,30 +38,38 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
   }
 
   canvas.addEventListener('pointermove', move, options)
-  pad.addEventListener('pointerdown', () => { if (stick.read() !== null) queued = true }, options)
+  pad.addEventListener('pointerdown', () => {
+    const direction = stick.read()
+    if (enabled() && direction && (direction.x || direction.y)) queued = true
+  }, options)
   pad.addEventListener('pointercancel', () => { queued = false }, options)
   canvas.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch' || event.button !== 0 || mouseId !== null) return
+    if (!enabled() || event.pointerType === 'touch' || event.button !== 0 || mouseId !== null) return
     move(event)
     mouseId = event.pointerId
     queued = true
     canvas.setPointerCapture(event.pointerId)
   }, options)
   button.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || buttonId !== null) return
+    if (!enabled() || event.button !== 0 || buttonId !== null) return
     buttonId = event.pointerId
     button.setPointerCapture(event.pointerId)
     button.classList.add('engaged')
     queued = true
   }, options)
-  button.addEventListener('click', event => { if (event.detail === 0) queued = true }, options)
+  button.addEventListener('click', event => { if (enabled() && event.detail === 0) queued = true }, options)
   specialButton.addEventListener('click', () => { if (enabled()) specialQueued = true }, options)
+  dodgeButton?.addEventListener('click', () => { if (enabled()) dodgeQueued = true }, options)
   window.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || !enabled() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
-    if (event.target instanceof HTMLElement &&
-      (event.target.isContentEditable || event.target.closest('button, input, select, textarea, a, [role="button"]'))) return
+    const dodgeKey = event.code === 'ShiftLeft' || event.code === 'ShiftRight'
+    if ((!dodgeKey && event.code !== 'Space') || !enabled() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(
+      dodgeKey ? 'input, select, textarea, [role="textbox"]' : 'button, input, select, textarea, a, [role="button"]'))) return
     event.preventDefault()
-    if (!event.repeat) specialQueued = true
+    if (!event.repeat) {
+      if (dodgeKey) dodgeQueued = true
+      else specialQueued = true
+    }
   }, options)
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
     canvas.addEventListener(type, event => {
@@ -80,13 +90,17 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
 
   return {
     read(player: Vector, width: number, height: number) {
-      const aiming = stick.read() !== null
+      if (!enabled()) { clear(); return { aim, firing: false, special: false, dodge: false } }
+      const direction = stick.read()
+      const aiming = direction !== null && Boolean(direction.x || direction.y)
       if (mouse && !aiming) aim = aimFromPointer(mouse, canvas.getBoundingClientRect(), player, width, height, aim)
       const firing = queued || mouseId !== null || buttonId !== null || aiming
       const special = specialQueued
+      const dodge = dodgeQueued
       queued = false
       specialQueued = false
-      return { aim, firing, special }
+      dodgeQueued = false
+      return { aim, firing, special, dodge }
     },
     clear,
     dispose() { listeners.abort(); clear(); stick.dispose() },

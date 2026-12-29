@@ -1,5 +1,5 @@
 {
-  "version": 13,
+  "version": 14,
   "hz": 60,
   "arena": {
     "width": 1536,
@@ -145,6 +145,18 @@
   },
   "combat": {
     "aimSteps": 64,
+    "dodge": {
+      "mage": {"durationTicks": 14, "cooldownTicks": 100, "speed": 300},
+      "knight": {"durationTicks": 12, "cooldownTicks": 90, "speed": 300}
+    },
+    "feedback": {
+      "staff": {"recoil": 3, "recoilSeconds": 0.12},
+      "ray": {"recoil": 1, "recoilSeconds": 0.10},
+      "cataclysm": {"recoil": 7, "recoilSeconds": 0.18},
+      "sword": {"recoil": 3, "recoilSeconds": 0.11},
+      "axe": {"recoil": 6, "recoilSeconds": 0.17},
+      "spear": {"recoil": 4, "recoilSeconds": 0.12}
+    },
     "shotSpeed": 330,
     "shotLifetime": 0.9,
     "rangeBonus": 0.18,

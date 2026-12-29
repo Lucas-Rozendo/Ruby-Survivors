@@ -211,3 +211,10 @@ Submarco 9.7 implementado: revisão competitiva, testes de integração e ajuste
 - Marco 13.2 publicado antes desta etapa na commercial em 07850ea, mesma árvore do commit local 6070124.
 - [Guia de arte](ART_DIRECTION.md) e [estudo do Claustro das Marcas](art/concepts/claustro-das-marcas.png) com base no GDD e nas cinco referências. PNG de 1672 × 941 inspecionado e links locais conferidos.
 - Sem troca de assets de produção, mudanças de código, commit ou publicação do Marco 13.3.
+
+## Marco 14.1 - Combate manual - 29/12/2026
+
+- Esquiva direcional com Shift ou botão de toque, invulnerabilidade limitada, recarga por ticks e HUD. Mago: 14/100 ticks; cavaleiro: 12/90 ticks; velocidade 300 unidades/s. Direção travada, limites da arena, mira baseada na posição renderizada e controles isolados em pausas.
+- Impactos e críticos confirmados têm som, partículas e destaque visual; recuo parametrizado das seis armas, disparo alinhado à ponta, raio na direção confirmada, estocada e rastro de esquiva. Dano, cadência, hitboxes, críticos anteriores, classes e especiais preservados. Regras v14 e sétima coluna opcional no replay; trace Ruby atualizado. Recibos competitivos explicitamente v13 são incompatíveis com a nova versão.
+- Build TypeScript/Vite/replay, 11 suítes Node do motor, arena, módulos, save, sessões e ranking Ruby aprovados. Assinaturas dos 43.892 ticks v13 idênticas com e sem desenho quando a esquiva não é usada. Edge headless confirmou esquiva por Shift com foco em botão, recarga, pausa, conclusão e persistência offline. Revisão independente da paridade e do replay aprovada após correção do foco.
+- [Contrato e parâmetros](ARCHITECTURE.md#13-combate-manual---marco-141). Sem playtest humano de peso/balanceamento ou teste em celular físico. Concluído localmente em `commercial-recovered`, sem commit, push ou deploy.

@@ -17,7 +17,9 @@ import type { ClassId } from './classes'
 const step = 1 / rules.hz
 
 export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement, readMovement: MovementInput,
-  readAttack: ReturnType<typeof bindAttack>['read'],
+  readAttack: (...args: Parameters<ReturnType<typeof bindAttack>['read']>) => {
+    aim: number; firing: boolean; special: boolean; dodge?: boolean
+  },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false) {
   const renderer = createArenaRenderer(canvas, actors, dropSheet)
@@ -31,9 +33,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let aim = 0
   let walking = false
   let animationTime = 0
-  let castStarted = -1
-  let channeling = false
   let offset = { x: 0, y: 0 }
+  let renderedPlayer: { x: number; y: number } | undefined
   let specialAngle = 0
   let lastTime: number | undefined
   let accumulator = 0
@@ -45,13 +46,18 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let pausedAt = document.hidden || !document.hasFocus() ? performance.now() : null
 
   function render(blend: number) {
-    offset = renderer.render(match, {
-      previous, facing, aim, walking, animationTime, castStarted, channeling, specialAngle,
+    const rendered = renderer.render(match, {
+      previous, facing, aim, walking, animationTime, specialAngle,
     }, blend, shakeEnabled())
+    offset = rendered
+    renderedPlayer = rendered.player
   }
 
   function resize() {
-    if (renderer.resize() && (combat.offers.length || pausedAt !== null)) render(1)
+    if (renderer.resize()) {
+      renderedPlayer = undefined
+      if (combat.offers.length || pausedAt !== null) render(1)
+    }
   }
   resize()
   const observer = new ResizeObserver(resize)
@@ -60,15 +66,13 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function update() {
     const before = soundState(match)
     const input = readMovement()
-    const attack = readAttack(screenPlayer(position, canvas.width, canvas.height, offset), canvas.width, canvas.height)
-    channeling = attack.firing
+    const attack = readAttack(renderedPlayer ?? screenPlayer(position, canvas.width, canvas.height, offset), canvas.width, canvas.height)
     aim = attack.aim
     previous = position
     recordCommand(replay, match.tick + 1, input, attack)
-    advance(match, input, aim, attack.firing, attack.special)
-    const { usedSpecial, cast } = playChanges(audio, before, match)
+    advance(match, input, aim, attack.firing, attack.special, attack.dodge)
+    const { usedSpecial } = playChanges(audio, before, match)
     if (usedSpecial) specialAngle = aimAngle(aim)
-    if (cast) castStarted = survival.elapsed
     replay.ticks = match.tick
     position = match.position
     const aimX = Math.cos(aimAngle(combat.swing?.aim ?? aim))
@@ -81,8 +85,6 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function select(id: Choice, level = combat.level) {
     if (disposed || pausedAt !== null || level !== combat.level || !choose(match, id)) return
     clearTimeout(choiceTimer)
-    channeling = false
-    castStarted = -1
     choiceTimer = 0
     replay.choices.push([match.tick, id])
     choiceDeadline = combat.offers.length ? performance.now() + survivalConfig.choiceSeconds * 1000 : 0
@@ -151,7 +153,6 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function pause() {
     if (pausedAt !== null || disposed || survival.ended) return
     pausedAt = performance.now()
-    channeling = false
     stopLoop()
     audio.stop()
     reported = matchStatus(combat, survival)

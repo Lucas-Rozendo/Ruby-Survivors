@@ -6,7 +6,7 @@ const directions: Vector[] = [
   { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 },
 ]
 
-export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement, onAim?: (direction: Vector) => void) {
+export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement, onAim?: (direction: Vector) => void, enabled = () => true) {
   let pointer: number | null = null
   let center = neutral
   let radius = 1
@@ -35,7 +35,7 @@ export function bindJoystick(pad: HTMLDivElement, thumb: HTMLSpanElement, onAim?
   }
 
   function down(event: PointerEvent) {
-    if (pointer !== null || event.button !== 0) return
+    if (!enabled() || pointer !== null || event.button !== 0) return
     event.preventDefault()
     const rect = pad.getBoundingClientRect()
     center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }

@@ -27,9 +27,10 @@ type Props = {
   audio: GameAudio
   boss: MatchStatus['boss']
   specialReady: boolean
+  dodgeCooldown: number
 }
 
-export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, manualPause }: Props) {
+export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -37,6 +38,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
   const aimThumbRef = useRef<HTMLSpanElement>(null)
   const attackRef = useRef<HTMLButtonElement>(null)
   const specialRef = useRef<HTMLButtonElement>(null)
+  const dodgeRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
@@ -55,10 +57,11 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
     const aimThumb = aimThumbRef.current
     const attackButton = attackRef.current
     const specialButton = specialRef.current
-    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton) return
+    const dodgeButton = dodgeRef.current
+    if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton || !dodgeButton) return
     let active = true
     const enabled = () => !pauseRef.current && !document.hidden && document.hasFocus() && !dialogRef.current?.open
-    const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton }, enabled)
+    const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton, dodgeButton }, enabled)
     canvas.focus({ preventScroll: true })
     Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
       if (!active) return
@@ -136,12 +139,14 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
           <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
           <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
             aria-label={classes[game.classId].special}>Especial</button>
+          <button ref={dodgeRef} type="button" disabled={dodgeCooldown > 0 || manualPause || paused}
+            className="dodge-action" aria-label="Esquivar">Esquiva{dodgeCooldown > 0 ? ` ${dodgeCooldown.toFixed(1)}s` : ''}</button>
         </div>
       </div>
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
-          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Espaço para usar o especial.</span>
-          <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar.</span>
+          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Shift para esquivar. Espaço para o especial.</span>
+          <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar. Toque em Esquiva para escapar.</span>
         </>}
         {!failed && <button className="shake-toggle" type="button" aria-pressed={shake} onClick={() => {
           shakeRef.current = !shakeRef.current

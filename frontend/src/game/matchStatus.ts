@@ -1,4 +1,5 @@
 import type { ClassId } from './classes'
+import rules from './rules.json'
 import type { Progress } from './combat'
 import { armorReduction, criticalChance, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
 import type { Acquired, Choice, Upgrade } from './progression'
@@ -19,6 +20,7 @@ export type MatchStatus = SurvivalStatus & {
   acquired: Readonly<Acquired>
   buffs: BuffTimers
   specialCharge: number
+  dodgeCooldown: number
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
 }
@@ -43,6 +45,7 @@ export function matchStatus(combat: Progress, survival: Survival,
     offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
+    dodgeCooldown: dodgeCooldown(survival),
     buffs: {
       fury: buffSeconds(survival.buffs.fury, survival.elapsed),
       agility: buffSeconds(survival.buffs.agility, survival.elapsed),
@@ -70,7 +73,13 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
   return survival.ended || combat.offers.length > 0 || reported.kills !== combat.kills || reported.xp !== combat.xp
     || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
     || reported.specialCharge !== combat.specialCharge
+    || reported.dodgeCooldown !== dodgeCooldown(survival)
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
     || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
     || (boss !== undefined && reported.boss?.health !== Math.ceil(boss.health))
+}
+
+// Ten HUD updates per second during recharge; readiness is exact at tick zero.
+function dodgeCooldown(survival: Survival) {
+  return Math.ceil(survival.dodge.cooldown * 10 / rules.hz) / 10
 }

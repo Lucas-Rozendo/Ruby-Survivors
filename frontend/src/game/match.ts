@@ -8,8 +8,9 @@ import { chooseUpgrade } from './progression'
 import type { Choice } from './progression'
 import { classes, isClassId } from './classes'
 import type { ClassId } from './classes'
+import { advanceDodge, dodgeRule } from './dodge'
 
-type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1]
+type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1]
 export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][] }
 const a = rules.arena
 const dt = 1 / rules.hz
@@ -24,9 +25,12 @@ export function createMatch(seed: number, classId: ClassId = 'mage') {
 }
 export type Match = ReturnType<typeof createMatch>
 const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agility, survival.elapsed + dt)
-export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false) {
+export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false, dodge = false) {
   m.tick++
-  m.position = move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * dt, min, max)
+  const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, aim, dodge)
+  m.position = dodging
+    ? move(m.position, m.survival.dodge, dodgeRule[m.combat.classId].speed * dt, min, max)
+    : move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * dt, min, max)
   updateSurvival(m.survival, m.position, undefined, bounds, dt)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
 }
@@ -34,13 +38,16 @@ export function choose(m: Match, id: Choice) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
 }
 
-export function recordCommand(replay: Replay, tick: number, input: Vector, attack: { aim: number; firing: boolean; special: boolean }) {
+export function recordCommand(replay: Replay, tick: number, input: Vector, attack: { aim: number; firing: boolean; special: boolean; dodge?: boolean }) {
   const { aim } = attack
   const firing = attack.firing ? 1 : 0
   const last = replay.commands.at(-1)
   if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0)
-    || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special)
-    replay.commands.push([tick, input.x, input.y, aim, firing, attack.special ? 1 : 0])
+    || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special || attack.dodge) {
+    const command: Command = [tick, input.x, input.y, aim, firing, attack.special ? 1 : 0]
+    if (attack.dodge) command.push(1)
+    replay.commands.push(command)
+  }
 }
 
 export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[]) {
@@ -51,15 +58,17 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   while (m.tick < replay.ticks) {
     if (m.survival.ended) throw Error('ticks after end')
     const cmd = replay.commands[ci]
-    let special = false
+    let special = false, dodge = false
     if (cmd && cmd[0] === m.tick + 1) {
-      if (cmd.length !== 6 || !cmd.slice(1, 3).every(value => Number.isInteger(value) && Math.abs(value) <= 1)
+      if ((cmd.length !== 6 && cmd.length !== 7) || ![cmd[1], cmd[2]].every(value => Number.isInteger(value) && Math.abs(value) <= 1)
         || !Number.isInteger(cmd[3]) || cmd[3] < 0 || cmd[3] >= rules.combat.aimSteps
-        || (cmd[4] !== 0 && cmd[4] !== 1) || (cmd[5] !== 0 && cmd[5] !== 1)) throw Error('invalid command')
+        || (cmd[4] !== 0 && cmd[4] !== 1) || (cmd[5] !== 0 && cmd[5] !== 1)
+        || (cmd.length === 7 && cmd[6] !== 0 && cmd[6] !== 1)) throw Error('invalid command')
       input = { x: cmd[1], y: cmd[2] }
       aim = cmd[3]
       firing = cmd[4] === 1
       special = cmd[5] === 1
+      dodge = cmd[6] === 1
       ci++
     }
     if (agilityTransitions) {
@@ -69,7 +78,7 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
         agile = active
       }
     }
-    advance(m, input, aim, firing, special)
+    advance(m, input, aim, firing, special, dodge)
     while (m.combat.offers.length) {
       const pick = replay.choices[ui++]
       if (!pick || pick[0] !== m.tick || !choose(m, pick[1])) throw Error('invalid choice')
