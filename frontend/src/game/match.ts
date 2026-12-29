@@ -12,6 +12,7 @@ import { advanceDodge, dodgeRule } from './dodge'
 import { echoDodge } from './equipment'
 import type { EquipmentLoadout } from './equipment'
 import { primeDodgeEcho } from './resonance'
+import { specializationModifiers } from './specializations'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1]
 export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][] }
@@ -22,8 +23,8 @@ const bounds = { min, max }
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
-  const combat = createCombat(seed, classId, loadout, adventureLoot)
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
+  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled)
   const survival = createSurvival(seed, combat.maxHealth)
   survival.damageReduction = combat.equipment.bonuses.armor
   return { tick: 0, survival, combat,
@@ -34,11 +35,13 @@ const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agili
 export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false, dodge = false) {
   m.tick++
   const gear = m.combat.equipment.bonuses
+  const spec = specializationModifiers(m.combat.specialization)
   const oldUses = m.survival.dodge.uses
-  const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, aim, dodge, gear.dodgeEcho ? echoDodge.extraCooldownTicks : 0)
+  const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, aim, dodge,
+    (gear.dodgeEcho ? echoDodge.extraCooldownTicks : 0) + spec.dodgeCooldown)
   m.position = dodging
-    ? move(m.position, m.survival.dodge, dodgeRule[m.combat.classId].speed * dt, min, max)
-    : move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * (1 + gear.speed) * dt, min, max)
+    ? move(m.position, m.survival.dodge, dodgeRule[m.combat.classId].speed * spec.dodgeSpeed * dt, min, max)
+    : move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * (1 + gear.speed) * spec.movement * dt, min, max)
   updateSurvival(m.survival, m.position, undefined, bounds, dt)
   if (gear.dodgeEcho && m.survival.dodge.uses !== oldUses) primeDodgeEcho(m.survival, m.position)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
@@ -59,9 +62,9 @@ export function recordCommand(replay: Replay, tick: number, input: Vector, attac
   }
 }
 
-export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
+export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
   if (!isClassId(classId)) throw Error('invalid class')
-  const m = createMatch(seed, classId, loadout, adventureLoot)
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {
@@ -96,5 +99,6 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   if (!m.survival.ended || ci !== replay.commands.length || ui !== replay.choices.length) throw Error('incomplete replay')
   return { classId, health: m.survival.health, seconds: elapsedSeconds(m.survival), kills: m.combat.kills,
     bosses: m.combat.bossesDefeated, level: m.combat.level, position: m.position,
+    ...(specializationsEnabled ? { specialization: m.combat.specialization } : {}),
     ...(m.combat.equipmentLoot ? { loot: m.combat.equipmentLoot.rewards } : {}) }
 }

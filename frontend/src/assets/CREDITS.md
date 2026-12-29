@@ -31,3 +31,7 @@
 ## Efeitos sonoros
 
 Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.
+
+## Marco 16.1
+
+- Novos sprites originais de Ruby Mage e Crimson Knight, desenhados em grade de 96 x 96 px no gerador `frontend/art/draw-sprites.cjs`. As linhas 7 e 8 de `crypt-actors.png` foram redesenhadas; os inimigos e Golem preservam exatamente os pixels antigos. As armas continuam separadas dos corpos para manter empunhadura e animações do jogo. As referências fornecidas orientaram contraste, materiais e silhuetas, sem copiar seus sprites.

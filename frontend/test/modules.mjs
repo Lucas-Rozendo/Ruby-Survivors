@@ -63,6 +63,29 @@ try {
   assert(!equippedInventory.includes('Espaço vazio'))
   assert(equippedInventory.includes('Nível 2') && equippedInventory.includes('120%'))
   console.log('OK: equipped and empty skill slots in pause inventory.')
+  const { specializationChoices, specializations, specializationLevel } = await load('game/specializations')
+  const { offerLevel, xpForLevel } = await load('game/progression')
+  const { GameArena } = await vite.ssrLoadModule('/src/components/GameArena.tsx')
+  for (const [classId, ids] of Object.entries(specializationChoices)) {
+    const adventure = createMatch(161, classId, undefined, true, true)
+    const { combat, survival } = adventure
+    assert(renderToStaticMarkup(createElement(PauseInventory, { status: matchStatus(combat, survival) }))
+      .includes('Especialização disponível no nível 5'))
+    combat.level = specializationLevel - 1
+    combat.xp = xpForLevel(combat.level)
+    offerLevel(combat, adventure.position)
+    const status = matchStatus(combat, survival)
+    const modal = renderToStaticMarkup(createElement(GameArena, {
+      game: { seed: 161, classId, replay: { ticks: 0, commands: [], choices: [] } }, player: '', onStatus: () => {},
+      ...status, upgradeRanks: status.upgradeRanks, specialReady: false, manualPause: false, adventureLoot: true,
+    }))
+    assert(modal.includes('Especialização de classe'))
+    for (const id of ids) assert(modal.includes(specializations[id].name) && modal.includes(specializations[id].special))
+    assert(choose(adventure, ids[1]))
+    const selected = renderToStaticMarkup(createElement(PauseInventory, { status: matchStatus(combat, survival) }))
+    assert(selected.includes(specializations[ids[1]].name) && selected.includes(specializations[ids[1]].special))
+  }
+  console.log('OK: three specialization cards per class and selected specialization in pause.')
   const memory = new Map()
   globalThis.localStorage = globalThis.sessionStorage = {
     getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k),

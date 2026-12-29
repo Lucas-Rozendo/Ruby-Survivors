@@ -14,6 +14,8 @@ import { equipmentSnapshot } from './equipment'
 import { isSkill, relicArmor } from './skills'
 import type { EquipmentReward } from './equipmentLoot'
 import type { SkillRanks } from './skills'
+import { specializationModifiers } from './specializations'
+import type { SpecializationId } from './specializations'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -33,6 +35,7 @@ export type MatchStatus = SurvivalStatus & {
   loot?: EquipmentReward[]
   lootCount?: number
   eliteRewards?: number
+  specialization?: SpecializationId | null
 }
 
 export function activeBoss(survival: Survival) {
@@ -63,23 +66,25 @@ export function matchStatus(combat: Progress, survival: Survival,
     },
     weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
     equipment: combat.equipment.slots,
+    ...(combat.specializationsEnabled ? { specialization: combat.specialization } : {}),
     ...(combat.equipmentLoot ? { loot: combat.equipmentLoot.rewards.map(item => ({ ...item })),
       lootCount: combat.equipmentLoot.count, eliteRewards: combat.equipmentLoot.eliteRewards } : {}),
   }
 }
 
-export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs, equipment }: MatchStatus) {
+export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs, equipment, specialization }: MatchStatus) {
   const gear = equipmentSnapshot(classId, equipment)
-  const stats = equippedStats({ weapon, classId, ranks, equipment: gear })
+  const spec = specializationModifiers(specialization)
+  const stats = equippedStats({ weapon, classId, ranks, equipment: gear, specialization })
   return {
     ...stats,
     damage: stats.damage * furyScale(buffs.fury > 0),
     attacksPerSecond: agilityScale(buffs.agility > 0) / stats.interval,
-    speed: movementSpeed(ranks.boots, buffs.agility > 0) * (1 + gear.bonuses.speed),
+    speed: movementSpeed(ranks.boots, buffs.agility > 0) * (1 + gear.bonuses.speed) * spec.movement,
     regen: regeneration(maxHealth, ranks.regen),
     crit: Math.min(1, criticalChance(ranks.crit) + gear.bonuses.crit),
     multiplier: criticalDamage(ranks.critPower),
-    reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks) - gear.bonuses.armor) * protectionScale(buffs.protection > 0),
+    reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks) - gear.bonuses.armor - spec.armor) * protectionScale(buffs.protection > 0),
   }
 }
 

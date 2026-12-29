@@ -14,6 +14,7 @@ import { automaticStats, relicHealthBonus, relicSlot, secondarySlots, skillRank,
 import { equipmentItem, equipmentSlots, itemDetails, rarities, slotNames } from '../game/equipment'
 import { EquipmentIcon } from './EquipmentIcon'
 import { EquipmentRewards } from './EquipmentRewards'
+import { specializations, specializationModifiers, specializationLevel } from '../game/specializations'
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const fmt = (value: number) => number.format(value)
@@ -47,6 +48,7 @@ function upgradeEffect(id: Upgrade, rank: number, status: MatchStatus) {
 export function PauseInventory({ status }: { status: MatchStatus }) {
   const acquired = (Object.entries(status.acquired) as [keyof Acquired, number][]).filter(([id]) => id !== 'orbit')
   const { classId, weapon, buffs } = status
+  const spec = status.specialization ? specializations[status.specialization] : undefined
   const build = { ranks: status.upgradeRanks, skillRanks: status.skillRanks }
   const secondary = secondarySlots(build)
   const relic = relicSlot(build)
@@ -72,11 +74,16 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
         <p>{formatTime(status.seconds)} / {formatTime(rules.survival.duration)}</p></div>
       <WeaponIcon id={weapon.id} />
     </div>
+    {spec ? <p><strong style={{ color: spec.color }}>{spec.name}</strong> · {spec.description}</p>
+      : status.specialization === null && <p>Especialização disponível no nível {specializationLevel}.</p>}
     {Object.entries(weapon.paths).some(([, rank]) => rank > 0) && <p>{Object.entries(weaponPaths)
       .filter(([id]) => weapon.paths[id as keyof typeof weapon.paths] > 0)
       .map(([id, path]) => `${path.name} ×${weapon.paths[id as keyof typeof weapon.paths]}`).join(' · ')}</p>}
     <h3>Habilidades equipadas</h3>
     <p>A arma marca por {fmt(rules.resonance.markTicks / rules.hz)} s. O losango rubi indica a marca. Quando uma secundária automática atinge esse inimigo, ela consome a marca se a reação estiver pronta.</p>
+    {(status.specialization === 'pyroclast' || status.specialization === 'frostweaver') && <p>
+      {spec?.special} também consome marcas para reagir quando a recarga elemental permite, sem devolver energia.
+    </p>}
     <ul className="pause-items skill-slots">
       {Array.from({ length: rules.skillSlots.secondary }, (_, index) => {
         const id = secondary[index]
@@ -97,8 +104,8 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
         <small>{relic === 'rubyHeart' ? `+${relicHealthBonus(classId) * status.skillRanks.rubyHeart} PV máximos` : relic === 'ironSigil'
           ? `+${fmt(status.skillRanks.ironSigil * skills.ironSigil.bonus * 100)} p.p. de redução de dano` : 'Adquira ao subir de nível.'}</small></div></li>
       <li><UpgradeIcon id="specialAttunement" /><div><small>Especial · Manual</small>
-        <strong>{classes[classId].special} · Nível {specialRank}</strong>
-        <small>{fmt(specialDamageScale(status.skillRanks) * 100)}% do dano especial original · {rules.combat.specialCost} de energia</small></div></li>
+        <strong>{spec?.special ?? classes[classId].special} · Nível {specialRank}</strong>
+        <small>{fmt(specialDamageScale(status.skillRanks) * specializationModifiers(status.specialization).specialDamage * 100)}% do dano especial original · {rules.combat.specialCost} de energia</small></div></li>
     </ul>
     <h3>Atributos atuais</h3>
     <dl className="pause-stats">{attrs.map(([label, value]) =>

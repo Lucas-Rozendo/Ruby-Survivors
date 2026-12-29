@@ -351,3 +351,22 @@ O save v3 migra v2 preservando o arsenal e os demais campos; v1 migra sequencial
 A mochila permite ver todas as categorias ou a categoria do espaço, filtrar raridade, ordenar raridade decrescente/nome e comparar atributos da peça atual com a candidata, inclusive perdas, efeitos especiais e classe incompatível. Tab/Enter/Espaço e setas nos grupos de botões permitem navegar e equipar; Escape volta ao menu, exceto enquanto o filtro está em foco. A pausa mostra espólios ainda não persistidos; o resultado confirma salvamento e abre o arsenal. Ícones de chão e interface compartilham `equipmentArt.ts`. O HUD mostra contagem coletada.
 
 O competitivo ignora loot e continua com rules.json v16 e fixtures anteriores. `reproduce` pode ativar o loot explicitamente no replay offline; o worker oficial não fornece esse argumento. `node backend/test/equipment-loot.cjs` cobre sorteio, coleta, elites, limites, comparações, determinismo e independência do gameplay. Os testes de save, módulos e navegador verificam a recuperação e o arsenal.
+
+## 18. Classes existentes - Marco 16.1
+
+Na aventura, o nível 5 oferece três especializações da classe em ordem fixa, sem sorteio. A escolha ocupa esse nível e é imutável até o fim da partida; as evoluções de arma dos níveis 10, 20 e 30 são preservadas. O competitivo permanece com classes, regras, fixtures e validação Ruby v16 originais. Não há progressão persistente de especializações nem alteração do save v3.
+
+`specializations.ts` centraliza modificadores iniciais, nomes, ícones e acentos. Dano/cadência/alcance e preparação multiplicam estatísticas derivadas das armas, após os equipamentos. Vida e armadura somam aos bônus existentes; mobilidade modifica movimento normal e esquiva separadamente. A interface usa os mesmos atributos do motor.
+
+| Especialização | Contrapartidas e especial |
+| --- | --- |
+| Piroclasta | +12% dano manual; reações de fogo +25% dano e +15% raio. Tempestade elemental de fogo, −10% alcance. |
+| Tecelão de Geada | +15% alcance manual; raio de estilhaçamento +25%. Tempestade de gelo +15% alcance e −15% dano. |
+| Lapidário Arcano | +20% cadência, +10% alcance, −10% dano manual; especial +15% dano. |
+| Guardião da Vigília | +20 PV, +8 p.p. armadura, −10% dano manual; especial garante ao menos uma proteção, sem acumular por uso. |
+| Quebra-Muralhas | +25% dano, +15% alcance, −20% cadência, +20% preparação; especial +20% dano. |
+| Passo Carmesim | +15% movimento, +20% velocidade da esquiva, −20 ticks de recarga, −10% dano manual; intervalo entre pulsos do especial ×0,7. |
+
+Os especiais de fogo/gelo consomem marcas por meio da reação já existente, sem novos ciclos, carga ou alteração dos limites. A Tempestade guarda sua especialização no lançamento; o Redemoinho captura dano e intervalo ao ativar. O replay mantém as escolhas em `choices`; simular aventura atual exige `reproduce(seed, replay, classe, undefined, loadout, true, true)` (loot e especializações são flags independentes para compatibilidade histórica). O ranking não habilita nenhuma delas. Escolhas, pausa e resultado revelam a especialização, sem alterar a persistência.
+
+Os sprites das duas classes foram redesenhados mantendo os 24 quadros, a âncora dos pés e a grade do atlas, sem modificar as oito outras linhas. Os selos e acentos de especial são desenhados no Canvas, separados da simulação. Executar `node backend/test/specializations.cjs` após o build; verifica seis especializações, 18 combinações de arma, reações, atributos, esquivas e seis aventuras completas reproduzíveis.

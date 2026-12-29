@@ -9,12 +9,14 @@ import { evolveWeapon, isWeapon, isWeaponPath, weaponOffers } from './weapons'
 import type { WeaponChoice } from './weapons'
 import { canAcquireOrbit, canAcquireSkill, isSkill, relicArmor, relicHealthBonus, skillIds } from './skills'
 import type { SkillId } from './skills'
+import { isSpecialization, specializationChoices, specializationLevel, specializationModifiers } from './specializations'
+import type { SpecializationId } from './specializations'
 
 export const upgrades = rules.upgrades
 export const reserves = rules.reserves
 
 export type Upgrade = keyof typeof upgrades
-export type Choice = Upgrade | keyof typeof reserves | WeaponChoice | SkillId
+export type Choice = Upgrade | keyof typeof reserves | WeaponChoice | SkillId | SpecializationId
 export const isUpgrade = (id: Choice): id is Upgrade => Object.hasOwn(upgrades, id)
 export type Acquired = Partial<Record<Upgrade | keyof typeof reserves, number>>
 
@@ -60,12 +62,25 @@ export function offerLevel(combat: Progress, player: Vector) {
   combat.xp -= needed
   combat.level++
   const evolution = weaponOffers(combat.classId, combat.level)
-  combat.offers = evolution ? [...evolution] : drawUpgrades(combat)
+  combat.offers = combat.specializationsEnabled && combat.level === specializationLevel && !combat.specialization
+    ? [...specializationChoices[combat.classId]] : evolution ? [...evolution] : drawUpgrades(combat)
   effect(combat, player, 'level', 0.65)
 }
 
 export function chooseUpgrade(combat: Progress, survival: Survival, player: Vector, id: Choice) {
   if (survival.ended || !combat.offers.includes(id)) return false
+  if (isSpecialization(id)) {
+    if (!combat.specializationsEnabled || combat.specialization || combat.level !== specializationLevel
+      || !specializationChoices[combat.classId].includes(id)) return false
+    combat.specialization = id
+    const spec = specializationModifiers(id)
+    combat.maxHealth += spec.health
+    survival.health += spec.health
+    survival.damageReduction += spec.armor
+    combat.offers = []
+    offerLevel(combat, player)
+    return true
+  }
   if (isSkill(id)) {
     if (!canAcquireSkill(combat, id)) return false
     combat.skillRanks = { ...combat.skillRanks, [id]: combat.skillRanks[id] + 1 }
@@ -87,6 +102,7 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     survival.health += bonus
   } else if (id === 'armor' || id === 'ironSigil') {
     survival.damageReduction = armorReduction(combat.ranks.armor) + relicArmor(combat.skillRanks) + combat.equipment.bonuses.armor
+      + specializationModifiers(combat.specialization).armor
   } else if (id === 'mend') {
     const amount = Math.round(combat.maxHealth * reserves.mend.bonus)
     const restored = Math.min(amount, combat.maxHealth - survival.health)

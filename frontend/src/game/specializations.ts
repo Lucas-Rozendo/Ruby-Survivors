@@ -1,0 +1,63 @@
+import type { ClassId } from './classes'
+import type { Element } from './resonance'
+
+// Adventure-only modifiers. Neutral defaults keep the competitive v16 rules unchanged.
+export const specializationLevel = 5
+type Modifiers = {
+  damage: number; cadence: number; range: number; windup: number; movement: number
+  health: number; armor: number; dodgeCooldown: number; dodgeSpeed: number
+  specialDamage: number; specialRange: number; pulseInterval: number; ward: boolean
+  element: Element | null; reactionDamage: number; reactionRange: number
+}
+const neutral: Readonly<Modifiers> = {
+  damage: 1, cadence: 1, range: 1, windup: 1, movement: 1,
+  health: 0, armor: 0, dodgeCooldown: 0, dodgeSpeed: 1,
+  specialDamage: 1, specialRange: 1, pulseInterval: 1, ward: false,
+  element: null, reactionDamage: 1, reactionRange: 1,
+}
+type Definition = {
+  name: string; role: string; description: string; special: string; color: string
+  icon: 'ashSeal' | 'runicShard' | 'energy' | 'armor' | 'power' | 'boots'
+  modifiers: Partial<Modifiers>
+}
+export const specializations = {
+  pyroclast: {
+    name: 'Piroclasta', role: 'Fogo · Explosões', icon: 'ashSeal', color: '#ff9966',
+    description: '+12% dano manual; reações de fogo +25% dano e +15% raio. Tempestade incendeia marcas, mas perde 10% de alcance.',
+    special: 'Tempestade de Brasas', modifiers: { damage: 1.12, specialRange: .9, element: 'fire', reactionDamage: 1.25, reactionRange: 1.15 },
+  },
+  frostweaver: {
+    name: 'Tecelão de Geada', role: 'Gelo · Controle de distância', icon: 'runicShard', color: '#8bdbe8',
+    description: '+15% alcance manual; estilhaçamento +25% raio. Tempestade quebra marcas de gelo, com +15% alcance e −15% dano.',
+    special: 'Tempestade de Geada', modifiers: { range: 1.15, specialRange: 1.15, specialDamage: .85, element: 'ice', reactionRange: 1.25 },
+  },
+  arcanist: {
+    name: 'Lapidário Arcano', role: 'Arcano · Cadência', icon: 'energy', color: '#c6a4f1',
+    description: '+20% cadência e +10% alcance manual, −10% dano por golpe. Tempestade arcana causa +15% dano.',
+    special: 'Tempestade Arcana', modifiers: { cadence: 1.2, range: 1.1, damage: .9, specialDamage: 1.15 },
+  },
+  sentinel: {
+    name: 'Guardião da Vigília', role: 'Defesa · Proteção', icon: 'armor', color: '#e2c58b',
+    description: '+20 PV e +8 pontos percentuais de redução de dano, −10% dano manual. Redemoinho concede uma proteção contra o próximo golpe (não acumula).',
+    special: 'Redemoinho da Vigília', modifiers: { health: 20, armor: .08, damage: .9, ward: true },
+  },
+  breaker: {
+    name: 'Quebra-Muralhas', role: 'Armas pesadas · Impacto', icon: 'power', color: '#e68972',
+    description: '+25% dano e +15% alcance manual, −20% cadência e +20% preparação. Redemoinho causa +20% dano.',
+    special: 'Redemoinho Demolidor', modifiers: { damage: 1.25, range: 1.15, cadence: .8, windup: 1.2, specialDamage: 1.2 },
+  },
+  crimsonstep: {
+    name: 'Passo Carmesim', role: 'Mobilidade · Esquiva', icon: 'boots', color: '#8fc7a4',
+    description: '+15% movimento, +20% velocidade de esquiva e −0,33 s de recarga; −10% dano manual. Redemoinho tem pulsos 30% mais próximos.',
+    special: 'Redemoinho Veloz', modifiers: { movement: 1.15, dodgeCooldown: -20, dodgeSpeed: 1.2, damage: .9, pulseInterval: .7 },
+  },
+} as const satisfies Record<string, Definition>
+export type SpecializationId = keyof typeof specializations
+export const specializationChoices: Record<ClassId, readonly SpecializationId[]> = {
+  mage: ['pyroclast', 'frostweaver', 'arcanist'],
+  knight: ['sentinel', 'breaker', 'crimsonstep'],
+}
+export const isSpecialization = (id: string): id is SpecializationId => Object.hasOwn(specializations, id)
+const modifiers = Object.fromEntries(Object.entries(specializations).map(([id, data]) =>
+  [id, { ...neutral, ...data.modifiers }])) as Record<SpecializationId, Readonly<Modifiers>>
+export const specializationModifiers = (id?: SpecializationId | null): Readonly<Modifiers> => id ? modifiers[id] : neutral

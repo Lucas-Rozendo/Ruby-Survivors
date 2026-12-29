@@ -11,6 +11,8 @@ import { orbitPositions } from './abilities'
 import { weaponGrip, weaponTip } from './weapons'
 import { drawEnergyLine, drawWeapon } from './weaponArt'
 import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
+import { specializations, specializationModifiers } from './specializations'
+import type { SpecializationId } from './specializations'
 import { golemImpactDuration } from './golem'
 import type { GolemAttack } from './golem'
 import { drawBoulder, drawGolemImpact, drawGolemWarning, drawThrownBoulder } from './golemArt'
@@ -28,6 +30,15 @@ type Animation = Readonly<{
 }>
 
 const step = 1 / rules.hz
+// Different pixel silhouettes keep the ground badge identifiable without hue.
+const specBadges: Record<SpecializationId, readonly string[]> = {
+  pyroclast: ['00100', '01110', '11011', '01110'],
+  frostweaver: ['00100', '11111', '01110', '00100'],
+  arcanist: ['00100', '01010', '10001', '01110'],
+  sentinel: ['11111', '10001', '01110', '00100'],
+  breaker: ['11111', '01110', '00100', '00100'],
+  crimsonstep: ['01010', '10101', '01010', '10101'],
+}
 const sparks = Array.from({ length: 12 }, (_, i) => {
   const angle = Math.PI / 9 + i * Math.PI / 6
   return [Math.cos(angle), Math.sin(angle)]
@@ -254,6 +265,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const angle = aimAngle(aim)
     const { id: weapon } = combat.weapon
     const stats = equippedStats(combat)
+    const spec = combat.specialization ? specializations[combat.specialization] : undefined
     const ready = Math.max(0, 1 - combat.cooldown / stats.interval)
     const aimingX = Math.round(screenX + Math.cos(angle) * 32)
     const aimingY = Math.round(screenY + Math.sin(angle) * 32)
@@ -269,6 +281,20 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.stroke()
     }
     shadow(screenX, screenY, 52)
+    if (spec && combat.specialization) {
+      ctx.strokeStyle = spec.color + 'b0'
+      ctx.lineWidth = combat.specialization === 'sentinel' && survival.wards > 0 ? 2 : 1
+      ctx.beginPath()
+      ctx.ellipse(screenX, screenY + 1, 19, 7, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = spec.color
+      const badge = specBadges[combat.specialization]
+      for (let row = 0; row < badge.length; row++) {
+        for (let col = 0; col < badge[row].length; col++) {
+          if (badge[row][col] === '1') ctx.fillRect(Math.round(screenX) + col - 2, Math.round(screenY) + 5 + row, 1, 1)
+        }
+      }
+    }
     const stepFrame = Math.floor(animationTime * 10) % 4
     const swing = combat.swing
     const swingAge = swing ? survival.elapsed - swing.started : 0
@@ -315,7 +341,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : mageFrame, 0, 0, 55)
     ctx.restore()
     ctx.save()
-    const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / rules.classes.knight.specialPulseInterval : angle
+    const spinInterval = combat.whirlwind?.pulseInterval ?? rules.classes.knight.specialPulseInterval * specializationModifiers(combat.specialization).pulseInterval
+    const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / spinInterval : angle
     ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(weaponAngle)) * weaponGrip.forward,
       screenY - weaponGrip.height + (knight ? 0 : Math.sin(weaponAngle) * weaponGrip.forward))
     if (knight) {
@@ -347,7 +374,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       const shotY = shot.y + (shot.muzzle?.y ?? 0) * launch
       if (!visible(shotX, shotY, shot.burst ? 31 : 17)) continue
       if (shot.burst) {
-        drawStormShard(ctx, shot.x - cameraX, shot.y - cameraY, Math.atan2(shot.vy, shot.vx), shot.life)
+        drawStormShard(ctx, shot.x - cameraX, shot.y - cameraY, Math.atan2(shot.vy, shot.vx), shot.life,
+          shot.stormSpecialization ? specializations[shot.stormSpecialization].color : undefined)
         continue
       }
       ctx.strokeStyle = shot.blast ? '#ff824cbb' : '#ed477588'
@@ -412,11 +440,11 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
           continue
         }
         if (fx.kind === 'whirlwind') {
-          drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress)
+          drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress, spec?.color)
           continue
         }
         if (fx.kind === 'storm') {
-          drawStormSeal(ctx, px, py, fx.radius, progress)
+          drawStormSeal(ctx, px, py, fx.radius, progress, spec?.color)
           continue
         }
         if (fx.kind === 'thrust' && fx.angle !== undefined) {

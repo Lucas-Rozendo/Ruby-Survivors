@@ -23,6 +23,8 @@ import { automaticReady, automaticStats, emptySkillRanks, specialDamageScale } f
 import { equipmentSnapshot } from './equipment'
 import type { EquipmentLoadout } from './equipment'
 import { createEquipmentLoot } from './equipmentLoot'
+import { specializationModifiers } from './specializations'
+import type { SpecializationId } from './specializations'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -33,6 +35,7 @@ type Shot = Vector & {
   blast?: number; speed?: number
   muzzle?: Vector; flight?: number
   burst?: WeakSet<Enemy>; stormHits?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
+  stormSpecialization?: SpecializationId
 }
 type Crystal = Vector & { xp: number }
 export type Progress = ReturnType<typeof createCombat>
@@ -42,10 +45,12 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
+    specializationsEnabled,
+    specialization: null as SpecializationId | null,
     equipment,
     equipmentLoot: adventureLoot ? createEquipmentLoot(seed) : undefined,
     weapon: startingWeapon(classId),
@@ -82,7 +87,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     energyReserve: 0,
     specialUses: 0,
     lastSpecialAt: -Infinity,
-    whirlwind: null as { started: number; next: number; power: number; angle: number } | null,
+    whirlwind: null as { started: number; next: number; power: number; angle: number; pulseInterval?: number; rangeScale?: number } | null,
     healing: 0,
     nextLeechAt: 0,
     maxHealth: Number(classes[classId].health) + equipment.bonuses.health,
@@ -179,10 +184,13 @@ function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vec
   }
 }
 
-export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks' | 'equipment'>) {
+export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks' | 'equipment'> & { specialization?: SpecializationId | null }) {
   const stats = weaponStats(combat.weapon, combat.classId, combat.ranks)
   const { damage, cadence } = combat.equipment.bonuses
-  return { ...stats, damage: stats.damage * (1 + damage), interval: stats.interval / (1 + cadence) }
+  const spec = specializationModifiers(combat.specialization)
+  return { ...stats, damage: stats.damage * (1 + damage) * spec.damage,
+    interval: stats.interval / (1 + cadence) / spec.cadence,
+    range: stats.range * spec.range, windup: stats.windup * spec.windup }
 }
 
 function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number) {
@@ -205,7 +213,7 @@ function strikeStorm(combat: Progress, survival: Survival, shot: Shot, travel: n
       : group === 'common' ? 1 : specialResistance[group]
     burst.add(enemy)
     stormHits.add(enemy)
-    hit(combat, survival, i, shot.damage * scale, false)
+    hit(combat, survival, i, shot.damage * scale, false, specializationModifiers(shot.stormSpecialization).element ?? 'special')
   }
 }
 
@@ -214,9 +222,9 @@ function updateWhirlwind(combat: Progress, survival: Survival, player: Vector) {
   if (!spin) return
   const config = classes.knight
   while (spin.next < config.specialRings.length
-    && survival.elapsed + 1e-8 >= spin.started + spin.next * config.specialPulseInterval) {
+    && survival.elapsed + 1e-8 >= spin.started + spin.next * (spin.pulseInterval ?? config.specialPulseInterval)) {
     const pulse = spin.next++
-    const radius = config.specialRings[pulse]
+    const radius = config.specialRings[pulse] * (spin.rangeScale ?? 1)
     for (let i = survival.enemies.length - 1; i >= 0; i--) {
       const enemy = survival.enemies[i]
       const dx = enemy.x - player.x, dy = enemy.y - player.y
@@ -243,6 +251,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const { ranks, shots, effects } = combat
   const { enemies, elapsed } = survival
   const classRule = classes[combat.classId]
+  const spec = specializationModifiers(combat.specialization)
   const powerScale = 1 + ranks.power * upgrades.power.bonus
   const { weapon } = combat
   const { damage: power, range, interval, windup, sweep, arc, width, speed, blast, projectiles: count, extraHits } = equippedStats(combat)
@@ -256,9 +265,11 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     combat.lastSpecialAt = elapsed
     combat.swing = null
     combat.cooldown = Math.max(combat.cooldown, classRule.specialLock)
-    const specialPower = classRule.specialDamage * powerScale * specialDamageScale(combat.skillRanks)
+    const specialPower = classRule.specialDamage * powerScale * specialDamageScale(combat.skillRanks) * spec.specialDamage
     if (combat.classId === 'knight') {
-      combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim) }
+      if (spec.ward) survival.wards = Math.max(survival.wards, 1)
+      combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim),
+        ...(combat.specialization ? { pulseInterval: classes.knight.specialPulseInterval * spec.pulseInterval, rangeScale: spec.specialRange } : {}) }
     } else {
       const count = classes.mage.specialShots
       if (shots.length + count > maxShots) shots.splice(0, shots.length + count - maxShots)
@@ -267,8 +278,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       for (let i = 0; i < count; i++) {
         const angle = direction + Math.PI * 2 * i / count
         shots.push({ ...player, vx: Math.cos(angle) * shotSpeed, vy: Math.sin(angle) * shotSpeed,
-          life: classes.mage.specialLifetime, remaining: classRule.specialRange, damage: specialPower,
-          burst: new WeakSet(), stormHits })
+          life: classes.mage.specialLifetime, remaining: classRule.specialRange * spec.specialRange, damage: specialPower,
+          burst: new WeakSet(), stormHits, ...(combat.specialization ? { stormSpecialization: combat.specialization } : {}) })
       }
       effect(combat, player, 'storm', 0.43, { radius: 108 })
     }
@@ -305,7 +316,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
         vx: Math.cos(direction) * speed, vy: Math.sin(direction) * speed,
         muzzle: { x: vx * reach + vy * offset, y: vy * reach - weaponGrip.height - vx * offset }, flight: 0,
-        life: weapon.tier ? Math.max(shotLifetime, range / speed) : shotLifetime,
+        life: weapon.tier || combat.specialization ? Math.max(shotLifetime, range / speed) : shotLifetime,
         remaining: range, damage: power,
         ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}) })
     }
@@ -357,7 +368,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
 
   updateAutomaticSkills(combat, survival, player)
   resolveReactions(combat.resonance, survival, player, classRule.damage * powerScale, combat,
-    (index, damage) => hit(combat, survival, index, damage, false, 'reaction'))
+    (index, damage) => hit(combat, survival, index, damage, false, 'reaction'), spec)
 
   collectLoot(combat, survival, player, dt)
   ageEffects(effects, dt)

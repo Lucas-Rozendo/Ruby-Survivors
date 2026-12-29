@@ -149,6 +149,23 @@ try {
     renderer.render(m, { previous, aim, walking: true, facing: 1, animationTime: m.survival.elapsed,
       specialAngle: 0 }, 0.5, true)
   })
+  const { createMatch, advance, choose } = await load('match')
+  const { specializationChoices, specializationLevel } = await load('specializations')
+  const { offerLevel, xpForLevel } = await load('progression')
+  for (const [classId, ids] of Object.entries(specializationChoices)) for (const id of ids) {
+    const m = createMatch(161, classId, undefined, true, true)
+    m.combat.level = specializationLevel - 1
+    m.combat.xp = xpForLevel(m.combat.level)
+    offerLevel(m.combat, m.position)
+    assert(choose(m, id))
+    m.combat.specialCharge = rules.combat.specialCost
+    advance(m, { x: 0, y: 0 }, 0, false, true)
+    const before = JSON.stringify(m)
+    renderer.render(m, { previous: m.position, aim: 0, walking: false, facing: 1, animationTime: m.survival.elapsed,
+      specialAngle: 0 }, .5, false)
+    assert.equal(JSON.stringify(m), before)
+  }
+  console.log('OK: all six specialized heroes render without modifying simulation.')
 } finally {
   await vite.close()
 }

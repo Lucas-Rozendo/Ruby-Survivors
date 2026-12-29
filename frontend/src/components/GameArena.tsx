@@ -11,6 +11,7 @@ import { UpgradeIcon } from './UpgradeIcon'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
 import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponPaths, weapons } from '../game/weapons'
 import { equippedStats } from '../game/combat'
+import { isSpecialization, specializations } from '../game/specializations'
 import { equipmentSnapshot } from '../game/equipment'
 import { classes } from '../game/classes'
 import { isSkill, skills } from '../game/skills'
@@ -21,6 +22,7 @@ type Props = {
   manualPause: boolean
   game: GameSetup
   adventureLoot?: boolean
+  specialization?: MatchStatus['specialization']
   player: string
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
@@ -34,7 +36,7 @@ type Props = {
   dodgeCooldown: number
 }
 
-export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause, adventureLoot = false }: Props) {
+export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause, adventureLoot = false, specialization }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -52,6 +54,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
   const pauseRef = useRef(manualPause)
   const choosing = offers.length > 0
   const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
+  const specializing = offers.some(({ id }) => isSpecialization(id))
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -75,7 +78,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -142,7 +145,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         <div className="attack-actions" hidden={choosing || failed}>
           <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
           <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
-            aria-label={classes[game.classId].special}>Especial</button>
+            aria-label={specialization ? specializations[specialization].special : classes[game.classId].special}>Especial</button>
           <button ref={dodgeRef} type="button" disabled={dodgeCooldown > 0 || manualPause || paused}
             className="dodge-action" aria-label="Esquivar">Esquiva{dodgeCooldown > 0 ? ` ${dodgeCooldown.toFixed(1)}s` : ''}</button>
         </div>
@@ -157,19 +160,31 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
           setShake(shakeRef.current)
         }}>Tremor de câmera</button>}
       </p>
-      <dialog ref={dialogRef} className={evolving ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
+      <dialog ref={dialogRef} className={evolving || specializing ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
         <span className="eyebrow">Nível {level}</span>
-        <h2 id="upgrade-title">{evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        <h2 id="upgrade-title">{specializing ? 'Especialização de classe' : evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        {specializing && <p>Escolha seu estilo de combate até o fim desta aventura.</p>}
         {evolving && <p>Equipada: <strong>{weapons[weapon.id].name}</strong>. A escolha vale até o fim da partida.</p>}
         <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
         <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
+            if (isSpecialization(id)) {
+              const data = specializations[id]
+              return <button key={`${level}:${id}`} type="button"
+                onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
+                <div className="upgrade-icon"><UpgradeIcon id={data.icon} /></div>
+                <strong style={{ color: data.color }}>{data.name}</strong>
+                <small className="skill-category">{data.role}</small>
+                <small>{data.description}</small>
+                <small className="upgrade-rank">{data.special}</small>
+              </button>
+            }
             if (isWeapon(id) || isWeaponPath(id)) {
               const next = evolveWeapon(weapon, id)
               const stats = equippedStats({ weapon: next, classId: game.classId, ranks: upgradeRanks,
-                equipment: equipmentSnapshot(game.classId, game.equipment) })
+                equipment: equipmentSnapshot(game.classId, game.equipment), specialization })
               const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
               const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
                 .flatMap(([key, conversion]) => {

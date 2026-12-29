@@ -12,13 +12,14 @@ import { weapons } from '../game/weapons'
 import { formatTime } from '../formatTime'
 import { ActiveBuffs } from '../components/ActiveBuffs'
 import { PauseInventory } from '../components/PauseInventory'
+import { specializations } from '../game/specializations'
 
 export function MatchPage({ game, mode, player, finish, home, audio, audioControls }: {
   game: GameSetup; mode: Session['mode']; player: string; finish: (status: MatchStatus) => void; home: () => void
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure')
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure')
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
@@ -89,7 +90,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
-            <UpgradeIcon id={game.classId === 'knight' ? 'arc' : 'energy'} />{classes[game.classId].special}</span>
+            <UpgradeIcon id={game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>
             <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
@@ -101,7 +102,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
       </div>
       <GameArena game={game} adventureLoot={mode === 'adventure'} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
-        weapon={status.weapon} upgradeRanks={status.upgradeRanks}
+        weapon={status.weapon} upgradeRanks={status.upgradeRanks} specialization={status.specialization}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost}
         dodgeCooldown={status.dodgeCooldown} />
       <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"

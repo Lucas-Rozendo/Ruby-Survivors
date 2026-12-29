@@ -58,7 +58,8 @@ function push(enemy: Enemy, origin: Vector, player: Vector) {
 // Resolve after direct hits, so removing enemies never invalidates the original attack loop.
 // Only fire may enqueue a successor. Reserve its mark before damage, even if the host dies.
 export function resolveReactions(state: Resonance, survival: Survival, player: Vector, power: number,
-  visuals: { effects: Effect[] }, damage: (index: number, amount: number) => void) {
+  visuals: { effects: Effect[] }, damage: (index: number, amount: number) => void,
+  modifier?: { element: Element | null; reactionDamage: number; reactionRange: number }) {
   const tick = tickAt(survival.elapsed)
   const { enemies } = survival
   for (let i = state.pending.length - 1; i >= 0; i--) {
@@ -66,7 +67,9 @@ export function resolveReactions(state: Resonance, survival: Survival, player: V
     if (tick < burst.due) continue
     state.pending.splice(i, 1)
     const { element, seen } = burst
-    const { radius, scale } = config[element]
+    const boosted = modifier?.element === element ? modifier : undefined
+    const radius = config[element].radius * (boosted?.reactionRange ?? 1)
+    const scale = config[element].scale * (boosted?.reactionDamage ?? 1)
     if (element === 'fire' && burst.count < config.fire.maxBursts) {
       let next: Enemy | undefined, best = config.fire.linkRange ** 2
       for (const enemy of enemies) {

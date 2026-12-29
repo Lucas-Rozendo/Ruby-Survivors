@@ -70,6 +70,8 @@ O especial custa 25 de energia. Abates comuns rendem 1, elites 3 e chefes 5. Aba
 
 ## 4. Classes e especializações
 
+**Atualização do Marco 16.1:** preservadas a escolha no nível 5 da aventura e as três armas por classe. A proposta original de quatro caminhos abaixo permanece como histórico do Marco 11.0; a implementação atual tem seis caminhos definidos pelo novo escopo: Piroclasta (fogo), Tecelão de Geada (gelo), Lapidário Arcano (energia arcana), Guardião da Vigília (defesa), Quebra-Muralhas (armas pesadas) e Passo Carmesim (mobilidade). Usam as reações elementais do Marco 14.3, não o antigo protótipo de linhas A/B. Os parâmetros atuais estão na seção 18 de [ARCHITECTURE.md](ARCHITECTURE.md#18-classes-existentes---marco-161).
+
 | Classe atual | Armas atuais | Especial atual | Decisão de combate |
 | --- | --- | --- | --- |
 | Ruby Mage · 100 de vida | Ruby Staff, Crimson Ray, Ruby Cataclysm | Ruby Storm lança 24 estilhaços perfurantes | Manter distância e escolher entre abrir o leque, alinhar o feixe ou antecipar a explosão. |

@@ -62,6 +62,8 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 **Marco 15.2:** mochila agrupada por categoria e raridade, molduras de ardósia/bronze, ícones originais de 16 × 16 px, quantidade e atributos comparáveis em painéis opacos. Ganhos e perdas mostram sinal numérico além da cor. Os itens no chão têm moldura, silhueta de equipamento e pequeno marcador superior para distingui-los dos cristais. A interface e a arena compartilham a mesma arte, sem recortes das referências.
 
+**Marco 16.1:** os heróis originais mantêm as linhas 7–8. O mago tem capuz vinho em ponta e manto bifurcado; o cavaleiro tem elmo fechado, ombreiras largas em aço/bronze e tabardo. A empunhadura continua independente do corpo. Cada especialização tem ícone, nome, pequeno selo de chão com silhueta própria e acento cromático no especial: brasa, geada, violeta arcano, ouro de vigília, cobre pesado ou jade de mobilidade. O acento não substitui os avisos hostis nem as marcas de rubi.
+
 ## Contrato das spritesheets
 
 Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. Exportar PNG RGBA sem perdas, fundo transparente, sem recorte automático, espaçamento ou rotação de células. Origem superior esquerda, índices a partir de zero. Em cada célula de 96 × 96 alinhar o apoio em (48, 83). Espelhar horizontalmente pelo eixo central e conferir os pontos de empunhadura e ponta da arma.

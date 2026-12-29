@@ -180,6 +180,7 @@ try {
   await waitText('Habilidades equipadas')
   await waitText('Espólios da aventura')
   await waitText('Equipamentos permanentes')
+  await waitText('Especialização disponível no nível 5.')
   assert.equal(await evaluate('document.querySelectorAll(".equipment-pause li").length'), 2)
   assert.equal(await evaluate('document.querySelectorAll(".skill-slots li").length'), 4)
   assert.equal(await evaluate('Array.from(document.querySelectorAll(".skill-slots li")).filter(x=>x.textContent.includes("Espaço vazio")).length'), 3)

@@ -222,6 +222,222 @@ function humanoid(frame, type) {
   pixel(x, y + 37, '#ecc78e')
 }
 
+// Marco 16.1: original hero silhouettes, independent of the weapon overlay.
+// Feet use absolute cell coordinates; all live poses retain a planted foot at y=83.
+const heroPoses = [
+  { x: 0, y: 0, feet: [-7, 83, 8, 83], cloth: 0, hand: [16, 55], free: [-17, 53] },
+  { x: -1, y: 0, feet: [-13, 83, 11, 78], cloth: -3, hand: [16, 55], free: [-18, 55] },
+  { x: 0, y: -1, feet: [-5, 83, 8, 80], cloth: -4, hand: [16, 54], free: [-16, 50] },
+  { x: 1, y: 0, feet: [-10, 78, 13, 83], cloth: 3, hand: [16, 55], free: [-15, 50] },
+  { x: 0, y: -1, feet: [-8, 80, 5, 83], cloth: 4, hand: [16, 54], free: [-18, 55] },
+  { x: -2, y: 2, feet: [-11, 83, 10, 83], cloth: -3, hand: [14, 54], free: [-23, 43] },
+  { x: 2, y: -2, feet: [-12, 83, 13, 81], cloth: -5, hand: [17, 53], free: [-24, 45] },
+  { x: 2, y: 3, feet: [-10, 80, 12, 83], cloth: 4, hand: [16, 56], free: [-15, 57] },
+  { x: 0, y: 0, feet: [-8, 83, 8, 83], cloth: 1, hand: [16, 55], free: [-17, 53] },
+  { x: -3, y: 9, feet: [-12, 83, 10, 83], cloth: -6, hand: [15, 66], free: [-20, 66] },
+  { x: -6, y: 19, feet: [-15, 83, 10, 83], cloth: -8, hand: [17, 73], free: [-23, 74] },
+]
+
+const heroInk = '#0e0d19'
+const heroShade = '#1c192d'
+const heroPlum = '#332741'
+const heroWine = '#511931'
+const heroRuby = '#97203f'
+const heroScarlet = '#e83a53'
+const heroSlate = '#25283c'
+const heroIron = '#393f55'
+const heroSteel = '#555e73'
+const heroSilver = '#68798f'
+const heroEdge = '#a7b6bc'
+const heroIvory = '#f5e8c9'
+const heroBronze = '#734231'
+const heroGold = '#cf803b'
+const heroAmber = '#ffd489'
+
+function hero(frame, knight) {
+  if (frame === 11) {
+    poly(heroInk, [23, 80], [27, 68], [45, 66], [61, 72], [72, 80], [65, 84], [26, 84])
+    poly(knight ? heroIron : heroWine, [26, 79], [30, 70], [44, 68], [58, 73], [62, 81], [31, 82])
+    poly(knight ? heroSilver : heroRuby, [30, 76], [34, 70], [43, 70], [51, 75], [44, 78])
+    poly(heroInk, [54, 72], [57, 62], [68, 63], [75, 71], [69, 78], [58, 77])
+    poly(knight ? heroSteel : heroWine, [56, 72], [59, 64], [67, 65], [72, 71], [67, 75], [59, 75])
+    line(59, 64, 65, 65, knight ? heroEdge : heroRuby)
+    return
+  }
+  const pose = heroPoses[frame]
+  const x = 48 + pose.x, y = pose.y
+  const flap = pose.cloth
+  const bodyY = b => frame >= 9 && b > 50 ? Math.round(y + 50 + (b - 50) * (33 - y) / 33) : y + b
+  const part = (c, ...p) => poly(c, ...p.map(([a, b]) => [x + a, bodyY(b)]))
+  const seam = (a, b, c, d, color, w = 1) => line(x + a, bodyY(b), x + c, bodyY(d), color, w)
+  // Shoulder cape is behind the legs and swings a frame after the torso.
+  if (knight) {
+    part(heroInk, [-17, 30], [14, 28], [20 + flap, 66], [15 + flap, 70], [7 + flap, 68], [-1 + flap, 73], [-19 + flap, 68], [-22 + flap, 59])
+    part(heroWine, [-16, 32], [12, 30], [18 + flap, 65], [9 + flap, 67], [-1 + flap, 71], [-18 + flap, 66])
+    part(heroRuby, [-14, 35], [-7, 36], [-12 + flap, 64], [-17 + flap, 65])
+    part(heroShade, [10, 32], [12, 33], [16 + flap, 64], [8 + flap, 65])
+    seam(-15, 38, -18 + flap, 63, heroRuby)
+  } else {
+    part(heroInk, [-13, 30], [11, 28], [18, 47], [23 + flap, 72], [16 + flap, 79], [11 + flap, 77], [6 + flap, 81], [2, 75], [-6 + flap, 79], [-11 + flap, 76], [-21 + flap, 80], [-18 + flap, 70], [-27 + flap, 73], [-19, 51])
+    part(heroWine, [-12, 32], [10, 31], [16, 48], [21 + flap, 71], [15 + flap, 77], [10 + flap, 75], [6 + flap, 79], [2, 73], [-6 + flap, 77], [-11 + flap, 74], [-19 + flap, 77], [-16 + flap, 68], [-23 + flap, 70], [-17, 51])
+    part(heroRuby, [-13, 35], [-6, 38], [-10, 52], [-13 + flap, 66], [-19 + flap, 73], [-16 + flap, 65])
+    part(heroShade, [8, 34], [13, 38], [12, 49], [18 + flap, 68], [13 + flap, 72], [8 + flap, 60])
+  }
+  // Legs and boots: the passing leg is darkened; the supporting sole stays at 83.
+  const feet = pose.feet
+  const legs = [0, 1].sort((a, b) => feet[a * 2 + 1] - feet[b * 2 + 1])
+  for (const leg of legs) {
+    const sign = leg ? 1 : -1
+    const foot = 48 + feet[leg * 2] + (knight ? sign * 2 : 0), sole = feet[leg * 2 + 1]
+    const hip = x + sign * 7, hipY = Math.min(y + 53, sole - 24)
+    const knee = (hip + foot) >> 1, kneeY = Math.min(sole - 13, hipY + 14)
+    const w = knight ? 6 : 4
+    const near = sole === 83
+    poly(heroInk, [hip - w, hipY], [hip + w, hipY - 1], [knee + w, kneeY], [foot + w, sole - 6], [foot + w + 4, sole - 4], [foot + w + 4, sole + 1], [foot - w - 1, sole + 1], [foot - w - 1, sole - 7], [knee - w, kneeY])
+    poly(knight ? heroIron : heroShade, [hip - w + 1, hipY + 1], [hip + w - 1, hipY + 1], [knee + w - 1, kneeY], [foot + w - 1, sole - 4], [foot + w + 2, sole - 3], [foot + w + 2, sole - 1], [foot - w, sole - 1], [foot - w, sole - 7], [knee - w + 1, kneeY])
+    if (knight) {
+      poly(near ? heroSteel : heroSlate, [knee - 5, kneeY - 2], [knee + 2, kneeY - 3], [knee + 5, kneeY + 2], [foot + 2, sole - 6], [foot - 4, sole - 7])
+      line(knee - 4, kneeY - 1, knee + 2, kneeY - 2, near ? heroEdge : heroSteel, 2)
+      line(knee - 4, kneeY + 3, foot - 3, sole - 8, heroSilver)
+      line(foot - 4, sole - 4, foot + 6, sole - 4, heroSilver, 2)
+      line(foot + 2, sole - 5, foot + 7, sole - 3, heroEdge)
+    } else {
+      line(knee - 2, kneeY, foot - 2, sole - 6, heroIron, 2)
+      line(foot - 3, sole - 4, foot + 5, sole - 3, near ? heroSilver : heroSteel, 2)
+    }
+  }
+  // Mage: a tapered coat with a forked hem, long narrow shoulders and high cowl.
+  if (!knight) {
+    part(heroInk, [-13, 31], [-6, 29], [9, 29], [16, 37], [12, 45], [10, 54], [10 + flap, 68], [14 + flap, 76], [4 + flap, 73], [0, 67], [-5 + flap, 77], [-16 + flap, 74], [-10, 54], [-14, 43])
+    part(heroShade, [-12, 33], [-6, 31], [8, 31], [14, 37], [10, 45], [8, 54], [8 + flap, 67], [11 + flap, 73], [4 + flap, 71], [0, 64], [-5 + flap, 75], [-13 + flap, 72], [-8, 54], [-12, 43])
+    part(heroPlum, [-10, 34], [-4, 32], [5, 36], [2, 49], [-6, 52], [-10, 43])
+    part(heroPlum, [-7, 54], [-1, 55], [-3 + flap, 67], [-8 + flap, 71], [-10 + flap, 71])
+    part(heroSlate, [2, 55], [6, 55], [8 + flap, 67], [4 + flap, 68])
+    seam(-8, 59, -9 + flap, 71, heroIron)
+    seam(-6, 55, -6 + flap, 60, heroSteel)
+    seam(4, 57, 5 + flap, 63, heroSteel)
+    seam(-12 + flap, 71, -7 + flap, 72, heroBronze)
+    seam(5 + flap, 70, 8 + flap, 72, heroBronze)
+    seam(-9 + flap, 72, -7 + flap, 72, heroGold)
+    // Layered cowl with a bronze fastening instead of a face portrait.
+    part(heroInk, [-16, 32], [-9, 26], [4, 26], [15, 31], [16, 35], [7, 42], [-4, 43], [-12, 38])
+    part(heroWine, [-14, 32], [-8, 28], [4, 28], [13, 32], [6, 39], [-4, 41], [-11, 36])
+    part(heroRuby, [-12, 32], [-7, 30], [-2, 34], [5, 34], [0, 38], [-5, 37])
+    seam(-12, 34, -5, 37, heroScarlet)
+    seam(-5, 39, 5, 37, heroBronze)
+    // Narrow belt and fractured-ruby pendant.
+    part(heroInk, [-11, 49], [10, 50], [10, 56], [-10, 55])
+    part(heroBronze, [-10, 50], [9, 51], [9, 54], [-9, 53])
+    seam(-9, 50, 8, 51, heroGold)
+    part(heroGold, [-3, 49], [4, 49], [5, 54], [1, 57], [-3, 54])
+    part(heroWine, [-1, 50], [3, 51], [1, 54], [-1, 53])
+    seam(0, 50, 1, 52, heroAmber)
+    part(heroInk, [-5, 37], [0, 34], [6, 38], [4, 43], [0, 46], [-4, 42])
+    part(heroRuby, [-3, 38], [0, 36], [4, 38], [2, 43], [0, 44], [-2, 42])
+    seam(-2, 38, 0, 37, '#ff9980', 2)
+    // Pointed hood with an open, shadowed face; light on the upper-left fabric fold.
+    part(heroInk, [-13, 29], [-15, 23], [-10, 17], [-6, 12], [3, 8], [6, 12], [10, 16], [14, 22], [13, 31], [7, 35], [-6, 35])
+    part(heroWine, [-11, 29], [-13, 23], [-9, 18], [-5, 14], [3, 10], [5, 14], [9, 18], [12, 23], [11, 30], [6, 33], [-5, 33])
+    part(heroRuby, [-12, 22], [-8, 18], [2, 11], [5, 16], [9, 20], [1, 19], [-5, 25], [-7, 30], [-10, 28])
+    part('#b34253', [-9, 20], [-4, 15], [3, 12], [4, 15], [-1, 18], [-5, 20], [-8, 25])
+    part(heroInk, [-2, 24], [3, 20], [9, 21], [11, 26], [8, 31], [4, 32], [-2, 29])
+    part(heroShade, [0, 25], [4, 22], [7, 23], [9, 27], [6, 29], [3, 30])
+    seam(2, 25, 4, 25, '#ff9980')
+    seam(7, 25, 8, 25, heroScarlet)
+    seam(-6, 30, -2, 32, heroRuby)
+    seam(-9, 17, -6, 15, '#b34253')
+    seam(-11, 24, -10, 28, '#b34253')
+    seam(4, 13, 6, 15, heroBronze)
+  } else {
+    // Knight: broad hammered cuirass, horizontal pauldrons and a short divided tabard.
+    part(heroInk, [-18, 33], [-9, 29], [9, 29], [18, 33], [17, 45], [12, 51], [11, 58], [9, 68], [2, 70], [-3, 65], [-10, 69], [-12, 57], [-13, 50], [-17, 44])
+    part(heroSlate, [-16, 34], [-8, 31], [8, 31], [16, 34], [15, 44], [10, 50], [9, 58], [7, 66], [2, 68], [-3, 62], [-9, 66], [-10, 57], [-11, 50], [-15, 43])
+    part(heroIron, [-15, 35], [-8, 32], [7, 32], [14, 36], [11, 43], [4, 47], [-6, 47], [-12, 43])
+    part(heroSteel, [-13, 35], [-8, 33], [3, 34], [7, 37], [0, 41], [-9, 42])
+    part(heroSilver, [-12, 35], [-8, 34], [-1, 35], [-5, 38], [-11, 39])
+    seam(-12, 35, -8, 34, heroEdge)
+    seam(-10, 45, -2, 49, heroSilver)
+    seam(-2, 49, 10, 44, heroSteel)
+    seam(-9, 50, 9, 50, heroInk, 2)
+    seam(-8, 51, 8, 51, heroSilver)
+    seam(-12, 40, -8, 42, heroSlate)
+    seam(10, 37, 13, 39, heroBronze)
+    seam(8, 45, 12, 42, heroSilver)
+    seam(-9, 58, -5, 59, heroSteel)
+    seam(-9, 61, -5, 62, heroSilver)
+    seam(6, 58, 9, 57, heroSteel)
+    part(heroWine, [-7, 55], [6, 55], [6, 65], [2, 69], [-3, 63], [-7, 66])
+    part(heroRuby, [-5, 55], [0, 56], [-1, 62], [-5, 65])
+    part(heroInk, [-11, 52], [11, 52], [12, 57], [-11, 57])
+    seam(-10, 53, 10, 53, heroBronze, 3)
+    seam(-10, 53, 10, 53, heroGold)
+    part(heroGold, [-4, 52], [3, 51], [5, 55], [1, 59], [-4, 56])
+    part(heroWine, [-1, 53], [2, 53], [3, 55], [1, 57], [-2, 55])
+    seam(-2, 53, 1, 52, heroAmber)
+    // Raised, broken ruby inlay on the harness; no borrowed insignia.
+    part(heroBronze, [-6, 38], [-1, 34], [5, 37], [5, 43], [0, 47], [-6, 43])
+    part(heroRuby, [-4, 38], [0, 35], [4, 38], [3, 42], [0, 45], [-4, 42])
+    part(heroScarlet, [-3, 38], [0, 36], [0, 42], [-2, 43])
+    seam(0, 37, 1, 39, heroAmber)
+    seam(1, 40, 0, 43, heroInk)
+    // Helm is squat, closed and sharply modelled; a small crimson ridge signals the class.
+    part(heroInk, [-13, 25], [-12, 17], [-7, 12], [3, 10], [10, 14], [14, 22], [13, 29], [8, 36], [-6, 35], [-12, 30])
+    part(heroSlate, [-11, 25], [-10, 18], [-6, 13], [3, 12], [9, 16], [12, 22], [11, 28], [7, 34], [-5, 33], [-10, 29])
+    part(heroSteel, [-10, 23], [-8, 17], [-3, 14], [3, 13], [2, 21], [-4, 25])
+    part(heroSilver, [-8, 17], [-3, 14], [2, 13], [0, 16], [-5, 19], [-8, 22])
+    seam(-8, 17, -3, 14, heroEdge)
+    seam(-7, 17, -5, 16, heroIvory)
+    part(heroIron, [5, 15], [9, 17], [11, 22], [8, 26], [4, 23])
+    part(heroInk, [-8, 25], [-4, 25], [1, 27], [5, 26], [11, 23], [11, 27], [4, 30], [-2, 29], [-8, 28])
+    seam(-7, 25, -3, 26, heroEdge)
+    seam(3, 27, 8, 25, heroGold)
+    seam(-4, 31, 5, 32, heroSteel, 2)
+    seam(1, 30, 1, 33, heroSilver)
+    part(heroWine, [-2, 14], [0, 9], [5, 8], [11, 11], [6 + flap, 12], [2, 13])
+    seam(1, 10, 5, 9, heroScarlet, 2)
+  }
+  // Distinct arm volumes, with the lead hand kept under the runtime weapon grip.
+  for (const handName of ['free', 'hand']) {
+    const right = handName === 'hand', sign = right ? 1 : -1
+    const [hx, hy] = pose[handName]
+    const shoulder = sign * (knight ? 16 : 12), sy = knight ? 36 : 37
+    const handX = 48 + hx, handY = hy
+    const ax = handX - x, ay = handY - y
+    const elbowX = ((shoulder + ax) >> 1) + sign * (knight ? 4 : 3), elbowY = (sy + ay) >> 1
+    const w = knight ? 6 : 4
+    part(heroInk, [shoulder - w, sy - 3], [shoulder + w, sy - 3], [elbowX + w, elbowY], [ax + 4, ay - 4], [ax + 5, ay + 3], [ax - 3, ay + 5], [elbowX - w, elbowY + 4], [shoulder - w, sy + 6])
+    part(knight ? heroIron : heroWine, [shoulder - w + 1, sy - 2], [shoulder + w - 1, sy - 2], [elbowX + w - 1, elbowY], [ax + 3, ay - 3], [ax + 4, ay + 2], [ax - 3, ay + 3], [elbowX - w + 1, elbowY + 3], [shoulder - w + 1, sy + 5])
+    if (knight) {
+      part(heroInk, [shoulder - 9, sy - 5], [shoulder - 6, sy - 9], [shoulder + 3, sy - 9], [shoulder + 9, sy - 5], [shoulder + 8, sy + 4], [shoulder + 3, sy + 7], [shoulder - 7, sy + 5])
+      part(heroBronze, [shoulder - 8, sy - 4], [shoulder - 5, sy - 8], [shoulder + 3, sy - 8], [shoulder + 8, sy - 4], [shoulder + 7, sy + 3], [shoulder + 3, sy + 6], [shoulder - 6, sy + 4])
+      part(heroSteel, [shoulder - 6, sy - 4], [shoulder - 4, sy - 6], [shoulder + 2, sy - 6], [shoulder + 6, sy - 3], [shoulder + 5, sy + 2], [shoulder - 5, sy + 2])
+      part(heroSilver, [shoulder - 5, sy - 4], [shoulder - 3, sy - 6], [shoulder + 2, sy - 5], [shoulder + 1, sy - 2], [shoulder - 5, sy])
+      seam(shoulder - 5, sy - 7, shoulder + 2, sy - 7, heroGold)
+      seam(shoulder - 5, sy - 4, shoulder - 3, sy - 5, heroEdge)
+      seam(shoulder - 6, sy + 3, shoulder + 5, sy + 3, heroGold)
+      seam(shoulder - 3, sy + 1, shoulder + 3, sy, heroIron)
+      seam(shoulder + 5, sy - 4, shoulder + 5, sy, right ? heroSlate : heroIron)
+      seam(shoulder - 4, sy + 5, shoulder + 3, sy + 5, heroBronze)
+      seam(elbowX - 4, elbowY + 1, ax - 3, ay - 4, heroSilver, 2)
+      seam(ax - 2, ay - 3, ax + 3, ay - 3, heroGold)
+      seam(elbowX - 2, elbowY + 2, elbowX + 2, elbowY + 2, heroShade)
+    } else {
+      part(heroRuby, [shoulder - 3, sy - 1], [shoulder + 2, sy], [elbowX + 2, elbowY + 1], [ax + 2, ay - 5], [ax - 2, ay - 4], [elbowX - 2, elbowY + 2])
+      seam(shoulder - 3, sy, elbowX - 2, elbowY + 1, '#b34253')
+      seam(ax - 3, ay - 4, ax + 3, ay - 4, heroBronze, 2)
+      seam(ax - 2, ay - 4, ax + 1, ay - 4, heroGold)
+    }
+    part(heroInk, [ax - 4, ay - 3], [ax + 4, ay - 3], [ax + 5, ay + 1], [ax + 2, ay + 5], [ax - 4, ay + 4])
+    part(knight ? heroSteel : heroBronze, [ax - 3, ay - 2], [ax + 3, ay - 2], [ax + 4, ay + 1], [ax + 1, ay + 3], [ax - 3, ay + 2])
+    seam(ax - 2, ay - 2, ax + 2, ay - 2, knight ? heroEdge : heroGold)
+    if (!knight && !right && (frame === 5 || frame === 6)) {
+      seam(ax - 3, ay, ax - 5, ay - 3, heroBronze)
+      seam(ax, ay - 1, ax, ay - 4, heroAmber)
+      seam(ax + 2, ay - 1, ax + 3, ay - 4, heroGold)
+    }
+  }
+}
+
 function slime(frame) {
   const height = [23, 28, 33, 26, 18, 24, 33, 21, 24, 17, 11, 6][frame]
   const y = 81 - height
@@ -258,8 +474,8 @@ function bat(frame) {
 }
 
 const painters = [slime, bat, f => humanoid(f, 'guardian'), f => humanoid(f, 'cultist'),
-  f => humanoid(f, 'elite'), f => golem(f, true), f => golem(f, false), f => humanoid(f, 'mage'),
-  f => humanoid(f, 'knight'), f => {
+  f => humanoid(f, 'elite'), f => golem(f, true), f => golem(f, false), f => hero(f, false),
+  f => hero(f, true), f => {
     const pose = golemPoses[f]
     if (pose) golem(pose.base, false, pose)
   }]

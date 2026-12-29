@@ -5,6 +5,7 @@ import { survivalConfig } from '../game/survival'
 import { classes, specialCost } from '../game/classes'
 import type { ClassId } from '../game/classes'
 import { ClassPortrait } from '../components/ClassPortrait'
+import { specializations, specializationChoices, specializationLevel } from '../game/specializations'
 
 type Props = {
   player: string
@@ -56,6 +57,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
                     <small>{character.health} HP · {character.damage} de dano · {id === 'mage' ? 'Longo alcance' : 'Corpo a corpo'}</small>
                     <p>{character.description}</p>
                     <p><strong>{character.special}</strong><small>{character.specialDescription}</small></p>
+                    <small>Aventura · Nível {specializationLevel}: {specializationChoices[id].map(key => specializations[key].name).join(' · ')}</small>
                   </div>
                 </label>
               )
