@@ -20,6 +20,7 @@ import type { GameSetup } from '../game/session'
 type Props = {
   manualPause: boolean
   game: GameSetup
+  adventureLoot?: boolean
   player: string
   onStatus: (status: MatchStatus) => void
   offers: MatchStatus['offers']
@@ -33,7 +34,7 @@ type Props = {
   dodgeCooldown: number
 }
 
-export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause }: Props) {
+export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause, adventureLoot = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -74,7 +75,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment)
+      }, () => shakeRef.current, game.equipment, adventureLoot)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -85,7 +86,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       arenaRef.current = null
       controls.dispose()
     }
-  }, [audio, onStatus, game])
+  }, [audio, onStatus, game, adventureLoot])
 
   useLayoutEffect(() => {
     pauseRef.current = manualPause

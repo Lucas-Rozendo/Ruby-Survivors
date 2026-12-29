@@ -18,7 +18,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment)
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure')
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
@@ -97,8 +97,9 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         <div className="dodge-status">
           <span>Esquiva</span><strong>{status.dodgeCooldown === 0 ? 'Pronta · Shift' : `${status.dodgeCooldown.toFixed(1)} s`}</strong>
         </div>
+        {mode === 'adventure' && <div className="dodge-status loot-status"><span>Equipamentos</span><strong>{status.lootCount ?? 0} coletado(s)</strong></div>}
       </div>
-      <GameArena game={game} player={player} onStatus={update} offers={status.offers} level={status.level}
+      <GameArena game={game} adventureLoot={mode === 'adventure'} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
         weapon={status.weapon} upgradeRanks={status.upgradeRanks}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost}
@@ -107,7 +108,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
         {pauseMenu === 'exit' ? <>
           <h2 id="pause-title">Voltar ao menu?</h2>
-          <p>O progresso desta partida será perdido.</p>
+          <p>O progresso desta partida será perdido.{mode === 'adventure' && ' Os equipamentos coletados também serão perdidos se abandonar a aventura.'}</p>
           <div className="actions">
             <button type="button" data-default onClick={() => setPauseMenu('inventory')}>Cancelar</button>
             <button type="button" className="primary" onClick={home}>Sair da partida</button>

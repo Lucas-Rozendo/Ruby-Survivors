@@ -22,8 +22,8 @@ const bounds = { min, max }
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>) {
-  const combat = createCombat(seed, classId, loadout)
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
+  const combat = createCombat(seed, classId, loadout, adventureLoot)
   const survival = createSurvival(seed, combat.maxHealth)
   survival.damageReduction = combat.equipment.bonuses.armor
   return { tick: 0, survival, combat,
@@ -59,9 +59,9 @@ export function recordCommand(replay: Replay, tick: number, input: Vector, attac
   }
 }
 
-export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>) {
+export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
   if (!isClassId(classId)) throw Error('invalid class')
-  const m = createMatch(seed, classId, loadout)
+  const m = createMatch(seed, classId, loadout, adventureLoot)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {
@@ -95,5 +95,6 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   }
   if (!m.survival.ended || ci !== replay.commands.length || ui !== replay.choices.length) throw Error('incomplete replay')
   return { classId, health: m.survival.health, seconds: elapsedSeconds(m.survival), kills: m.combat.kills,
-    bosses: m.combat.bossesDefeated, level: m.combat.level, position: m.position }
+    bosses: m.combat.bossesDefeated, level: m.combat.level, position: m.position,
+    ...(m.combat.equipmentLoot ? { loot: m.combat.equipmentLoot.rewards } : {}) }
 }

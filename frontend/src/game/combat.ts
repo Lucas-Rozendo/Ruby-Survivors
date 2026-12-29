@@ -22,6 +22,7 @@ import type { WeaponId } from './weapons'
 import { automaticReady, automaticStats, emptySkillRanks, specialDamageScale } from './skills'
 import { equipmentSnapshot } from './equipment'
 import type { EquipmentLoadout } from './equipment'
+import { createEquipmentLoot } from './equipmentLoot'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -41,11 +42,12 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false) {
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
     equipment,
+    equipmentLoot: adventureLoot ? createEquipmentLoot(seed) : undefined,
     weapon: startingWeapon(classId),
     random: createRandom(seed ^ 0x9e3779b9),
     dropRandom: createRandom(seed ^ 0x85ebca6b),

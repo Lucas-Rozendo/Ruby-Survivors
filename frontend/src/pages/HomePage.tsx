@@ -82,6 +82,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
         <p>No computador, mire com o mouse e segure o botão esquerdo para atacar. No celular, use o joystick direito para mirar e atacar, ou toque em Atacar para usar a última mira.</p>
         <p>Abates comuns carregam 1 de {specialCost} pontos de energia. Elites e chefões carregam mais. Com a barra cheia, pressione Espaço ou toque em Especial. Abates do próprio especial não devolvem carga.</p>
         <p>Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
+        <p>Na aventura, aproxime-se dos ícones de equipamentos para recolhê-los. Elites sempre entregam uma recompensa rara ou superior. Os espólios são guardados ao concluir a partida, mesmo em derrota.</p>
         <p>Evite o contato com os inimigos e sobreviva por até {survivalConfig.duration / 60} minutos.</p>
         <form method="dialog"><button className="primary">Voltar</button></form>
       </dialog>

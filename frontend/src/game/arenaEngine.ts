@@ -22,9 +22,9 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     aim: number; firing: boolean; special: boolean; dodge?: boolean
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>) {
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false) {
   const renderer = createArenaRenderer(canvas, actors, dropSheet)
-  const match = createMatch(seed, classId, equipment)
+  const match = createMatch(seed, classId, equipment, adventureLoot)
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 

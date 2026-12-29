@@ -4,16 +4,19 @@ import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
 import { emptyEquipment, starterInventory, validEquipment } from '../game/equipment'
 import type { EquipmentId, EquipmentLoadout, EquipmentSlot } from '../game/equipment'
+import { validRewards } from '../game/equipmentLoot'
+import type { EquipmentReward } from '../game/equipmentLoot'
 
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 2
+export const saveVersion = 3
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
   id: string; mode: Session['mode']; classId: ClassId; finishedAt: number
   seconds: number; kills: number; level: number; bosses: number; survived: boolean; score: number | null
+  loot?: EquipmentReward[]
 }
 export type PlayerSave = {
   version: typeof saveVersion
@@ -47,6 +50,7 @@ function validRecord(v: unknown): v is MatchRecord {
     && typeof v.classId === 'string' && isClassId(v.classId) && count(v.finishedAt)
     && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
     && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
+    && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills)))
 }
 function validSave(v: unknown): v is PlayerSave {
   if (!object(v) || v.version !== saveVersion || !object(v.progress) || !object(v.settings)) return false
@@ -72,6 +76,7 @@ const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
     return { ...value, version: 2, inventory: starterInventory(value.inventory),
       equipment: { mage: emptyEquipment(), knight: emptyEquipment() } }
   },
+  2: value => object(value) ? { ...value, version: 3 } : value,
 }
 function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
   try {
@@ -140,10 +145,17 @@ export function recordMatch(session: Session, status: MatchStatus, score: number
     mode: session.mode, classId: session.game.classId, finishedAt: Date.now(),
     seconds: status.seconds, kills: status.kills, level: status.level, bosses: status.bossesDefeated,
     survived: status.health > 0, score,
+    ...(session.mode === 'adventure' && status.loot !== undefined ? { loot: status.loot } : {}),
   }
   if (status.classId !== record.classId || !validRecord(record)) return false
   return updatePlayerSave(data => {
     if (data.history.some(item => item.id === record.id)) return
+    // Write the collected items and the receipt together, once per completed run.
+    for (const item of record.loot ?? []) {
+      const existing = data.inventory.find(i => i.itemId === item.itemId)
+      if (existing) existing.quantity += item.quantity
+      else data.inventory.push({ ...item })
+    }
     data.history.push(record)
     const p = data.progress
     p.matches++; p.victories += Number(record.survived); p.seconds += record.seconds

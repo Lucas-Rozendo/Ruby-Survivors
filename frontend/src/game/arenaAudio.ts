@@ -7,7 +7,7 @@ export function soundState({ combat, survival }: Match) {
     level: combat.level, specialUses: combat.specialUses, spinPulse: combat.whirlwind?.next, struck: combat.swing?.struck,
     immunity: survival.immunity, bossIndex: survival.bossIndex, bossesDefeated: combat.bossesDefeated,
     hits: combat.hitCount, criticals: combat.criticalHits, dodgeUses: survival.dodge.uses,
-    lastCast: combat.lastCast, reactions: combat.resonance.activations,
+    lastCast: combat.lastCast, reactions: combat.resonance.activations, equipmentCollected: combat.equipmentLoot?.count ?? 0,
   }
 }
 
@@ -25,7 +25,7 @@ export function playChanges(audio: Pick<GameAudio, 'play'>, before: ReturnType<t
   if (survival.bossIndex > bossIndex || combat.bossesDefeated > bossesDefeated) audio.play('boss')
   if (survival.golemSound) audio.play(survival.golemSound)
   if (combat.level > level) audio.play('level')
-  if (combat.collected > collected || combat.rareCollected > rareCollected) audio.play('collect')
+  if (combat.collected > collected || combat.rareCollected > rareCollected || (combat.equipmentLoot?.count ?? 0) > before.equipmentCollected) audio.play('collect')
   if (combat.kills - kills >= 3) audio.play('shatter')
   else if (combat.kills > kills) audio.play('kill')
   if (combat.resonance.activations > before.reactions && combat.resonance.last) audio.play(combat.resonance.last)

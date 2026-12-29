@@ -7,6 +7,7 @@ import { regeneration, upgrades } from './progression'
 import { buffActive, crystalRules, rareDrops, rollRareCrystal } from './rareDrops'
 import { isBoss } from './survival'
 import type { Enemy, Survival } from './survival'
+import { collectEquipmentLoot, rollEquipmentLoot } from './equipmentLoot'
 
 const progression = rules.progression
 const crystalLimit = 250
@@ -34,11 +35,15 @@ export function dropLoot(combat: Progress, survival: Survival, enemy: Enemy) {
       combat.rareDrops.push({ kind, x: enemy.x, y: enemy.y, expires: survival.elapsed + rareDrops.lifetime })
     }
   }
+  if (combat.equipmentLoot && rollEquipmentLoot(combat.equipmentLoot, combat.classId, enemy, survival.elapsed))
+    effect(combat, enemy, 'collect', .45)
 }
 
 export function collectLoot(combat: Progress, survival: Survival, player: Vector, dt: number) {
   const { ranks, crystals } = combat
   const { elapsed } = survival
+  if (combat.equipmentLoot) collectEquipmentLoot(combat.equipmentLoot, player, elapsed,
+    drop => effect(combat, drop, 'collect', .45))
   const magnetRange = 48 * (1 + ranks.magnet * upgrades.magnet.bonus)
   for (let i = crystals.length - 1; i >= 0; i--) {
     const crystal = crystals[i]

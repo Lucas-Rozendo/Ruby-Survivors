@@ -6,8 +6,10 @@ import { loadRanking } from '../services/ranking'
 import type { RankingEntry } from '../services/ranking'
 import { classes } from '../game/classes'
 import { formatTime } from '../formatTime'
+import { EquipmentRewards } from '../components/EquipmentRewards'
 
-export function ResultPage({ player, mode, result, score, home, retry, ranking }: { player: string; mode: Session['mode']; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void }) {
+export function ResultPage({ player, mode, result, score, home, retry, ranking, equipment, lootSaved, retrySave }: { player: string; mode: Session['mode']; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void
+  equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
       <ArenaArt />
@@ -23,6 +25,14 @@ export function ResultPage({ player, mode, result, score, home, retry, ranking }
         <div><dt>Abates</dt><dd>{result.kills}</dd></div>
         <div><dt>Chefões derrotados</dt><dd>{result.bossesDefeated}</dd></div>
       </dl>
+      {mode === 'adventure' && result.loot !== undefined && <section className="result-loot">
+        <h2>Espólios da aventura</h2>
+        <EquipmentRewards loot={result.loot} elites={result.eliteRewards} />
+        {result.loot.length > 0 && <p role="status">{lootSaved === true ? 'Itens guardados no arsenal.' : lootSaved === false
+          ? 'Os itens ainda não foram salvos. Tente novamente antes de sair.' : 'Salvando equipamentos…'}</p>}
+        {lootSaved === false && <button type="button" onClick={retrySave}>Tentar salvar novamente</button>}
+        {lootSaved === true && <button type="button" onClick={equipment}>Abrir arsenal</button>}
+      </section>}
       <button className="primary" onClick={retry}>Jogar novamente</button>
       <div className="actions"><button onClick={home}>Menu</button>{mode === 'competitive' && <button onClick={ranking}>Ranking</button>}</div>
     </section>

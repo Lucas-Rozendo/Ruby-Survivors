@@ -24,6 +24,10 @@
 
 - `src/components/EquipmentIcon.tsx`: oito ícones de equipamento originais, desenhados pixel a pixel em Canvas para Ruby Survivors. As imagens conceituais fornecidas orientaram materiais, silhuetas e contraste, sem reaproveitamento de sprites.
 
+## Marco 15.2
+
+- `src/game/equipmentArt.ts`: quatorze ícones de equipamento originais (oito do Marco 15.1 e seis novos), em matrizes de pixel art e desenho compartilhado entre mochila e drops no chão.
+
 ## Efeitos sonoros
 
 Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.

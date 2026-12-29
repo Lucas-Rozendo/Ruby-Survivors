@@ -1,5 +1,7 @@
 import { drawMark, drawReaction } from './resonanceArt'
 import { crystalArt } from './dropArt'
+import { drawEquipmentIcon } from './equipmentArt'
+import { equipmentItem } from './equipment'
 import { aimAngle } from './aim'
 import rules from './rules.json'
 import { paintArena } from './paintArena'
@@ -117,6 +119,22 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       const bob = Math.round(Math.sin(survival.elapsed * 5 + drop.x) * 2)
       shadow(px, py, 23)
       ctx.drawImage(dropSheet, crystalArt[drop.kind].tile * 16, 0, 16, 16, px - 12, py - 22 + bob, 24, 24)
+    }
+    for (const drop of combat.equipmentLoot?.ground ?? []) {
+      if (!visible(drop.x, drop.y, 22)) continue
+      const px = Math.round(drop.x - cameraX), py = Math.round(drop.y - cameraY)
+      const bob = Math.round(Math.sin(survival.elapsed * 4 + drop.x) * 2)
+      const color = { common: '#d6c9ba', uncommon: '#9dc59b', rare: '#8dbde6', epic: '#cfabf1',
+        legendary: '#ffd08a' }[equipmentItem(drop.itemId).rarity]
+      shadow(px, py, 22)
+      ctx.fillStyle = '#17101d'
+      ctx.fillRect(px - 10, py - 20 + bob, 20, 20)
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1
+      ctx.strokeRect(px - 10, py - 20 + bob, 20, 20)
+      ctx.fillStyle = color
+      ctx.fillRect(px - 2, py - 24 + bob, 4, 3)
+      drawEquipmentIcon(ctx, drop.itemId, px - 8, py - 18 + bob)
     }
     function areaRing(px: number, py: number, radius: number, color: string, fill: string) {
       if (!visible(px, py, radius + 2)) return

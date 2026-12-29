@@ -3,7 +3,7 @@ const rules = require('../build/rules.json')
 const { createMatch, advance, choose, recordCommand, reproduce } = require('../build/match.js')
 const { equippedStats } = require('../build/combat.js')
 const { matchStatus, inventoryStats } = require('../build/matchStatus.js')
-const { emptyEquipment, equipmentCatalog, equipmentIds, validEquipment, echoDodge } = require('../build/equipment.js')
+const { emptyEquipment, equipmentCatalog, equipmentIds, starterIds, validEquipment, echoDodge } = require('../build/equipment.js')
 const { aimFromVector } = require('../build/aim.js')
 const { criticalDamage } = require('../build/progression.js')
 const { execFileSync } = require('node:child_process')
@@ -25,7 +25,7 @@ const pick = (m, id) => {
   assert(choose(m, id))
 }
 assert.equal(new Set(equipmentIds.map(id => equipmentCatalog[id].rarity)).size, 5)
-assert.equal(equipmentIds.length, 8)
+assert.equal(starterIds.length, 8)
 for (const classId of ['mage', 'knight']) {
   const gear = loadout(classId)
   assert(validEquipment(gear, classId))
@@ -131,4 +131,4 @@ const validated = JSON.parse(execFileSync(process.execPath, [path.join(__dirname
 }))
 const { position: _, agilityTransitions: __, ...official } = validated
 assert.deepEqual(official, sample.result)
-console.log('OK: 8 items, all 5 rarities, both classes, all 6 weapons, gear stats, legendary dodge, synergy and replay.')
+console.log('OK: starter items, all 5 rarities, both classes, all 6 weapons, gear stats, legendary dodge, synergy and replay.')

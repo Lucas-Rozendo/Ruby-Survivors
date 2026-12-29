@@ -234,11 +234,11 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .equipment-hero small { color: var(--muted); display: block; margin-top: .25rem; }
 .equipment-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; }
 .equipment-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; align-content: start; }
-:where(.equipment-screen, .equipment-pause) [data-rarity] { --quality: #d6c9ba; }
-:where(.equipment-screen, .equipment-pause) [data-rarity="uncommon"] { --quality: #9dc59b; }
-:where(.equipment-screen, .equipment-pause) [data-rarity="rare"] { --quality: #8dbde6; }
-:where(.equipment-screen, .equipment-pause) [data-rarity="epic"] { --quality: #cfabf1; }
-:where(.equipment-screen, .equipment-pause) [data-rarity="legendary"] { --quality: #ffd08a; }
+:where(.equipment-screen, .equipment-pause, .equipment-rewards) [data-rarity] { --quality: #d6c9ba; }
+:where(.equipment-screen, .equipment-pause, .equipment-rewards) [data-rarity="uncommon"] { --quality: #9dc59b; }
+:where(.equipment-screen, .equipment-pause, .equipment-rewards) [data-rarity="rare"] { --quality: #8dbde6; }
+:where(.equipment-screen, .equipment-pause, .equipment-rewards) [data-rarity="epic"] { --quality: #cfabf1; }
+:where(.equipment-screen, .equipment-pause, .equipment-rewards) [data-rarity="legendary"] { --quality: #ffd08a; }
 .equipment-slots button {
   display: flex; align-items: center; gap: .5rem; text-align: left; min-width: 0;
   min-height: 86px; padding: .5rem; background: #191621; border-color: #4e3b46;
@@ -265,6 +265,27 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .equipment-screen .equipment-rarity { color: var(--quality, var(--muted)); font-weight: 700; }
 .equipment-card ul { margin: 0; padding-left: 1.15rem; font-size: .88rem; color: #e5d8d4; }
 .equipment-card button:disabled { opacity: .55; cursor: not-allowed; }
+.equipment-count { font: .8rem system-ui, sans-serif; color: var(--muted); }
+.equipment-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.equipment-filters label { display: grid; gap: .2rem; font-size: .8rem; color: var(--muted); }
+.equipment-filters select { min-width: 0; padding: .55rem .4rem; color: #f8e9dc; background: #100f19; border: 1px solid #614a48; font: inherit; }
+.equipment-list { display: grid; gap: .65rem; }
+.equipment-card-heading small { color: var(--muted); font-size: .78rem; }
+.equipment-compare { min-width: 0; padding: .55rem; background: #15131c; border: 1px solid #4e3b46; font-size: .78rem; }
+.equipment-compare p { color: var(--muted); }
+.equipment-compare table { width: 100%; border-collapse: collapse; margin-top: .35rem; font-variant-numeric: tabular-nums; }
+.equipment-compare th, .equipment-compare td { padding: .3rem .2rem; border-bottom: 1px solid #49313e; text-align: right; overflow-wrap: anywhere; }
+.equipment-compare th:first-child { text-align: left; font-weight: 500; }
+.equipment-compare [data-delta="1"], .equipment-compare .equipment-gain { color: #9ed8a5; }
+.equipment-compare [data-delta="-1"], .equipment-compare .equipment-loss { color: #f29ca5; }
+.equipment-rewards { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .4rem; }
+.equipment-rewards li { display: flex; align-items: center; gap: .6rem; text-align: left; background: #201923; border: 1px solid #59414d; padding: .4rem; }
+.equipment-rewards .equipment-frame { height: 40px; width: 40px; }
+.equipment-rewards strong, .equipment-rewards small { display: block; }
+.equipment-rewards .equipment-rarity { color: var(--quality); }
+.result-loot { text-align: left; padding: .8rem; background: #171520; border: 1px solid var(--line); }
+.result-loot h2 { font-size: 1.3rem; color: var(--gold); }
+.result-loot button { width: 100%; margin-top: .5rem; }
 .equipment-pause .equipment-frame { width: 36px; height: 36px; }
 .equipment-pause .equipment-icon { width: 32px; height: 32px; }
 @media (max-width: 670px) {

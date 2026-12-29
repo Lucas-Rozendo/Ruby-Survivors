@@ -8,8 +8,9 @@ export const slotNames: Record<EquipmentSlot, string> = {
   amulet: 'Amuleto', relic: 'Relíquia permanente',
 }
 export const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Rara', epic: 'Épica', legendary: 'Lendária' } as const
-type ItemSlot = Exclude<EquipmentSlot, 'ring1' | 'ring2'> | 'ring'
-type Attributes = {
+export type ItemSlot = Exclude<EquipmentSlot, 'ring1' | 'ring2'> | 'ring'
+export type Rarity = keyof typeof rarities
+export type Attributes = {
   damage: number; health: number; armor: number; speed: number; crit: number; cadence: number
 }
 export const echoDodge = { radius: 80, targets: 3, extraCooldownTicks: 30 } as const
@@ -17,7 +18,7 @@ type Item = {
   name: string; slot: ItemSlot; rarity: keyof typeof rarities; classId?: ClassId
   attributes: Partial<Attributes>; effect?: 'echoDodge'
 }
-// Fixed, original starter catalog. IDs are stable across save versions.
+// Fixed catalog. IDs are stable across save versions.
 export const equipmentCatalog = {
   'cinder-rod': { name: 'Cajado do Veio Morto', slot: 'weapon', rarity: 'common', classId: 'mage', attributes: { damage: .08 } },
   'oath-blade': { name: 'Lâmina do Juramento Partido', slot: 'weapon', rarity: 'uncommon', classId: 'knight', attributes: { damage: .10 } },
@@ -27,9 +28,23 @@ export const equipmentCatalog = {
   'pale-eye': { name: 'Anel do Olho Pálido', slot: 'ring', rarity: 'rare', attributes: { crit: .04 } },
   'hollow-bell': { name: 'Sino do Limiar', slot: 'amulet', rarity: 'epic', attributes: { cadence: .12, speed: -.04 } },
   'crimson-anchor': { name: 'Âncora da Fenda Rubra', slot: 'relic', rarity: 'legendary', attributes: {}, effect: 'echoDodge' },
+  'violet-spire': { name: 'Cetro da Vigília', slot: 'weapon', rarity: 'rare', classId: 'mage', attributes: { damage: .12, cadence: .06 } },
+  'crypt-edge': { name: 'Fio do Túmulo', slot: 'weapon', rarity: 'rare', classId: 'knight', attributes: { damage: .16 } },
+  'husk-coat': { name: 'Manto da Casca Oca', slot: 'armor', rarity: 'common', attributes: { health: 16 } },
+  'ash-treads': { name: 'Botas da Cinza Fria', slot: 'boots', rarity: 'uncommon', attributes: { speed: .05, armor: .02 } },
+  'garnet-loop': { name: 'Anel do Granizo Rubro', slot: 'ring', rarity: 'epic', attributes: { crit: .06, damage: .04 } },
+  'iron-pendant': { name: 'Pingente da Última Hora', slot: 'amulet', rarity: 'rare', attributes: { health: 8, cadence: .08 } },
 } satisfies Record<string, Item>
 export type EquipmentId = keyof typeof equipmentCatalog
 export const equipmentIds = Object.keys(equipmentCatalog) as EquipmentId[]
+// Preserve the 15.1 grant for old/new saves. The new pieces are loot-only.
+export const starterIds = ['cinder-rod', 'oath-blade', 'slate-mail', 'nightstep', 'ember-band',
+  'pale-eye', 'hollow-bell', 'crimson-anchor'] as const satisfies readonly EquipmentId[]
+export const rarityOrder = Object.keys(rarities) as Rarity[]
+export const categoryNames: Record<ItemSlot, string> = {
+  weapon: 'Armas', armor: 'Armaduras', boots: 'Botas', ring: 'Anéis', amulet: 'Amuletos', relic: 'Relíquias',
+}
+export const slotCategory = (slot: EquipmentSlot): ItemSlot => slot === 'ring1' || slot === 'ring2' ? 'ring' : slot
 export type EquipmentLoadout = Record<EquipmentSlot, EquipmentId | null>
 export type EquipmentInventory = { itemId: string; quantity: number }[]
 export const emptyEquipment = (): EquipmentLoadout => ({
@@ -39,7 +54,7 @@ export const equipmentItem = (id: EquipmentId): Item => equipmentCatalog[id]
 export const isEquipmentId = (id: unknown): id is EquipmentId => typeof id === 'string' && Object.hasOwn(equipmentCatalog, id)
 export function fitsSlot(id: EquipmentId, slot: EquipmentSlot, classId: ClassId) {
   const item = equipmentItem(id)
-  return item.slot === (slot === 'ring1' || slot === 'ring2' ? 'ring' : slot)
+  return item.slot === slotCategory(slot)
     && (!item.classId || item.classId === classId)
 }
 export function validEquipment(value: unknown, classId: ClassId, inventory?: EquipmentInventory): value is EquipmentLoadout {
@@ -57,8 +72,25 @@ export function validEquipment(value: unknown, classId: ClassId, inventory?: Equ
   return true
 }
 export function starterInventory(inventory: EquipmentInventory = []): EquipmentInventory {
-  return [...inventory, ...equipmentIds.filter(id => !inventory.some(i => i.itemId === id))
+  return [...inventory, ...starterIds.filter(id => !inventory.some(i => i.itemId === id))
     .map(itemId => ({ itemId, quantity: 1 }))]
+}
+
+const attributeLabels: Record<keyof Attributes, string> = {
+  damage: 'Dano manual', health: 'PV máximos', armor: 'Redução de dano', speed: 'Movimento',
+  crit: 'Chance crítica', cadence: 'Cadência manual',
+}
+export function compareEquipment(current: EquipmentId | null, candidate: EquipmentId | null) {
+  const before = current ? equipmentItem(current).attributes : {}
+  const after = candidate ? equipmentItem(candidate).attributes : {}
+  return (Object.keys(attributeLabels) as (keyof Attributes)[]).flatMap(key => {
+    const a = before[key] ?? 0, b = after[key] ?? 0
+    if (!a && !b) return []
+    const scale = key === 'health' ? 1 : 100
+    const unit = key === 'health' ? ' PV' : key === 'crit' || key === 'armor' ? ' p.p.' : '%'
+    return [{ key, label: attributeLabels[key], before: Math.round(a * scale), after: Math.round(b * scale),
+      delta: Math.round((b - a) * scale), unit }]
+  })
 }
 
 export function equipmentBonuses(loadout: Readonly<EquipmentLoadout>) {

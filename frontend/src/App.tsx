@@ -25,6 +25,8 @@ export function App() {
   const [result, setResult] = useState<MatchStatus | null>(saved?.status ?? null)
   const [session, setSession] = useState<Session | null>(saved?.session ?? null)
   const [score, setScore] = useState<number | null>(null)
+  const [lootSaved, setLootSaved] = useState<boolean | null>(null)
+  const [showAllEquipment, setShowAllEquipment] = useState(false)
   const [error, setError] = useState('')
   const [saveWarning, setSaveWarning] = useState('')
   const busy = useRef(false)
@@ -71,6 +73,7 @@ export function App() {
       const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId)])
       setSession(next)
       setScore(null)
+      setLootSaved(null)
       setScreen('match')
     } catch (err) { setError(err instanceof Error ? err.message : 'API indisponível.') }
     finally { busy.current = false; setPending(false) }
@@ -83,11 +86,23 @@ export function App() {
     setError('')
     setResult(status)
     setScreen('result')
+    let savedLocally = true
+    if (!online) setLootSaved(null)
     try {
       setScore(await finishSession(session, status, player, setQueueAhead,
-        () => setSaveWarning('Não foi possível registrar a partida no salvamento local.')))
+        () => {
+          savedLocally = false
+          setSaveWarning('Não foi possível registrar a partida no salvamento local.')
+        }))
+      if (!online) {
+        setLootSaved(savedLocally)
+        if (savedLocally) setSaveWarning('')
+      }
     }
-    catch (err) { setError(err instanceof Error ? err.message : 'Falha na validação.') }
+    catch (err) {
+      if (!online) setLootSaved(false)
+      setError(err instanceof Error ? err.message : 'Falha na validação.')
+    }
     finally { busy.current = false; setPending(false); setQueueAhead(null); if (online) setHasRecovery(Boolean(readPendingResult())) }
   }, [session, player])
   const home = () => { setError(''); setScreen('home') }
@@ -120,8 +135,8 @@ export function App() {
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         classId={classId} setClassId={setClassId}
         play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')}
-        equipment={() => setScreen('equipment')} />}
-      {screen === 'equipment' && <EquipmentPage classId={classId} home={home} />}
+        equipment={() => { setShowAllEquipment(false); setScreen('equipment') }} />}
+      {screen === 'equipment' && <EquipmentPage classId={classId} home={home} initialAll={showAllEquipment} />}
       {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage game={session.game} mode={session.mode} player={displayPlayer} finish={finish} home={home}
         audio={audio} audioControls={<div className="audio-controls">
           <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volume dos efeitos"
@@ -130,7 +145,8 @@ export function App() {
             onClick={() => changeAudio(volume, !muted)}>{muted ? 'Sem som' : 'Som'}</button>
         </div>} /></Suspense>}
       {screen === 'result' && result && session && <ResultPage player={displayPlayer} mode={session.mode} result={result} home={home}
-        score={score} retry={() => play(session.mode)} ranking={() => setScreen('ranking')} />}
+        score={score} retry={() => play(session.mode)} ranking={() => setScreen('ranking')}
+        equipment={() => { setShowAllEquipment(true); setScreen('equipment') }} lootSaved={lootSaved} retrySave={() => finish(result)} />}
       {screen === 'result' && !pending && session?.mode === 'competitive' && result && score === null
         && <button className="primary" onClick={() => finish(result)}>Recuperar pontuação</button>}
       {screen === 'ranking' && <RankingPage home={home} />}

@@ -7,7 +7,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 try {
   const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
-  const { equipmentIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
+  const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
   const { readAudioSettings, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
   const mem = new Map(), storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }
   globalThis.localStorage = storage
@@ -15,7 +15,7 @@ try {
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })
   assert(updatePlayerSave(data => { data.unlocks.push('future:test'); data.inventory.push({ itemId: 'future:test', quantity: 2 }) }))
-  assert.equal(JSON.parse(mem.get(saveKey)).version, 2)
+  assert.equal(JSON.parse(mem.get(saveKey)).version, 3)
   assert(saveAudioSettings({ volume: 75, muted: false }))
   const session = { mode: 'adventure', localId: 'a', game: { classId: 'mage' } }
   const status = { classId: 'mage', seconds: 30, kills: 9, level: 3, bossesDefeated: 1, health: 0 }
@@ -32,7 +32,7 @@ try {
   assert.equal(saved.history.length, 3)
   assert.deepEqual(saved.history.map(r => r.score), [null, null, 123])
   assert(saved.unlocks.includes('future:test'))
-  assert.equal(saved.inventory.length, equipmentIds.length + 1)
+  assert.equal(saved.inventory.length, starterIds.length + 1)
   assert.deepEqual(saved.inventory.find(i => i.itemId === 'future:test'), { itemId: 'future:test', quantity: 2 })
   assert.deepEqual(saved.settings.audio, { volume: 75, muted: false })
   const raw = mem.get(saveKey)
@@ -50,7 +50,7 @@ try {
   assert.deepEqual(migration.data.settings, saved.settings)
   assert.deepEqual(migration.data.unlocks, saved.unlocks)
   assert.equal(migration.data.inventory.find(i => i.itemId === 'cinder-rod').quantity, 3)
-  assert.equal(migration.data.inventory.length, equipmentIds.length + 1)
+  assert.equal(migration.data.inventory.length, starterIds.length + 1)
   assert.deepEqual(migration.data.equipment, { mage: emptyEquipment(), knight: emptyEquipment() })
   assert(setEquipment('mage', 'weapon', 'cinder-rod'))
   assert(setEquipment('knight', 'weapon', 'oath-blade'))
@@ -69,6 +69,33 @@ try {
   assert.equal(readPlayerSave().data.equipment.knight.weapon, 'oath-blade')
   assert(saveAudioSettings({ volume: 33, muted: false }))
   assert.equal(readPlayerSave().data.equipment.mage.relic, 'crimson-anchor')
+  const previous = readPlayerSave().data
+  mem.set(saveKey, JSON.stringify({ ...previous, version: 2 }))
+  assert.deepEqual(readPlayerSave().data, previous)
+  assert(!setEquipment('mage', 'weapon', 'violet-spire'))
+  const earnedSession = { ...session, localId: 'earned' }
+  const secured = { ...status, ended: true, loot: [{ itemId: 'violet-spire', quantity: 1 }, { itemId: 'cinder-rod', quantity: 2 }] }
+  const beforeLoot = mem.get(saveKey)
+  globalThis.localStorage = { ...storage, setItem() { throw Error('quota') } }
+  assert(!recordMatch(earnedSession, secured, null))
+  assert.equal(mem.get(saveKey), beforeLoot)
+  globalThis.localStorage = storage
+  assert(recordMatch(earnedSession, secured, null))
+  const receipt = mem.get(saveKey)
+  assert(recordMatch(earnedSession, secured, null))
+  assert.equal(mem.get(saveKey), receipt)
+  assert.equal(readPlayerSave().data.inventory.find(i => i.itemId === 'violet-spire').quantity, 1)
+  assert.equal(readPlayerSave().data.inventory.find(i => i.itemId === 'cinder-rod').quantity, 5)
+  assert.deepEqual(readPlayerSave().data.history.at(-1).loot, secured.loot)
+  assert(setEquipment('mage', 'weapon', 'violet-spire'))
+  assert(!setEquipment('knight', 'weapon', 'violet-spire'))
+  assert(recordMatch({ ...online, id: 'cannot-grant' }, { ...status, loot: [{ itemId: 'crypt-edge', quantity: 1 }] }, 50))
+  assert(!readPlayerSave().data.inventory.some(i => i.itemId === 'crypt-edge'))
+  for (const loot of [[{ itemId: 'unknown', quantity: 1 }], [{ itemId: 'violet-spire', quantity: 999 }], [{ itemId: 'violet-spire', quantity: -1 }]]) {
+    const last = mem.get(saveKey)
+    assert(!recordMatch({ ...session, localId: 'bad-loot' }, { ...status, loot }, null))
+    assert.equal(mem.get(saveKey), last)
+  }
   for (const corrupt of ['{', 'null', JSON.stringify({ ...saved, progress: { ...saved.progress, kills: -1 } }),
     JSON.stringify({ ...saved, history: [saved.history[0], saved.history[0]] }), JSON.stringify({ ...saved, version: 0 }),
     JSON.stringify({ ...saved, equipment: { ...saved.equipment, mage: { ...emptyEquipment(), ring1: 'ember-band', ring2: 'ember-band' } } }),
@@ -81,7 +108,7 @@ try {
     assert.equal(mem.get(invalidSaveKey), corrupt)
     assert.equal(readPlayerSave().state, 'ready')
   }
-  const future = JSON.stringify({ version: 3, future: 'preserve' })
+  const future = JSON.stringify({ version: 4, future: 'preserve' })
   mem.set(saveKey, future)
   assert.equal(readPlayerSave().state, 'future')
   assert(!saveAudioSettings({ volume: 10, muted: true }))
@@ -99,5 +126,5 @@ try {
   assert.equal(readPlayerSave().state, 'unavailable')
   assert.deepEqual(readAudioSettings(), { volume: 50, muted: false })
   assert(!saveAudioSettings({ volume: 99, muted: false }))
-  console.log('OK: save v2, legacy/v1 migration, ownership, slots, class, duplicate rings, history, retries, corruption, future schema and unavailable storage.')
+  console.log('OK: save v3, prior migration, ownership, slots, class, duplicate rings, loot receipts/retry, competitive isolation, corruption and future schema.')
 } finally { await vite.close() }

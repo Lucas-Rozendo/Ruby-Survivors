@@ -12,6 +12,7 @@ import type { Weapon } from './weapons'
 import type { EquipmentLoadout } from './equipment'
 import { equipmentSnapshot } from './equipment'
 import { isSkill, relicArmor } from './skills'
+import type { EquipmentReward } from './equipmentLoot'
 import type { SkillRanks } from './skills'
 
 export type MatchStatus = SurvivalStatus & {
@@ -29,6 +30,9 @@ export type MatchStatus = SurvivalStatus & {
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
   equipment?: Readonly<EquipmentLoadout>
+  loot?: EquipmentReward[]
+  lootCount?: number
+  eliteRewards?: number
 }
 
 export function activeBoss(survival: Survival) {
@@ -59,6 +63,8 @@ export function matchStatus(combat: Progress, survival: Survival,
     },
     weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
     equipment: combat.equipment.slots,
+    ...(combat.equipmentLoot ? { loot: combat.equipmentLoot.rewards.map(item => ({ ...item })),
+      lootCount: combat.equipmentLoot.count, eliteRewards: combat.equipmentLoot.eliteRewards } : {}),
   }
 }
 
@@ -82,6 +88,7 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
     || reported.specialCharge !== combat.specialCharge
     || reported.dodgeCooldown !== dodgeCooldown(survival)
+    || reported.lootCount !== combat.equipmentLoot?.count
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
     || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
     || (boss !== undefined && reported.boss?.health !== Math.ceil(boss.health))

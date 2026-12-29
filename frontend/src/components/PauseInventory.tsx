@@ -13,6 +13,7 @@ import { formatTime } from '../formatTime'
 import { automaticStats, relicHealthBonus, relicSlot, secondarySlots, skillRank, skills, specialDamageScale } from '../game/skills'
 import { equipmentItem, equipmentSlots, itemDetails, rarities, slotNames } from '../game/equipment'
 import { EquipmentIcon } from './EquipmentIcon'
+import { EquipmentRewards } from './EquipmentRewards'
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const fmt = (value: number) => number.format(value)
@@ -112,6 +113,11 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
           <div><small>{slotNames[slot]} · {rarities[item.rarity]}</small><strong>{item.name}</strong>
             <small>{itemDetails(id).join(' · ')}</small></div></li>
       })}</ul>
+    </>}
+    {status.loot !== undefined && <>
+      <h3>Espólios da aventura</h3>
+      <p>Itens coletados são recuperados no arsenal ao concluir a partida, mesmo em derrota.</p>
+      <EquipmentRewards loot={status.loot} elites={status.eliteRewards} />
     </>}
     <h3>Buffs ativos</h3>
     <ActiveBuffs buffs={buffs} detailed />
