@@ -21,15 +21,16 @@ export function replay(sample, choose) {
   return {
     input(tick) {
       const row = sample.commands[ci]
-      let special = false
+      let special = false, dodge = false
       if (row && row[0] === tick) {
         movement = { x: row[1], y: row[2] }
         aim = row[3]
         firing = !!row[4]
         special = !!row[5]
+        dodge = !!row[6]
         ci++
       }
-      return { movement, aim, firing, special }
+      return { movement, aim, firing, special, dodge }
     },
     resolve(m) {
       while (m.combat.offers.length) {

@@ -223,6 +223,9 @@ meter::-webkit-meter-bar { background: #100e18; border: 1px solid var(--line); }
 .pause-items li { display: flex; align-items: flex-start; gap: .4rem; }
 .pause-items .relic-art { width: 2.5rem; }
 .pause-items small { display: block; color: var(--muted); }
+.skill-slots > li { border-color: #68504b; }
+.skill-slots strong { display: block; margin: .15rem 0; }
+.skill-category { color: #efc18c; font-weight: 700; }
 .pause-dialog .actions { margin-top: .8rem; }
 .match-screen .tag { inset: auto .4rem .4rem auto; font-size: .75rem; max-width: 55%; }
 .match-screen .boss-hud {

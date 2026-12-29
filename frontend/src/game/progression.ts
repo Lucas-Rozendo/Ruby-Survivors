@@ -5,14 +5,16 @@ import type { Progress } from './combat'
 import { effect } from './effects'
 import type { Vector } from './movement'
 import type { Survival } from './survival'
-import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponOffers } from './weapons'
+import { evolveWeapon, isWeapon, isWeaponPath, weaponOffers } from './weapons'
 import type { WeaponChoice } from './weapons'
+import { canAcquireOrbit, canAcquireSkill, isSkill, relicArmor, relicHealthBonus, skillIds } from './skills'
+import type { SkillId } from './skills'
 
 export const upgrades = rules.upgrades
 export const reserves = rules.reserves
 
 export type Upgrade = keyof typeof upgrades
-export type Choice = Upgrade | keyof typeof reserves | WeaponChoice
+export type Choice = Upgrade | keyof typeof reserves | WeaponChoice | SkillId
 export const isUpgrade = (id: Choice): id is Upgrade => Object.hasOwn(upgrades, id)
 export type Acquired = Partial<Record<Upgrade | keyof typeof reserves, number>>
 
@@ -41,11 +43,13 @@ export const emptyUpgradeRanks = () => Object.fromEntries(upgradeIds.map(id => [
 
 export function drawUpgrades(combat: Progress): Choice[] {
   const excluded: readonly string[] = classes[combat.classId].excludedUpgrades
-  const pool = upgradeIds.filter(id => combat.ranks[id] < upgradeLimit(id, combat.level)
-    && !excluded.includes(id) && !weaponConversion(combat.weapon.id, id))
+  const pool = upgradeIds.filter(id => id !== 'orbit' && combat.ranks[id] < upgradeLimit(id, combat.level)
+    && !excluded.includes(id))
+  const skillPool: Choice[] = skillIds.filter(id => canAcquireSkill(combat, id))
+  if (combat.ranks.orbit < upgradeLimit('orbit', combat.level) && canAcquireOrbit(combat)) skillPool.unshift('orbit')
   const fallback = reserveIds.slice()
-  return Array.from({ length: 3 }, () => {
-    const options: Choice[] = pool.length ? pool : fallback
+  return Array.from({ length: 3 }, (_, index) => {
+    const options: Choice[] = skillPool.length && (index === 0 || !pool.length) ? skillPool : pool.length ? pool : fallback
     return options.splice(Math.floor(combat.random() * options.length), 1)[0]
   })
 }
@@ -62,7 +66,13 @@ export function offerLevel(combat: Progress, player: Vector) {
 
 export function chooseUpgrade(combat: Progress, survival: Survival, player: Vector, id: Choice) {
   if (survival.ended || !combat.offers.includes(id)) return false
-  if (!isWeapon(id) && !isWeaponPath(id)) {
+  if (isSkill(id)) {
+    if (!canAcquireSkill(combat, id)) return false
+    combat.skillRanks = { ...combat.skillRanks, [id]: combat.skillRanks[id] + 1 }
+  } else if (isUpgrade(id)) {
+    if (combat.ranks[id] >= upgradeLimit(id, combat.level) || (id === 'orbit' && !canAcquireOrbit(combat))) return false
+  }
+  if (!isSkill(id) && !isWeapon(id) && !isWeaponPath(id)) {
     const count = isUpgrade(id) ? ++combat.ranks[id] : (combat.acquired[id] ?? 0) + 1
     // Preserve acquisition order and keep already published snapshots stable.
     combat.acquired = { ...combat.acquired, [id]: count }
@@ -71,12 +81,12 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     combat.weapon = evolveWeapon(combat.weapon, id)
     combat.shots.length = 0
     combat.swing = null
-  } else if (id === 'vitality') {
-    const bonus = vitalityBonus(combat.classId)
+  } else if (id === 'vitality' || id === 'rubyHeart') {
+    const bonus = id === 'vitality' ? vitalityBonus(combat.classId) : relicHealthBonus(combat.classId)
     combat.maxHealth += bonus
     survival.health += bonus
-  } else if (id === 'armor') {
-    survival.damageReduction = armorReduction(combat.ranks.armor)
+  } else if (id === 'armor' || id === 'ironSigil') {
+    survival.damageReduction = armorReduction(combat.ranks.armor) + relicArmor(combat.skillRanks)
   } else if (id === 'mend') {
     const amount = Math.round(combat.maxHealth * reserves.mend.bonus)
     const restored = Math.min(amount, combat.maxHealth - survival.health)

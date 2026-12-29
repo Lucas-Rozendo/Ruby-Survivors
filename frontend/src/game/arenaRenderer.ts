@@ -360,6 +360,33 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
       if (fx.radius !== undefined) {
         const px = fx.x - cameraX, py = fx.y - cameraY
+        if (fx.kind === 'runicShard') {
+          const dx = Math.cos(fx.angle ?? 0), dy = Math.sin(fx.angle ?? 0)
+          const tx = px + dx * fx.radius, ty = py + dy * fx.radius
+          ctx.strokeStyle = '#bd85ff'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.moveTo(px, py - 10)
+          ctx.lineTo(tx, ty - 8)
+          ctx.stroke()
+          crystal(tx + cameraX, ty + cameraY - 8, 5, '#e2c4ff')
+          continue
+        }
+        if (fx.kind === 'ashSeal') {
+          const radius = fx.radius * (.4 + .6 * progress)
+          ctx.strokeStyle = '#dfa56b'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          for (let i = 0; i <= 8; i++) {
+            const a = Math.PI * i / 4
+            const x = px + Math.cos(a) * radius, y = py + Math.sin(a) * radius
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+          }
+          ctx.stroke()
+          ctx.fillStyle = '#efb87c'
+          for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
+          continue
+        }
         if (fx.kind === 'whirlwind') {
           drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress)
           continue

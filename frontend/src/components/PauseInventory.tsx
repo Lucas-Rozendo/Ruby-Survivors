@@ -10,6 +10,7 @@ import { inventoryStats } from '../game/matchStatus'
 import type { MatchStatus } from '../game/matchStatus'
 import rules from '../game/rules.json'
 import { formatTime } from '../formatTime'
+import { automaticStats, relicHealthBonus, relicSlot, secondarySlots, skillRank, skills, specialDamageScale } from '../game/skills'
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const fmt = (value: number) => number.format(value)
@@ -41,8 +42,12 @@ function upgradeEffect(id: Upgrade, rank: number, status: MatchStatus) {
 }
 
 export function PauseInventory({ status }: { status: MatchStatus }) {
-  const acquired = Object.entries(status.acquired) as [keyof Acquired, number][]
+  const acquired = (Object.entries(status.acquired) as [keyof Acquired, number][]).filter(([id]) => id !== 'orbit')
   const { classId, weapon, buffs } = status
+  const build = { ranks: status.upgradeRanks, skillRanks: status.skillRanks }
+  const secondary = secondarySlots(build)
+  const relic = relicSlot(build)
+  const specialRank = status.skillRanks.specialAttunement + 1
   const { damage, range, attacksPerSecond, projectiles, blast, regen, speed, crit, multiplier, reduction } = inventoryStats(status)
   const attrs = [
     ['Vida', `${status.health} / ${status.maxHealth} PV`],
@@ -54,7 +59,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     ['Velocidade de ataque', fmt(attacksPerSecond) + (weapon.id === 'ray' ? ' pulsos/s' : ' ataques/s')],
   ]
   if (weapon.id === 'staff') attrs.push(['Projéteis por disparo', fmt(projectiles)])
-  if (buffs.protection > 0) attrs.push(['Redução de dano', percent(reduction)])
+  if (reduction > 0) attrs.push(['Redução de dano', percent(reduction)])
   if (blast) attrs.push(['Raio da explosão', fmt(blast) + ' px'])
   return <>
     <div className="pause-summary">
@@ -67,6 +72,28 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     {Object.entries(weapon.paths).some(([, rank]) => rank > 0) && <p>{Object.entries(weaponPaths)
       .filter(([id]) => weapon.paths[id as keyof typeof weapon.paths] > 0)
       .map(([id, path]) => `${path.name} ×${weapon.paths[id as keyof typeof weapon.paths]}`).join(' · ')}</p>}
+    <h3>Habilidades equipadas</h3>
+    <ul className="pause-items skill-slots">
+      {Array.from({ length: rules.skillSlots.secondary }, (_, index) => {
+        const id = secondary[index]
+        const rank = id ? skillRank(build, id) : 0
+        const stats = id && id !== 'orbit' ? automaticStats(id, rank, classId, status.upgradeRanks.power) : null
+        return <li key={`secondary-${index}`}>
+          {id && <UpgradeIcon id={id} />}
+          <div><small>Secundária {index + 1} · Automática</small>
+            <strong>{id ? (id === 'orbit' ? upgrades.orbit.name : skills[id].name) + ` · Nível ${rank}` : 'Espaço vazio'}</strong>
+            <small>{id === 'orbit' ? `${rank} cristal(is) em órbita` : stats ? `${fmt(stats.damage)} de dano base · ${stats.range} px · ${fmt(stats.interval)} s` : 'Adquira ao subir de nível.'}</small>
+          </div>
+        </li>
+      })}
+      <li>{relic && <UpgradeIcon id={relic} />}<div><small>Relíquia · Passiva</small>
+        <strong>{relic ? `${skills[relic].name} · Nível ${status.skillRanks[relic]}` : 'Espaço vazio'}</strong>
+        <small>{relic === 'rubyHeart' ? `+${relicHealthBonus(classId) * status.skillRanks.rubyHeart} PV máximos` : relic === 'ironSigil'
+          ? `+${fmt(status.skillRanks.ironSigil * skills.ironSigil.bonus * 100)} p.p. de redução de dano` : 'Adquira ao subir de nível.'}</small></div></li>
+      <li><UpgradeIcon id="specialAttunement" /><div><small>Especial · Manual</small>
+        <strong>{classes[classId].special} · Nível {specialRank}</strong>
+        <small>{fmt(specialDamageScale(status.skillRanks) * 100)}% do dano especial original · {rules.combat.specialCost} de energia</small></div></li>
+    </ul>
     <h3>Atributos atuais</h3>
     <dl className="pause-stats">{attrs.map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

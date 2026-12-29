@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const { createMatch, advance, choose } = require('../build/match.js')
 const { drawUpgrades, xpForLevel, upgradeLimit, attackPeriod, updateCombat } = require('../build/combat.js')
-const { classes, combat, progression, upgrades, hz } = require('../build/rules.json')
+const { classes, combat, progression, upgrades, skills, hz } = require('../build/rules.json')
 const zero = { x: 0, y: 0 }
 const dt = 1 / hz
 
@@ -17,9 +17,14 @@ for (const key of ['boots', 'cast', 'regen', 'armor', 'leech']) {
   assert.equal(upgradeLimit(key, 61), upgradeLimit(key, 20))
 }
 assert.equal(progression.commonDropChance, 0.6)
+const maxSkills = c => {
+  c.ranks.orbit = upgrades.orbit.max
+  for (const id of ['ashSeal', 'rubyHeart', 'specialAttunement']) c.skillRanks[id] = skills[id].max
+}
 for (const id of ['mage', 'knight']) for (let seed = 0; seed < 64; seed++) {
   const { combat: c } = createMatch(seed, id)
   for (const key of Object.keys(upgrades)) c.ranks[key] = key === 'boots' || key === 'magnet' ? 0 : upgrades[key].max
+  maxSkills(c)
   const draw = drawUpgrades(c)
   assert.equal(new Set(draw).size, 3)
   assert(draw.slice(0, 2).every(key => key === 'boots' || key === 'magnet'))
@@ -48,6 +53,7 @@ const lateGame = createMatch(8)
 lateGame.survival.nextSpawn = Infinity
 lateGame.combat.level = 19
 for (const key of Object.keys(upgrades)) lateGame.combat.ranks[key] = upgradeLimit(key, 31)
+maxSkills(lateGame.combat)
 lateGame.combat.ranks.power = 4
 lateGame.combat.xp = xp.slice(18, 30).reduce((total, amount) => total + amount, 7)
 advance(lateGame, zero)

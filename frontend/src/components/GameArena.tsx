@@ -9,8 +9,9 @@ import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/progression
 import type { MatchStatus } from '../game/matchStatus'
 import { UpgradeIcon } from './UpgradeIcon'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
-import { evolveWeapon, isWeapon, isWeaponPath, weaponPaths, weapons, weaponStats } from '../game/weapons'
+import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponPaths, weapons, weaponStats } from '../game/weapons'
 import { classes } from '../game/classes'
+import { isSkill, skills } from '../game/skills'
 
 import type { GameSetup } from '../game/session'
 
@@ -186,15 +187,22 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
                 </button>
               )
             }
-            const upgrade = isUpgrade(id) ? upgrades[id] : reserves[id]
+            const upgrade = isUpgrade(id) ? upgrades[id] : isSkill(id) ? skills[id] : reserves[id]
+            const conversion = isUpgrade(id) ? weaponConversion(weapon.id, id) : undefined
+            const skill = isSkill(id) ? skills[id] : undefined
+            const slot = id === 'orbit' || skill?.slot === 'secondary' ? 'Secundária automática'
+              : skill?.slot === 'relic' ? 'Relíquia passiva' : skill?.slot === 'special' ? 'Especial manual' : ''
+            const displayedRank = rank + (skill?.slot === 'special' ? 1 : 0)
+            const limit = isUpgrade(id) ? upgradeLimit(id, level) : skill ? skill.max + (skill.slot === 'special' ? 1 : 0) : 0
             return (
               <button key={`${level}:${id}`} type="button"
                 onClick={event => { if (event.detail <= 1) arenaRef.current?.choose(id, level) }}>
                 <div className="upgrade-icon"><UpgradeIcon id={id} /></div>
                 <strong>{upgrade.name}</strong>
-                <small>{upgrade.description}</small>
-                <small className="upgrade-rank">{isUpgrade(id)
-                  ? `Nível ${rank} → ${rank + 1} · Limite ${upgradeLimit(id, level)}` : 'Recompensa cumulativa'}</small>
+                {slot && <small className="skill-category">{slot}</small>}
+                <small>{conversion ? formatWeaponConversion(conversion, 1) : upgrade.description}</small>
+                <small className="upgrade-rank">{limit
+                  ? `${slot && displayedRank === 0 ? 'Equipar' : `Nível ${displayedRank} → ${displayedRank + 1}`} · Limite ${limit}` : 'Recompensa cumulativa'}</small>
               </button>
             )
           })}

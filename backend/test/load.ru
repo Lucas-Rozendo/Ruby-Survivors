@@ -1,7 +1,7 @@
 require_relative '../app'
 abort 'Use node backend/test/load.cjs para executar apenas em loopback.' unless ENV['RUBY_SURVIVORS_LOCAL_LOAD'] == '1'
 
-sample = JSON.parse(File.read(File.join(__dir__, 'fixtures.json'))).find { |row| row.dig('result', 'seconds') == 480 }
+sample = JSON.parse(File.read(File.join(__dir__, 'fixtures-v15.json'))).find { |row| row.dig('result', 'seconds') == 480 }
 offset = 0
 clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) + offset }
 matches = Matches.new(rankings: RubySurvivorsApi.settings.rankings, clock: clock, seed_source: -> { sample.fetch('seed') })

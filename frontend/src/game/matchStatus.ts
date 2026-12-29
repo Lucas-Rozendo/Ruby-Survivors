@@ -9,6 +9,8 @@ import { elapsedSeconds, enemiesConfig, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
 import { weaponStats } from './weapons'
 import type { Weapon } from './weapons'
+import { isSkill, relicArmor } from './skills'
+import type { SkillRanks } from './skills'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -17,6 +19,7 @@ export type MatchStatus = SurvivalStatus & {
   classId: ClassId
   weapon: Weapon
   upgradeRanks: Readonly<Record<Upgrade, number>>
+  skillRanks: Readonly<SkillRanks>
   acquired: Readonly<Acquired>
   buffs: BuffTimers
   specialCharge: number
@@ -42,7 +45,7 @@ export function matchStatus(combat: Progress, survival: Survival,
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
     xp: combat.xp, xpNeeded: xpForLevel(combat.level),
-    offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : 0 })),
+    offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : isSkill(id) ? combat.skillRanks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
     dodgeCooldown: dodgeCooldown(survival),
@@ -51,11 +54,11 @@ export function matchStatus(combat: Progress, survival: Survival,
       agility: buffSeconds(survival.buffs.agility, survival.elapsed),
       protection: buffSeconds(survival.buffs.protection, survival.elapsed),
     },
-    weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks },
+    weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
   }
 }
 
-export function inventoryStats({ weapon, classId, upgradeRanks: ranks, maxHealth, buffs }: MatchStatus) {
+export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs }: MatchStatus) {
   const stats = weaponStats(weapon, classId, ranks)
   return {
     ...stats,
@@ -65,7 +68,7 @@ export function inventoryStats({ weapon, classId, upgradeRanks: ranks, maxHealth
     regen: regeneration(maxHealth, ranks.regen),
     crit: criticalChance(ranks.crit),
     multiplier: criticalDamage(ranks.critPower),
-    reduction: 1 - (1 - armorReduction(ranks.armor)) * protectionScale(buffs.protection > 0),
+    reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks)) * protectionScale(buffs.protection > 0),
   }
 }
 

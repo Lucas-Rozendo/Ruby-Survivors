@@ -4,6 +4,8 @@
 
 Referência local para comparar alterações futuras. Nenhuma otimização foi aplicada. As medições distinguem o avanço do mundo, a emissão de comandos Canvas, o intervalo entre quadros e a espera por validação no servidor.
 
+**Nota do Marco 14.2:** estes números e `backend/test/fixtures.json` continuam sendo referências históricas v13. Para reproduzi-los, use a revisão indicada neste relatório e seu build; as regras v15 possuem escolhas e fixtures distintos e não podem ser comparadas como se fossem a mesma carga.
+
 **Leitura principal.** A cena do Golem sustentou 96 inimigos. Nela, o p95 de simulação foi 0,0574 ms por tick e o p95 de desenho foi 1,48 ms por quadro. Na segunda rodada, a cadência caiu para 43,73 FPS. Também houve variação na abertura. Estes dados não isolam a causa das quedas. Com 50 finalizações simultâneas, todas foram aceitas e o p95 até o recibo foi 35,10 s.
 
 ## Ambiente e amostras

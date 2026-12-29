@@ -19,7 +19,7 @@ def post(client, path, data, expected)
   JSON.parse(response.body)
 end
 
-samples = JSON.parse(File.read(File.join(__dir__, 'fixtures.json')))
+samples = JSON.parse(File.read(File.join(__dir__, 'fixtures-v15.json')))
 samples.each do |sample|
   now = 1000.0
   rankings = Rankings.new
@@ -166,7 +166,6 @@ advanced.fetch('builds').each do |sample|
   converted = Matches::WEAPONS.fetch(weapon).fetch('conversions').keys
   unless converted.empty?
     check(choices.first(8).any? { |_, id| converted.include?(id) }, 'upgrade convertido adquirido antes da troca')
-    invalid_choices[9] = converted.first
   end
   invalid_choices.each do |index, invalid_choice|
     altered = choices.map(&:dup)

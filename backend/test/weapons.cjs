@@ -89,8 +89,9 @@ for (const [classId, options] of Object.entries(rules.weaponsByClass)) for (cons
       assert.equal(equipped.projectiles, id === 'staff' ? base.projectiles + 1 : 1)
       assert.equal(equipped.extraHits, id === 'staff' ? 1 : 0)
       if (id === 'staff' || id === 'sword') assert(equipped.damage > beforeSwitch.damage)
-      for (let i = 0; i < 30; i++) {
-        assert(drawUpgrades(combat).every(item => !Object.hasOwn(rules.weapons[id].conversions, item)))
+      const draws = new Set(Array.from({ length: 100 }, () => drawUpgrades(combat)).flat())
+      for (const converted of Object.keys(rules.weapons[id].conversions)) {
+        assert(draws.has(converted), 'converted improvement remains eligible: ' + converted)
       }
     }
     // Verify the permanent movement and healing bonuses still affect live ticks.

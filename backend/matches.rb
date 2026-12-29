@@ -21,6 +21,7 @@ class Matches
   PROGRESSION = RULES.fetch('progression')
   WEAPONS = RULES.fetch('weapons')
   WEAPON_PATHS = RULES.fetch('weaponEvolution').fetch('paths')
+  SKILLS = RULES.fetch('skills')
   EVOLUTION_LEVELS = PROGRESSION.fetch('weaponEvolutionLevels')
   XP_BY_KIND = PROGRESSION.fetch('xpByKind')
   WAVES = RULES.fetch('waves')
@@ -196,7 +197,7 @@ class Matches
         [firing, special, dodge].all? { |v| v.is_a?(Integer) && v.between?(0, 1) }
     end
     validate_events(choices, ticks, 2, MAX_CHOICES, false) do |_, id|
-      RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id)
+      RULES['upgrades'].key?(id) || RULES['reserves'].key?(id) || WEAPONS.key?(id) || WEAPON_PATHS.key?(id) || SKILLS.key?(id)
     end
     result = @engine.call(seed: session[:seed], classId: session[:class_id],
       replay: { ticks: ticks, commands: commands, choices: choices }) or invalid
@@ -233,9 +234,9 @@ class Matches
     min_x, max_x, min_y, max_y = arena.values_at('minX', 'maxX', 'minY', 'maxY')
     speed, boots_bonus = arena.values_at('speed', 'bootsBonus')
     ranks = RULES['upgrades'].keys.to_h { |id| [id, 0] }
+    skill_ranks = SKILLS.keys.to_h { |id| [id, 0] }
     excluded = RULES.fetch('classes').fetch(class_id).fetch('excludedUpgrades')
     class_weapons = RULES.fetch('weaponsByClass').fetch(class_id)
-    weapon = class_weapons.first
     state = seed ^ 0x9e3779b9
     mask = 0xffffffff
     agility_bonus = RULES.dig('progression', 'rareDrops', 'crystals', 'agility', 'bonus')
@@ -287,30 +288,49 @@ class Matches
         ui += 1
         if level == EVOLUTION_LEVELS.first
           invalid unless class_weapons.include?(id)
-          weapon = id
           next
         elsif EVOLUTION_LEVELS.include?(level)
           invalid unless WEAPON_PATHS.key?(id)
           next
         end
-        # Converted bonuses are applied by the shared combat replay. Only their original ranks affect draws.
-        conversions = WEAPONS.fetch(weapon).fetch('conversions')
+        # The first choice is a skill if eligible; the rest prefer ordinary improvements.
         pool = ranks.keys.select do |id|
           upgrade = RULES.fetch('upgrades').fetch(id)
           cap = upgrade.fetch('max')
           cap = upgrade.fetch('lateMax', cap) if level > PROGRESSION.fetch('advancedAt')
-          ranks[id] < cap && !excluded.include?(id) && !conversions.key?(id)
+          id != 'orbit' && ranks[id] < cap && !excluded.include?(id)
+        end
+        secondaries = SKILLS.count { |key, skill| skill['slot'] == 'secondary' && skill_ranks[key].positive? }
+        secondaries += 1 if ranks['orbit'].positive?
+        relics = SKILLS.count { |key, skill| skill['slot'] == 'relic' && skill_ranks[key].positive? }
+        skill_pool = SKILLS.keys.select do |key|
+          skill = SKILLS.fetch(key)
+          skill_ranks[key] < skill.fetch('max') && (skill_ranks[key].positive? ||
+            (skill['slot'] == 'secondary' && secondaries < RULES.dig('skillSlots', 'secondary')) ||
+            (skill['slot'] == 'relic' && relics < RULES.dig('skillSlots', 'relic')) || skill['slot'] == 'special')
+        end
+        orbit = RULES.dig('upgrades', 'orbit')
+        orbit_cap = orbit.fetch('max')
+        orbit_cap = orbit.fetch('lateMax', orbit_cap) if level > PROGRESSION.fetch('advancedAt')
+        if ranks['orbit'] < orbit_cap &&
+           (ranks['orbit'].positive? || secondaries < RULES.dig('skillSlots', 'secondary'))
+          skill_pool.unshift('orbit')
         end
         fallback = RULES.fetch('reserves').keys
-        offers = Array.new(3) do
+        offers = Array.new(3) do |index|
           state = (state + 0x6d2b79f5) & mask
           v = ((state ^ (state >> 15)) * (state | 1)) & mask
           v = (v ^ (v + ((v ^ (v >> 7)) * (v | 61)))) & mask
-          options = pool.empty? ? fallback : pool
+          options = if !skill_pool.empty? && (index.zero? || pool.empty?)
+                      skill_pool
+                    else
+                      pool.empty? ? fallback : pool
+                    end
           options.delete_at(((v ^ (v >> 14)) * options.size) >> 32)
         end
         invalid unless offers.include?(id)
         ranks[id] += 1 if ranks.key?(id)
+        skill_ranks[id] += 1 if skill_ranks.key?(id)
         if id == 'boots'
           moving_speed = speed * (1 + ranks['boots'] * boots_bonus)
           distance = moving_speed * agility_scale / HZ / [1, Math.hypot(dx, dy)].max

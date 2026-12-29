@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true } })
@@ -47,6 +49,20 @@ try {
     }
   }
   console.log('OK: inventory, weapons, conversions, evolution, buffs and reserves.')
+  const { PauseInventory } = await vite.ssrLoadModule('/src/components/PauseInventory.tsx')
+  const build = createMatch(42, 'mage')
+  const renderInventory = () => renderToStaticMarkup(createElement(PauseInventory, { status: matchStatus(build.combat, build.survival) }))
+  const emptyInventory = renderInventory()
+  assert(emptyInventory.includes('Ruby Storm') && (emptyInventory.match(/Espaço vazio/g) ?? []).length === 3)
+  for (const id of ['runicShard', 'orbit', 'ironSigil', 'specialAttunement']) {
+    build.combat.offers = [id]
+    assert(choose(build, id))
+  }
+  const equippedInventory = renderInventory()
+  for (const name of ['Estilhaço Rúnico', 'Crystal Orbit', 'Sigilo de Ferro', 'Ruby Storm']) assert(equippedInventory.includes(name))
+  assert(!equippedInventory.includes('Espaço vazio'))
+  assert(equippedInventory.includes('Nível 2') && equippedInventory.includes('120%'))
+  console.log('OK: equipped and empty skill slots in pause inventory.')
   const memory = new Map()
   globalThis.localStorage = globalThis.sessionStorage = {
     getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k),

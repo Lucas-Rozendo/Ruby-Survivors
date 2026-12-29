@@ -17,6 +17,7 @@ import { enemiesConfig, isBoss } from './survival'
 import type { Enemy, Survival } from './survival'
 import { startingWeapon, weaponGrip, weaponStats, weaponTip } from './weapons'
 import type { WeaponId } from './weapons'
+import { automaticReady, automaticStats, emptySkillRanks, specialDamageScale } from './skills'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -50,6 +51,8 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     lastImpactAt: -Infinity,
     lastCast: null as { aim: number; at: number; weapon: WeaponId } | null,
     ranks: emptyUpgradeRanks(),
+    skillRanks: emptySkillRanks(),
+    skillReadyAt: { runicShard: 0, ashSeal: 0 },
     acquired: {} as Acquired,
     shots: [] as Shot[],
     crystals: [] as Crystal[],
@@ -139,6 +142,32 @@ function strikeLine(combat: Progress, player: Vector, survival: Survival, range:
   }
 }
 
+function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vector) {
+  // Stable order for simultaneous casts; equal distances keep the first enemy in spawn order.
+  for (const id of ['runicShard', 'ashSeal'] as const) {
+    if (!automaticReady(combat, id, survival.elapsed)) continue
+    const stats = automaticStats(id, combat.skillRanks[id], combat.classId, combat.ranks.power)
+    let nearest = -1, squared = stats.range ** 2
+    const { enemies } = survival
+    for (let i = 0; i < enemies.length; i++) {
+      const distance = (enemies[i].x - player.x) ** 2 + (enemies[i].y - player.y) ** 2
+      if (distance > squared || (nearest !== -1 && distance === squared)) continue
+      nearest = i
+      squared = distance
+    }
+    if (nearest < 0) continue
+    combat.skillReadyAt[id] = survival.elapsed + stats.interval
+    if (id === 'runicShard') {
+      const target = enemies[nearest]
+      effect(combat, player, 'runicShard', .22, { radius: Math.sqrt(squared), angle: Math.atan2(target.y - player.y, target.x - player.x) })
+      hit(combat, survival, nearest, stats.damage, false)
+    } else {
+      strikeArea(combat, player, survival, stats.range, stats.damage, undefined, 0, false)
+      effect(combat, player, 'ashSeal', .35, { radius: stats.range })
+    }
+  }
+}
+
 export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks'>) {
   return weaponStats(combat.weapon, combat.classId, combat.ranks)
 }
@@ -214,7 +243,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     combat.lastSpecialAt = elapsed
     combat.swing = null
     combat.cooldown = Math.max(combat.cooldown, classRule.specialLock)
-    const specialPower = classRule.specialDamage * powerScale
+    const specialPower = classRule.specialDamage * powerScale * specialDamageScale(combat.skillRanks)
     if (combat.classId === 'knight') {
       combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim) }
     } else {
@@ -312,6 +341,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       hit(combat, survival, index, classRule.damage * powerScale * orbitRule.damageScale)
     }
   }
+
+  updateAutomaticSkills(combat, survival, player)
 
   collectLoot(combat, survival, player, dt)
   ageEffects(effects, dt)
