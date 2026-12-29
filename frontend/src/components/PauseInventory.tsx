@@ -11,6 +11,8 @@ import type { MatchStatus } from '../game/matchStatus'
 import rules from '../game/rules.json'
 import { formatTime } from '../formatTime'
 import { automaticStats, relicHealthBonus, relicSlot, secondarySlots, skillRank, skills, specialDamageScale } from '../game/skills'
+import { equipmentItem, equipmentSlots, itemDetails, rarities, slotNames } from '../game/equipment'
+import { EquipmentIcon } from './EquipmentIcon'
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const fmt = (value: number) => number.format(value)
@@ -100,6 +102,17 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     <h3>Atributos atuais</h3>
     <dl className="pause-stats">{attrs.map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {status.equipment && equipmentSlots.some(slot => status.equipment?.[slot]) && <>
+      <h3>Equipamentos permanentes</h3>
+      <ul className="pause-items equipment-pause">{equipmentSlots.map(slot => {
+        const id = status.equipment?.[slot]
+        if (!id) return null
+        const item = equipmentItem(id)
+        return <li key={slot} data-rarity={item.rarity}><span className="equipment-frame"><EquipmentIcon id={id} /></span>
+          <div><small>{slotNames[slot]} · {rarities[item.rarity]}</small><strong>{item.name}</strong>
+            <small>{itemDetails(id).join(' · ')}</small></div></li>
+      })}</ul>
+    </>}
     <h3>Buffs ativos</h3>
     <ActiveBuffs buffs={buffs} detailed />
     <h3>Melhorias adquiridas</h3>

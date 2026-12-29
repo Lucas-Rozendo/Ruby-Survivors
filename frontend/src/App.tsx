@@ -4,6 +4,7 @@ import { readPendingResult, readAudioSettings, saveAudioSettings } from './servi
 import { readPlayerSave, updatePlayerSave } from './services/playerSave'
 import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
+import { EquipmentPage } from './pages/EquipmentPage'
 import { RankingPage, ResultPage } from './pages/PreviewPages'
 import type { MatchStatus } from './game/matchStatus'
 import { createGameAudio } from './game/audio'
@@ -18,7 +19,7 @@ export function App() {
   const [offlineReady, setOfflineReady] = useState<boolean | null>(
     import.meta.env.PROD && 'serviceWorker' in navigator ? false : null,
   )
-  const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking'>(saved ? 'result' : 'home')
+  const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking' | 'equipment'>(saved ? 'result' : 'home')
   const [player, setPlayer] = useState(saved?.player ?? '')
   const [classId, setClassId] = useState<ClassId>(saved?.session.game.classId ?? 'mage')
   const [result, setResult] = useState<MatchStatus | null>(saved?.status ?? null)
@@ -118,7 +119,9 @@ export function App() {
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         classId={classId} setClassId={setClassId}
-        play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')} />}
+        play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')}
+        equipment={() => setScreen('equipment')} />}
+      {screen === 'equipment' && <EquipmentPage classId={classId} home={home} />}
       {screen === 'match' && session && <Suspense fallback={<p role="status">Preparando arena.</p>}><MatchPage game={session.game} mode={session.mode} player={displayPlayer} finish={finish} home={home}
         audio={audio} audioControls={<div className="audio-controls">
           <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volume dos efeitos"

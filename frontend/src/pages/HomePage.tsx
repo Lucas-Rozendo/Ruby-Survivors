@@ -13,11 +13,12 @@ type Props = {
   offlineReady: boolean | null
   recover?: () => void
   ranking: () => void
+  equipment: () => void
   classId: ClassId
   setClassId: (classId: ClassId) => void
 }
 
-export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, classId, setClassId }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
 
   return (
@@ -61,6 +62,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
             })}
           </div>
         </fieldset>
+        <button type="button" onClick={equipment}>Equipamentos</button>
         <button className="primary" type="button" onClick={() => play('adventure')}>Jogar aventura offline</button>
         <p className="arena-controls">Partida local, sem ranking e sem necessidade de informar um nome.
           {offlineReady ? ' Jogo preparado para abrir sem conexão neste navegador.'

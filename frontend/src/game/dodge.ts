@@ -10,7 +10,7 @@ export function createDodge() {
 export type Dodge = ReturnType<typeof createDodge>
 
 // Called once per fixed simulation tick, before movement and incoming damage.
-export function advanceDodge(state: Dodge, classId: ClassId, input: Vector, aim: number, requested: boolean) {
+export function advanceDodge(state: Dodge, classId: ClassId, input: Vector, aim: number, requested: boolean, extraCooldown = 0) {
   const config = dodgeRule[classId]
   state.cooldown = Math.max(0, state.cooldown - 1)
   if (requested && state.cooldown === 0 && state.remaining === 0) {
@@ -20,7 +20,7 @@ export function advanceDodge(state: Dodge, classId: ClassId, input: Vector, aim:
     state.x = vector.x / norm
     state.y = vector.y / norm
     state.remaining = config.durationTicks
-    state.cooldown = config.cooldownTicks
+    state.cooldown = config.cooldownTicks + extraCooldown
     state.uses++
   }
   state.active = state.remaining > 0

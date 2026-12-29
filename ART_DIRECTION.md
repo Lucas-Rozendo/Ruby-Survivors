@@ -58,6 +58,8 @@ Desenhar ícones em 16 × 16 com margem de 1 px, verificando também a exibiçã
 
 Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fechado para talismã. Comum recebe um entalhe marfim, raro dois azuis e épico três violetas. Isto orienta arte futura, sem introduzir inventário ou raridade no jogo.
 
+**Marco 15.1:** arsenal permanente com sete espaços. Ícones exclusivos de 16 × 16 px, com margem de 1 px, silhueta opaca, paleta restrita e ampliação inteira sem suavização. Moldura e rótulo distinguem comum (marfim), incomum (verde acinzentado), rara (azul), épica (violeta) e lendária (âmbar). O nome da raridade permanece visível para não depender apenas de cor. Nesta etapa os sprites de personagem e arma na arena são preservados.
+
 ## Contrato das spritesheets
 
 Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. Exportar PNG RGBA sem perdas, fundo transparente, sem recorte automático, espaçamento ou rotação de células. Origem superior esquerda, índices a partir de zero. Em cada célula de 96 × 96 alinhar o apoio em (48, 83). Espelhar horizontalmente pelo eixo central e conferir os pontos de empunhadura e ponta da arma.

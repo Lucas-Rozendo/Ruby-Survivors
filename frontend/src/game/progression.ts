@@ -86,7 +86,7 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     combat.maxHealth += bonus
     survival.health += bonus
   } else if (id === 'armor' || id === 'ironSigil') {
-    survival.damageReduction = armorReduction(combat.ranks.armor) + relicArmor(combat.skillRanks)
+    survival.damageReduction = armorReduction(combat.ranks.armor) + relicArmor(combat.skillRanks) + combat.equipment.bonuses.armor
   } else if (id === 'mend') {
     const amount = Math.round(combat.maxHealth * reserves.mend.bonus)
     const restored = Math.min(amount, combat.maxHealth - survival.health)

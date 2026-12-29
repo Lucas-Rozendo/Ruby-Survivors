@@ -9,7 +9,9 @@ import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/progression
 import type { MatchStatus } from '../game/matchStatus'
 import { UpgradeIcon } from './UpgradeIcon'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
-import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponPaths, weapons, weaponStats } from '../game/weapons'
+import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponPaths, weapons } from '../game/weapons'
+import { equippedStats } from '../game/combat'
+import { equipmentSnapshot } from '../game/equipment'
 import { classes } from '../game/classes'
 import { isSkill, skills } from '../game/skills'
 
@@ -72,7 +74,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current)
+      }, () => shakeRef.current, game.equipment)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -165,7 +167,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
           {offers.map(({ id, rank }) => {
             if (isWeapon(id) || isWeaponPath(id)) {
               const next = evolveWeapon(weapon, id)
-              const stats = weaponStats(next, game.classId, upgradeRanks)
+              const stats = equippedStats({ weapon: next, classId: game.classId, ranks: upgradeRanks,
+                equipment: equipmentSnapshot(game.classId, game.equipment) })
               const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
               const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
                 .flatMap(([key, conversion]) => {

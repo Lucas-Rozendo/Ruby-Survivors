@@ -20,6 +20,8 @@ import type { Enemy, Survival } from './survival'
 import { startingWeapon, weaponGrip, weaponStats, weaponTip } from './weapons'
 import type { WeaponId } from './weapons'
 import { automaticReady, automaticStats, emptySkillRanks, specialDamageScale } from './skills'
+import { equipmentSnapshot } from './equipment'
+import type { EquipmentLoadout } from './equipment'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -39,9 +41,11 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage') {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>) {
+  const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
+    equipment,
     weapon: startingWeapon(classId),
     random: createRandom(seed ^ 0x9e3779b9),
     dropRandom: createRandom(seed ^ 0x85ebca6b),
@@ -79,7 +83,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage') {
     whirlwind: null as { started: number; next: number; power: number; angle: number } | null,
     healing: 0,
     nextLeechAt: 0,
-    maxHealth: Number(classes[classId].health),
+    maxHealth: Number(classes[classId].health) + equipment.bonuses.health,
   }
 }
 
@@ -89,7 +93,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   if (source === 'manual') prime(enemy, survival.elapsed)
   else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
-  const critical = source !== 'reaction' && combat.critRandom() < criticalChance(combat.ranks.crit)
+  const critical = source !== 'reaction' && combat.critRandom() < Math.min(1, criticalChance(combat.ranks.crit) + combat.equipment.bonuses.crit)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
   combat.hitCount++
   if (critical) combat.criticalHits++
@@ -173,8 +177,10 @@ function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vec
   }
 }
 
-export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks'>) {
-  return weaponStats(combat.weapon, combat.classId, combat.ranks)
+export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks' | 'equipment'>) {
+  const stats = weaponStats(combat.weapon, combat.classId, combat.ranks)
+  const { damage, cadence } = combat.equipment.bonuses
+  return { ...stats, damage: stats.damage * (1 + damage), interval: stats.interval / (1 + cadence) }
 }
 
 function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number) {

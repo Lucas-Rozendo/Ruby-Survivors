@@ -2,11 +2,13 @@ import { isClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
 import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
+import { emptyEquipment, starterInventory, validEquipment } from '../game/equipment'
+import type { EquipmentId, EquipmentLoadout, EquipmentSlot } from '../game/equipment'
 
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 1
+export const saveVersion = 2
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
@@ -20,6 +22,7 @@ export type PlayerSave = {
   settings: { audio: AudioSettings }
   history: MatchRecord[]
   inventory: { itemId: string; quantity: number }[]
+  equipment: Record<ClassId, EquipmentLoadout>
 }
 
 const defaultAudio = (): AudioSettings => ({ volume: 50, muted: false })
@@ -27,7 +30,8 @@ export function newPlayerSave(): PlayerSave {
   return {
     version: saveVersion,
     progress: { matches: 0, victories: 0, seconds: 0, kills: 0, bosses: 0, bestLevel: 0 },
-    unlocks: ['class:mage', 'class:knight'], settings: { audio: defaultAudio() }, history: [], inventory: [],
+    unlocks: ['class:mage', 'class:knight'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
+    equipment: { mage: emptyEquipment(), knight: emptyEquipment() },
   }
 }
 
@@ -54,11 +58,21 @@ function validSave(v: unknown): v is PlayerSave {
     && new Set(v.history.map(r => r.id)).size === v.history.length
     && Array.isArray(v.inventory) && v.inventory.every(i => object(i) && identifier(i.itemId) && count(i.quantity) && i.quantity > 0)
     && new Set(v.inventory.map(i => i.itemId)).size === v.inventory.length
+    && object(v.equipment) && Object.keys(v.equipment).length === 2
+    && validEquipment(v.equipment.mage, 'mage', v.inventory)
+    && validEquipment(v.equipment.knight, 'knight', v.inventory)
 }
 
 // Each future schema version must add a migration from its predecessor here,
 // then validate the migrated result. Never downgrade or overwrite a newer version.
-const migrations: Partial<Record<number, (data: unknown) => unknown>> = {}
+const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
+  1: value => {
+    if (!object(value) || !Array.isArray(value.inventory)
+      || !value.inventory.every(i => object(i) && identifier(i.itemId) && count(i.quantity) && i.quantity > 0)) return value
+    return { ...value, version: 2, inventory: starterInventory(value.inventory),
+      equipment: { mage: emptyEquipment(), knight: emptyEquipment() } }
+  },
+}
 function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
   try {
     let value: unknown = JSON.parse(raw)
@@ -110,6 +124,14 @@ export function updatePlayerSave(update: (data: PlayerSave) => void): boolean {
     localStorage.setItem(saveKey, JSON.stringify(current.data))
     return true
   } catch { return false }
+}
+
+export function setEquipment(classId: ClassId, slot: EquipmentSlot, id: EquipmentId | null) {
+  return updatePlayerSave(data => {
+    const next = { ...data.equipment[classId], [slot]: id }
+    if (!validEquipment(next, classId, data.inventory)) throw Error('Invalid equipment')
+    data.equipment[classId] = next
+  })
 }
 
 export function recordMatch(session: Session, status: MatchStatus, score: number | null): boolean {

@@ -1,5 +1,6 @@
 import type { ClassId } from './classes'
 import rules from './rules.json'
+import { equippedStats } from './combat'
 import type { Progress } from './combat'
 import { armorReduction, criticalChance, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
 import type { Acquired, Choice, Upgrade } from './progression'
@@ -7,8 +8,9 @@ import { agilityScale, buffSeconds, furyScale, movementSpeed, protectionScale, t
 import type { BuffTimers } from './rareDrops'
 import { elapsedSeconds, enemiesConfig, survivalConfig } from './survival'
 import type { Enemy, Survival, SurvivalStatus } from './survival'
-import { weaponStats } from './weapons'
 import type { Weapon } from './weapons'
+import type { EquipmentLoadout } from './equipment'
+import { equipmentSnapshot } from './equipment'
 import { isSkill, relicArmor } from './skills'
 import type { SkillRanks } from './skills'
 
@@ -26,6 +28,7 @@ export type MatchStatus = SurvivalStatus & {
   dodgeCooldown: number
   boss: { name: string; health: number; maxHealth: number } | null
   choiceSeconds: number
+  equipment?: Readonly<EquipmentLoadout>
 }
 
 export function activeBoss(survival: Survival) {
@@ -55,20 +58,22 @@ export function matchStatus(combat: Progress, survival: Survival,
       protection: buffSeconds(survival.buffs.protection, survival.elapsed),
     },
     weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
+    equipment: combat.equipment.slots,
   }
 }
 
-export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs }: MatchStatus) {
-  const stats = weaponStats(weapon, classId, ranks)
+export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs, equipment }: MatchStatus) {
+  const gear = equipmentSnapshot(classId, equipment)
+  const stats = equippedStats({ weapon, classId, ranks, equipment: gear })
   return {
     ...stats,
     damage: stats.damage * furyScale(buffs.fury > 0),
     attacksPerSecond: agilityScale(buffs.agility > 0) / stats.interval,
-    speed: movementSpeed(ranks.boots, buffs.agility > 0),
+    speed: movementSpeed(ranks.boots, buffs.agility > 0) * (1 + gear.bonuses.speed),
     regen: regeneration(maxHealth, ranks.regen),
-    crit: criticalChance(ranks.crit),
+    crit: Math.min(1, criticalChance(ranks.crit) + gear.bonuses.crit),
     multiplier: criticalDamage(ranks.critPower),
-    reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks)) * protectionScale(buffs.protection > 0),
+    reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks) - gear.bonuses.armor) * protectionScale(buffs.protection > 0),
   }
 }
 

@@ -4,14 +4,15 @@ import { gameSetup } from '../game/session'
 import type { Session } from '../game/session'
 import { openMatch, finalize } from './matches'
 import { playerToken, savePendingResult } from './storage'
-import { recordMatch } from './playerSave'
+import { readPlayerSave, recordMatch } from './playerSave'
 
 export async function beginSession(mode: Session['mode'], player: string, classId: ClassId): Promise<Session> {
   if (mode === 'adventure') {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const localId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('')
-    return { mode, localId, game: gameSetup(seed, classId) }
+    const equipment = Object.freeze({ ...readPlayerSave().data.equipment[classId] })
+    return { mode, localId, game: { ...gameSetup(seed, classId), equipment } }
   }
   return openMatch(player, classId, playerToken())
 }

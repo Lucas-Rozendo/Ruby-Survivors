@@ -12,7 +12,7 @@ try {
   const { finalize } = await load('services/matches')
   const { beginSession, finishSession } = await load('services/matchFlow')
   const { readPendingResult, saveAudioSettings, readAudioSettings } = await load('services/storage')
-  const { readPlayerSave } = await load('services/playerSave')
+  const { readPlayerSave, setEquipment } = await load('services/playerSave')
   const rules = JSON.parse(readFileSync('src/game/rules.json'))
   const { createMatch, choose } = await load('game/match')
   const { inventoryStats, matchStatus } = await load('game/matchStatus')
@@ -80,12 +80,18 @@ try {
   }
   const onlineFetch = globalThis.fetch
   globalThis.fetch = async () => { calls.push('unexpected'); throw Error('offline') }
+  assert(setEquipment('knight', 'weapon', 'oath-blade'))
+  assert(setEquipment('mage', 'armor', 'slate-mail'))
   const local = await beginSession('adventure', '', 'knight')
   assert.equal(local.mode, 'adventure')
   assert.equal(local.game.classId, 'knight')
   assert(Number.isInteger(local.game.seed))
   assert(!('id' in local))
   assert.equal(local.game.replay.ticks, 0)
+  assert.equal(local.game.equipment.weapon, 'oath-blade')
+  assert(Object.isFrozen(local.game.equipment))
+  assert(setEquipment('knight', 'weapon', null))
+  assert.equal(local.game.equipment.weapon, 'oath-blade')
   await assert.rejects(finalize(local, status, assert.fail), /Sessão incompatível/)
 
   assert.equal(await finishSession(local, { ...status, classId: 'knight' }, 'A', assert.fail, assert.fail), null)
@@ -97,6 +103,8 @@ try {
   assert.equal(calls[0][1].mode, 'competitive')
   assert.equal(calls[0][1].rulesVersion, rules.version)
   assert.equal(online.game.seed, 2)
+  assert(!('equipment' in online.game))
+  assert(!('equipment' in calls[0][1]))
   globalThis.fetch = async () => { throw Error('offline') }
   await assert.rejects(finishSession(online, status, 'A', assert.fail), /offline/)
   assert.equal(readPlayerSave().data.history.length, 1)
@@ -105,6 +113,7 @@ try {
   const pendingBeforeLocal = memory.get(key)
   const offlineRetry = await beginSession('adventure', '', 'mage')
   assert.notEqual(offlineRetry.game.replay, local.game.replay)
+  assert.equal(offlineRetry.game.equipment.armor, 'slate-mail')
   await finishSession(offlineRetry, status, '', assert.fail, assert.fail)
   assert.equal(memory.get(key), pendingBeforeLocal)
   await assert.rejects(beginSession('competitive', 'A', 'mage'), /offline/)

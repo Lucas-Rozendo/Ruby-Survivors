@@ -18,7 +18,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId)
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment)
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)

@@ -1,13 +1,14 @@
 import type { ClassId } from './classes'
 import type { Replay } from './match'
 import rules from './rules.json'
+import type { EquipmentLoadout } from './equipment'
 
-export type GameSetup = { seed: number; classId: ClassId; replay: Replay }
+export type GameSetup = { seed: number; classId: ClassId; replay: Replay; equipment?: Readonly<EquipmentLoadout> }
 export const competitive = { mode: 'competitive', rulesVersion: rules.version, engineVersion: 1 } as const
-export type CompetitiveSession = typeof competitive & { id: string; game: GameSetup }
+export type CompetitiveSession = typeof competitive & { id: string; game: Omit<GameSetup, 'equipment'> & { equipment?: never } }
 export type Session = CompetitiveSession | { mode: 'adventure'; localId: string; game: GameSetup }
 
-export function gameSetup(seed: number, classId: ClassId): GameSetup {
+export function gameSetup(seed: number, classId: ClassId): Omit<GameSetup, 'equipment'> {
   return { seed, classId, replay: { ticks: 0, commands: [], choices: [] } }
 }
 

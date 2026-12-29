@@ -20,6 +20,10 @@
 
 - `rare-crystals.png`: folha original de pixel art de Ruby Survivors, com quatro cristais de 16 × 16 px criados para o Marco 10.4. Uso e adaptação pelo projeto.
 
+## Marco 15.1
+
+- `src/components/EquipmentIcon.tsx`: oito ícones de equipamento originais, desenhados pixel a pixel em Canvas para Ruby Survivors. As imagens conceituais fornecidas orientaram materiais, silhuetas e contraste, sem reaproveitamento de sprites.
+
 ## Efeitos sonoros
 
 Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `src/game/audio.ts`.

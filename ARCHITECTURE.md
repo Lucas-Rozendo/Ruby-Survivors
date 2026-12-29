@@ -314,3 +314,28 @@ Nas regras v16, cada acerto da arma principal aplica ou renova um losango rubi n
 As reações usam respectivamente 70%, 95% e 60% do dano base da classe com Ruby Power e Fúria, sem crítico extra nem carga de especial. O fluxo de abates, drops e cura é compartilhado. Só a rotina de fogo agenda uma continuação, sem recursão. O agendamento usa o tempo da simulação e independe dos efeitos descartáveis do Canvas. Parâmetros em rules.json, lógica em resonance.ts e desenho em resonanceArt.ts. A pausa e as cartas explicam as combinações.
 
 O contrato competitivo v16 requer cliente e servidor compatíveis. As escolhas e comandos conservam o formato. Fixtures v15 permanecem históricos. Após o build, use node backend/test/resonance.cjs e node backend/test/determinism.cjs. Para regenerar os cenários v16, use node backend/test/generate-fixtures-v16.cjs.
+
+## 16. Equipamentos persistentes - Marco 15.1
+
+O catálogo em [equipment.ts](frontend/src/game/equipment.ts) contém IDs estáveis, raridades, compatibilidade, atributos aditivos e efeitos especiais nomeados. O save v2 acrescenta `equipment.mage` e `equipment.knight`, cada um com arma, armadura, botas, dois anéis, amuleto e relíquia permanente. Carregamentos são independentes por classe e compartilham a propriedade das peças, pois apenas um herói é usado por partida. Não é possível usar o mesmo ID em dois espaços do mesmo carregamento; o espaço, posse e classe são verificados ao ler e gravar. IDs de itens futuros no inventário são preservados, mas não são equipáveis sem definição no catálogo.
+
+A migração v1→v2 preserva progresso, desbloqueios, configurações, histórico e inventário existente, complementando apenas os IDs ausentes do arsenal inicial. Novos saves recebem as mesmas oito peças, inicialmente desequipadas. O menu Equipamentos permite selecionar e remover peças antes de jogar. Não há drop de equipamentos, compra, venda, crafting ou desbloqueio por partida nesta etapa. O tratamento de corrupção e versões futuras permanece o do Marco 12.2.
+
+| Peça | Raridade | Efeito |
+| --- | --- | --- |
+| Cajado do Veio Morto | Comum | Mago, +8% de dano da arma manual |
+| Lâmina do Juramento Partido | Incomum | Cavaleiro, +10% de dano da arma manual |
+| Couraça de Ardósia | Incomum | +10 PV máximos e +4 p.p. de redução de dano |
+| Botas do Passo Velado | Rara | +8% de velocidade de movimento |
+| Aro da Brasa | Comum | +6% de dano da arma manual |
+| Anel do Olho Pálido | Rara | +4 p.p. de chance crítica |
+| Sino do Limiar | Épica | +12% de cadência manual, -4% de velocidade |
+| Âncora da Fenda Rubra | Lendária | Uma esquiva bem-sucedida marca os três alvos mais próximos até 80 px, com desempate por ordem de surgimento. Recarga adicional de 30 ticks; não causa dano direto. |
+
+Somar atributos do equipamento e aplicar o resultado aos atributos derivados da partida. Dano e cadência modificam as armas manuais existentes, sem trocar seus ataques, sprites, classes ou evoluções; velocidade modifica apenas o movimento normal. Crítico aplica-se aos acertos elegíveis, não às reações. A armadura soma às melhorias de nível e à relíquia de habilidade. A relíquia permanente é independente da relíquia adquirida durante a partida. O eco da esquiva usa `prime` uma vez por ativação bem-sucedida; não cria explosões por si só e respeita as recargas/limites das reações.
+
+`beginSession` tira uma cópia somente na aventura. `createMatch` valida e congela seus slots e bônus, sem acesso a armazenamento ou RNG adicional. O replay local pode receber esse mesmo carregamento explicitamente; o worker competitivo nunca o recebe e o protocolo, rules.json v16, Ruby e os fixtures oficiais permanecem inalterados. O carregamento não muda durante a partida; a pausa informa peças e atributos efetivos. Não existe sincronização remota nem salvamento de uma partida em andamento.
+
+Os oito ícones originais são desenhados em Canvas a partir de matrizes 14 × 14 com margem transparente, formando 16 × 16 px; a UI mostra nome e raridade em texto, assim como a cor. Ver [EquipmentIcon.tsx](frontend/src/components/EquipmentIcon.tsx). Referências visuais não foram copiadas.
+
+Após o build, executar `node backend/test/equipment.cjs`, `node backend/test/determinism.cjs`, `node frontend/test/offline-browser.mjs` (raiz), e `node test/player-save.mjs`, `node test/modules.mjs`, `node test/arena.mjs` (pasta frontend). As demais suítes v16 continuam válidas.

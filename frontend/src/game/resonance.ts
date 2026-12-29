@@ -4,6 +4,7 @@ import type { Effect } from './effects'
 import type { Vector } from './movement'
 import type { Enemy, Survival } from './survival'
 import { isBoss } from './survival'
+import { echoDodge } from './equipment'
 
 export type Element = 'fire' | 'ice' | 'physical'
 const config = rules.resonance
@@ -18,6 +19,15 @@ type Resonance = ReturnType<typeof createResonance>
 
 export function prime(enemy: Enemy, elapsed: number) {
   enemy.rubyUntil = tickAt(elapsed) + config.markTicks
+}
+
+// Only on a successful dodge activation. Stable tie order follows enemy spawn order.
+export function primeDodgeEcho(survival: Survival, player: Vector) {
+  const nearest = survival.enemies.map((enemy, index) => ({ enemy, index,
+    distance: (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 }))
+    .filter(target => target.distance <= echoDodge.radius ** 2)
+    .sort((a, b) => a.distance - b.distance || a.index - b.index)
+  for (const { enemy } of nearest.slice(0, echoDodge.targets)) prime(enemy, survival.elapsed)
 }
 
 export function trigger(state: Resonance, enemy: Enemy, element: Element, elapsed: number) {
