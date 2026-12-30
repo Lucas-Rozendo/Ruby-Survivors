@@ -18,6 +18,9 @@ import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
 import { summonLimit } from './necromancy'
 import { explorationHint } from './cemeteryExploration'
+import { forestHint } from './forestExploration'
+import { mineHint } from './mineExploration'
+import { catacombHint } from './catacombExploration'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -72,6 +75,9 @@ export function matchStatus(combat: Progress, survival: Survival,
     weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
     equipment: combat.equipment.slots,
     ...(survival.exploration ? { explorationHint: explorationHint(survival.exploration) } : {}),
+    ...(survival.forest ? { explorationHint: forestHint(survival.forest,survival.elapsed) } : {}),
+    ...(survival.mine ? { explorationHint: mineHint(survival.mine,survival.elapsed) } : {}),
+    ...(survival.catacomb ? { explorationHint: catacombHint(survival.catacomb,survival.elapsed) } : {}),
     ...(combat.necromancy ? { summonCount: combat.necromancy.summons.length, summonLimit: summonLimit(combat.specialization) } : {}),
     ...(combat.specializationsEnabled ? { specialization: combat.specialization } : {}),
     ...(combat.equipmentLoot ? { loot: combat.equipmentLoot.rewards.map(item => ({ ...item })),
@@ -102,6 +108,9 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.dodgeCooldown !== dodgeCooldown(survival)
     || reported.lootCount !== combat.equipmentLoot?.count
     || (survival.exploration !== undefined && reported.explorationHint !== explorationHint(survival.exploration))
+    || (survival.forest !== undefined && reported.explorationHint !== forestHint(survival.forest,survival.elapsed))
+    || (survival.mine !== undefined && reported.explorationHint !== mineHint(survival.mine,survival.elapsed))
+    || (survival.catacomb !== undefined && reported.explorationHint !== catacombHint(survival.catacomb,survival.elapsed))
     || reported.summonCount !== combat.necromancy?.summons.length
     || (combat.necromancy !== undefined && reported.summonLimit !== summonLimit(combat.specialization))
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))

@@ -2,11 +2,11 @@ import rules from './rules.json'
 import type { EnemyKind } from './survival'
 import type { Vector } from './movement'
 
-export type MapId = 'classic' | 'ruinedCloister' | 'condemnedCemetery'
+export type MapId = 'classic' | 'ruinedCloister' | 'condemnedCemetery' | 'cursedForest' | 'abyssalMines' | 'crimsonCatacombs'
 export type Tile = { color: string; accent: string; solid: boolean }
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Region = Rect & { id: string; name: string; neighbors: string[]; tile: string }
-export type PointOfInterest = Vector & { id: string; name: string; kind: 'altar' | 'statue' | 'gate' | 'chest' | 'secret' }
+export type PointOfInterest = Vector & { id: string; name: string; kind: 'altar' | 'statue' | 'gate' | 'chest' | 'secret' | 'hazard' | 'spring' | 'ore' | 'forge' }
 export type Wave = Omit<(typeof rules.waves)[number], 'pool'> & { pool: EnemyKind[] }
 type SpawnStats = { health?: number; speed?: number; damage?: number }
 type Camera = { viewWidth: number; viewHeight: number; spawnViewHeight: number; minX: number; minY: number; maxX: number; maxY: number }
@@ -176,7 +176,98 @@ const cemetery: MapSource = {
   waves: waves.map((wave,i) => i === 0 ? { ...wave, pool: ['slime','bat','slime'] } : wave),
   bosses, enemies: {},
 }
-const maps = { classic: compile(classic), ruinedCloister: compile(ruinedCloister), condemnedCemetery: compile(cemetery) }
+const forest: MapSource = {
+  id: 'cursedForest', name: 'Floresta das Raízes Malditas',
+  description: 'Raízes despertam em ciclos. Purifique dois totens durante o repouso e procure a fonte de orvalho.',
+  width: 2048, height: 1152, tileSize,
+  bounds: { min: { x: 32, y: 32 }, max: { x: 2016, y: 1120 } },
+  start: { x: 1040, y: 944 }, camera: camera(2048,1152),
+  tileset: { ...tileset, rootwood: { color: '#392b38', accent: '#825456', solid: true },
+    canopy: { color: '#283b36', accent: '#58634c', solid: true }, thicket: { color: '#342638', accent: '#79526f', solid: true } },
+  regions: [
+    { id: 'dew', name: 'Bosque do Orvalho', ...rect(0,0,21,36), neighbors: ['heart'], tile: 'moss' },
+    { id: 'heart', name: 'Coração das Raízes', ...rect(21,0,23,36), neighbors: ['dew','veil'], tile: 'ash' },
+    { id: 'veil', name: 'Véu dos Esporos', ...rect(44,0,20,36), neighbors: ['heart'], tile: 'moss' },
+  ],
+  obstacles: [
+    ...[[2,2,4,4],[11,0,5,4],[24,1,5,4],[36,1,5,4],[47,0,4,4],[57,2,5,4],[1,14,4,5],[3,28,5,4],[13,30,4,4],[24,31,4,4],[37,29,5,4],[49,31,5,4],[59,29,4,5],[58,13,5,5]].map(([x,y,w,h])=>barrier(`ancient-tree-${x}-${y}`,x,y,w,h,'canopy')),
+    ...[[4,8],[12,12],[4,24],[15,16],[10,26],[23,8],[32,1],[30,12],[35,20],[39,24],[46,8],[51,7],[56,9],[59,22],[45,21],[55,30]].map(([x,y])=>barrier(`grove-${x}-${y}`,x,y,3,3,'canopy')),
+    ...[[8,7,5,2],[13,8,3,2],[18,11,4,2],[20,13,2,5],[21,18,4,2],[26,21,4,2],[29,23,2,3],
+      [38,8,4,2],[41,10,2,5],[43,15,4,2],[47,17,4,2],[53,12,3,2],[10,23,4,2],[14,25,4,2],[47,25,3,2],[53,27,4,2]].map(([x,y,w,h])=>barrier(`root-${x}-${y}`,x,y,w,h,'rootwood')),
+    ...[[5,21,3,2],[8,16,3,2],[16,4,3,2],[28,10,3,2],[35,14,3,2],[33,26,3,2],[54,5,3,2],[55,21,3,2],[57,34,3,2],[18,32,3,2]].map(([x,y,w,h])=>barrier(`briar-${x}-${y}`,x,y,w,h,'thicket')),
+  ],
+  pointsOfInterest: [
+    { id: 'dew-spring', name: 'Fonte do Orvalho', kind: 'spring', x: 272, y: 864 },
+    { id: 'thorn-north', name: 'Totem da Seiva Rubra', kind: 'altar', x: 1040, y: 240 },
+    { id: 'thorn-east', name: 'Totem do Véu', kind: 'altar', x: 1696, y: 720 },
+    { id: 'thorn-crossing', name: 'Raiz Pulsante', kind: 'hazard', x: 1072, y: 560 },
+  ],
+  waves: waves.map((wave,i) => i === 0 ? { ...wave, pool: ['slime','bat','bat'] } : wave), bosses, enemies: {},
+}
+// Aligned to the existing collision grid: the gaps between abyss rectangles are the actual bridges.
+const bridgeRows = [{id:'west-upper',x:20,y:7},{id:'west-lower',x:20,y:24},{id:'east-upper',x:40,y:11},{id:'east-lower',x:40,y:26}]
+export const mineBridges = bridgeRows.map(b=>({id:b.id,...rect(b.x,b.y,6,5)}))
+const mineChasms=[20,40].flatMap(x=>{
+  const [a,b]=bridgeRows.filter(b=>b.x===x)
+  return [[0,a.y],[a.y+5,b.y-a.y-5],[b.y+5,36-b.y-5]].map(([y,h])=>barrier(`abyss-${x}-${y}`,x,y,6,h,'abyss'))
+})
+const mines: MapSource = {
+  id:'abyssalMines', name:'Minas do Rubi Abissal',
+  description:'Atravesse pontes sobre a fenda. Recolha dois núcleos e estabilize os cristais na forja central.',
+  width:2048,height:1152,tileSize,
+  bounds:{min:{x:32,y:32},max:{x:2016,y:1120}},start:{x:1056,y:1008},camera:camera(2048,1152),
+  tileset:{...tileset, abyss:{color:'#100e19',accent:'#555064',solid:true},
+    oreWall:{color:'#332c38',accent:'#ac4657',solid:true}, boulder:{color:'#33313e',accent:'#68798f',solid:true}},
+  regions:[
+    {id:'west-shaft',name:'Galeria do Eco',...rect(0,0,20,36),neighbors:['foundry'],tile:'stone'},
+    {id:'foundry',name:'Ilha da Forja',...rect(20,0,24,36),neighbors:['west-shaft','deep-vein'],tile:'ash'},
+    {id:'deep-vein',name:'Veio da Fenda',...rect(44,0,20,36),neighbors:['foundry'],tile:'stone'},
+  ],
+  obstacles:[...mineChasms,
+    ...[[18,0,2,6],[19,12,1,5],[18,17,2,6],[19,29,1,7],[26,0,2,6],[26,13,1,6],[26,20,2,3],[26,30,1,6],
+      [38,0,2,9],[39,16,1,5],[38,21,2,4],[39,32,1,4],[46,0,2,9],[46,16,2,6],[46,23,1,3],[46,32,2,4]].map(([x,y,w,h])=>barrier(`cliff-${x}-${y}`,x,y,w,h,'abyss')),
+    ...[[3,2,4,3],[12,4,3,3],[4,11,3,2],[11,13,4,3],[2,21,4,3],[12,26,3,3],[6,32,5,3],
+      [29,2,4,3],[33,7,3,2],[29,12,2,3],[34,20,3,3],[30,28,3,2],[34,33,3,2],
+      [49,3,3,3],[57,4,4,3],[51,12,4,2],[59,16,3,3],[50,22,3,2],[56,27,4,3],[52,33,3,2]].map(([x,y,w,h],i)=>barrier(`ore-${x}-${y}`,x,y,w,h,i%3===0?'boulder':'oreWall')),
+  ],
+  pointsOfInterest:[
+    {id:'western-core',name:'Núcleo do Eco',kind:'ore',x:304,y:240},
+    {id:'eastern-core',name:'Núcleo Abissal',kind:'ore',x:1808,y:304},
+    {id:'mine-forge',name:'Forja de Contenção',kind:'forge',x:1056,y:544},
+    ...mineBridges.map(b=>({id:b.id,name:'Cristal instável da ponte',kind:'hazard' as const,x:b.x+b.width/2,y:b.y+b.height/2})),
+  ],
+  waves:waves.map((wave,i)=>i===0?{...wave,pool:['slime','slime','bat']}:wave),bosses,enemies:{},
+}
+const catacombs: MapSource = {
+  id:'crimsonCatacombs', name:'Catacumbas do Culto Rubro',
+  description:'Rituais alternam feixes horizontais e verticais. Recolha os selos durante as descargas e consagre o relicário.',
+  width:2048,height:1152,tileSize,
+  bounds:{min:{x:32,y:32},max:{x:2016,y:1120}},start:{x:1040,y:976},camera:camera(2048,1152),
+  tileset:{...tileset, masonry:{color:'#302b36',accent:'#75616a',solid:true},
+    sarcophagus:{color:'#3c3038',accent:'#9a7762',solid:true}, column:{color:'#332d38',accent:'#887683',solid:true}},
+  regions:[
+    {id:'ossuary-west',name:'Ossuário dos Votos',...rect(0,0,22,36),neighbors:['nave'],tile:'stone'},
+    {id:'nave',name:'Nave do Juramento',...rect(22,0,20,36),neighbors:['ossuary-west','ossuary-east'],tile:'ash'},
+    {id:'ossuary-east',name:'Capela do Eclipse',...rect(42,0,22,36),neighbors:['nave'],tile:'stone'},
+  ],
+  obstacles:[
+    ...[21,42].flatMap(x=>[[0,7],[12,4],[22,5],[33,3]].map(([y,h])=>barrier(`partition-${x}-${y}`,x,y,1,h,'masonry'))),
+    ...[5,46].flatMap(x=>[[0,11,4,1],[8,11,4,1],[0,23,4,1],[8,23,4,1],[0,12,1,3],[0,20,1,3],[11,12,1,3],[11,20,1,3]].map(([dx,y,w,h])=>barrier(`ritual-wall-${x+dx}-${y}`,x+dx,y,w,h,'masonry'))),
+    ...[[3,3],[8,3],[13,3],[17,3],[3,29],[8,29],[13,29],[17,29],[46,3],[51,3],[56,3],[60,3],[46,29],[51,29],[56,29],[60,29]].map(([x,y])=>barrier(`coffin-${x}-${y}`,x,y,2,3,'sarcophagus')),
+    ...[[25,4],[37,4],[25,11],[37,11],[25,19],[37,19],[25,27],[37,27],[2,17],[19,17],[44,17],[61,17]].map(([x,y])=>barrier(`column-${x}-${y}`,x,y,2,2,'column')),
+    barrier('apse-west',27,1,4,1,'masonry'),barrier('apse-east',34,1,4,1,'masonry'),
+    barrier('choir-west',28,15,2,2,'sarcophagus'),barrier('choir-east',34,15,2,2,'sarcophagus'),
+  ],
+  pointsOfInterest:[
+    {id:'vow-ritual',name:'Ritual dos Votos',kind:'hazard',x:368,y:560},
+    {id:'eclipse-ritual',name:'Ritual do Eclipse',kind:'hazard',x:1680,y:560},
+    {id:'vow-seal',name:'Selo dos Votos',kind:'statue',x:464,y:656},
+    {id:'eclipse-seal',name:'Selo do Eclipse',kind:'statue',x:1584,y:464},
+    {id:'crimson-reliquary',name:'Relicário do Juramento',kind:'altar',x:1040,y:240},
+  ],
+  waves:waves.map((wave,i)=>i===0?{...wave,pool:['slime','slime','cultist']}:i<=3?{...wave,pool:[...wave.pool,'cultist']}:wave),bosses,enemies:{},
+}
+const maps = { classic: compile(classic), ruinedCloister: compile(ruinedCloister), condemnedCemetery: compile(cemetery), cursedForest: compile(forest), abyssalMines: compile(mines), crimsonCatacombs: compile(catacombs) }
 export const mapIds = Object.keys(maps) as MapId[]
 export const isMapId = (value: unknown): value is MapId => typeof value === 'string' && Object.hasOwn(maps,value)
 export function getMap(id: MapId = 'classic'): MapDefinition {

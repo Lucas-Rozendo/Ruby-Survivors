@@ -7,6 +7,9 @@ import rules from './rules.json'
 import { paintArena } from './paintArena'
 import { paintTileMap } from './mapArt'
 import { paintCemetery, drawCemeteryEvents } from './cemeteryArt'
+import { paintForest, drawForestEvents } from './forestArt'
+import { paintMine, drawMineEvents } from './mineArt'
+import { paintCatacombs, drawCatacombEvents } from './catacombArt'
 import { getMap } from './maps'
 import type { MapId } from './maps'
 import { drawActor, enemyArtSize } from './actorArt'
@@ -71,6 +74,9 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     if (!terrain) throw new Error('Canvas 2D indisponível')
     if (mapId === 'classic') paintArena(terrain)
     else if (mapId === 'condemnedCemetery') paintCemetery(terrain,map)
+    else if (mapId === 'cursedForest') paintForest(terrain,map)
+    else if (mapId === 'abyssalMines') paintMine(terrain,map)
+    else if (mapId === 'crimsonCatacombs') paintCatacombs(terrain,map)
     else paintTileMap(terrain, map)
     terrainArt.set(mapId, terrainBackground)
   }
@@ -104,6 +110,9 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     if(survival.exploration)drawCemeteryEvents(ctx,map,survival.exploration,cameraX,cameraY)
+    if(survival.forest)drawForestEvents(ctx,map,survival.forest,survival.elapsed,cameraX,cameraY)
+    if(survival.mine)drawMineEvents(ctx,map,survival.mine,survival.elapsed,cameraX,cameraY)
+    if(survival.catacomb)drawCatacombEvents(ctx,map,survival.catacomb,survival.elapsed,cameraX,cameraY)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
       && px <= cameraX + viewWidth + margin && py >= cameraY - margin && py <= cameraY + viewHeight + margin
 

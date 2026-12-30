@@ -15,6 +15,9 @@ import { getMap } from './maps'
 import type { MapDefinition } from './maps'
 import { createNavigation, freeAt, wallFraction } from './mapCollision'
 import { createExploration } from './cemeteryExploration'
+import { createForest, forestDamage } from './forestExploration'
+import { createMine, mineDamage } from './mineExploration'
+import { createCatacombs, catacombDamage } from './catacombExploration'
 
 export const survivalConfig = rules.survival
 
@@ -40,7 +43,7 @@ export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e
 
 export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap()) {
   return {
-    map, navigation: createNavigation(), exploration: createExploration(map),
+    map, navigation: createNavigation(), exploration: createExploration(map), forest: createForest(map), mine: createMine(map), catacomb: createCatacombs(map),
     enemies: [] as Enemy[],
     collisionX: new Float64Array(survivalConfig.enemyLimit),
     collisionY: new Float64Array(survivalConfig.enemyLimit),
@@ -124,6 +127,9 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
   state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
   state.immunity = Math.max(0, state.immunity - dt)
+  if(state.forest)hurt(state,forestDamage(state.forest,state.map,player,state.elapsed))
+  if(state.mine)hurt(state,mineDamage(state.mine,state.map,player,state.elapsed))
+  if(state.catacomb)hurt(state,catacombDamage(state.catacomb,state.map,player,state.elapsed))
   const next = waves[state.wave + 1]
   if (next && state.elapsed + 1e-8 >= next.at) state.wave++
   const boss = bossSchedule[state.bossIndex]

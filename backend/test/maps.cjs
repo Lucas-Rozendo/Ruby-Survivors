@@ -9,7 +9,7 @@ const { cameraView, drawCamera, screenPlayer } = require('../build/camera.js')
 const rules = require('../build/rules.json')
 const dt=1/rules.hz, zero={x:0,y:0}
 const classic=getMap(), map=getMap('ruinedCloister')
-assert.deepEqual(mapIds,['classic','ruinedCloister','condemnedCemetery'])
+assert.deepEqual(mapIds,['classic','ruinedCloister','condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'])
 assert.deepEqual(classic.start,{x:rules.arena.startX,y:rules.arena.startY})
 assert.deepEqual(classic.waves,rules.waves)
 assert.deepEqual(classic.bosses,rules.bosses)

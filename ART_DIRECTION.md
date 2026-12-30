@@ -70,6 +70,16 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 ## Contrato das spritesheets
 
+**Marco 17.3 - Catacumbas do Culto Rubro:** pedra violeta envelhecida, sarcófagos de bronze e ardósia, bandeiras vinho, ossos, velas âmbar e mosaicos geométricos. A nave usa uma passadeira rubra de contraste moderado; as câmaras distinguem feixes alternados por contorno tracejado âmbar (aviso) e faixa contínua rubra (descarga). Selos despertos brilham em dourado. [Elementos reutilizáveis](frontend/art/catacombs/README.md).
+
+**Marco 17.3 - Minas do Rubi Abissal:** ardósia fria, minério rubro, madeira gasta, trilhos e lanternas âmbar. Fendas com bordas estratificadas escuras delimitam colisões; as pontes têm tábuas e corrimãos legíveis. Cristais instáveis exibem círculo dentado âmbar antes da explosão rubra e luz verde-azulada ao serem estabilizados. A forja e os núcleos têm silhuetas próprias. Arte procedural original em meia resolução, com elementos reutilizáveis.
+
+**Marco 17.3 — Floresta das Raízes Malditas:** chão de terra violeta com clareiras
+sinuosas, copas verde-escuras, âmbar e vinho, fungos luminosos e raízes de casca
+rachada. O contorno da vegetação densa sinaliza a colisão; círculo âmbar com
+dentes prepara o perigo, espinhos rubros assinalam o pulso e verde dessaturado
+marca a purificação. [Folha de elementos](frontend/art/forest/README.md).
+
 **Marco 17.2 — Cemitério dos Condenados:** necrópole de ardósia violeta e relva fria,
 com criptas de telhas escalonadas, teixos assimétricos, lápides desgastadas e velas
 âmbar. As fraturas rubras nos telhados e o rastro de memória ligam a exploração à

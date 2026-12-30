@@ -18,6 +18,9 @@ import { getMap, isMapId } from './maps'
 import type { MapId } from './maps'
 import { moveBody } from './mapCollision'
 import { updateExploration } from './cemeteryExploration'
+import { updateForestEvents } from './forestExploration'
+import { updateMineEvents } from './mineExploration'
+import { updateCatacombEvents } from './catacombExploration'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1]
 export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId }
@@ -52,6 +55,9 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   if (gear.dodgeEcho && m.survival.dodge.uses !== oldUses) primeDodgeEcho(m.survival, m.position)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
   if (m.survival.exploration) updateExploration(m.combat, m.survival, m.position)
+  if (m.survival.forest) updateForestEvents(m.combat,m.survival,m.position)
+  if (m.survival.mine) updateMineEvents(m.combat,m.survival,m.position)
+  if (m.survival.catacomb) updateCatacombEvents(m.combat,m.survival,m.position)
 }
 export function choose(m: Match, id: Choice) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
