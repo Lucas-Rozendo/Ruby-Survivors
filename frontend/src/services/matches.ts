@@ -1,6 +1,6 @@
 import rules from '../game/rules.json'
 import type { MatchStatus } from '../game/matchStatus'
-import { compatible, competitive, gameSetup } from '../game/session'
+import { classicGameMap, compatible, competitive, gameSetup } from '../game/session'
 import type { CompetitiveSession } from '../game/session'
 import { isCompetitiveClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
@@ -42,11 +42,12 @@ export async function openMatch(player: string, classId: ClassId, token: string)
 
 export async function finalize(session: CompetitiveSession, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
   if (session.mode !== 'competitive' || !session.id || !compatible(session)
-    || !isCompetitiveClassId(session.game.classId) || status.classId !== session.game.classId) throw Error('Sessão incompatível.')
+    || !classicGameMap(session.game) || !isCompetitiveClassId(session.game.classId) || status.classId !== session.game.classId) throw Error('Sessão incompatível.')
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
+  const { mapId: _mapId, ...replay } = session.game.replay
   const path = '/' + session.id
   let answer = await post(path + '/finalizar', {
-    ...session.game.replay, ...competitive, result: { classId: session.game.classId, health, seconds, kills, level, bosses }
+    ...replay, ...competitive, result: { classId: session.game.classId, health, seconds, kills, level, bosses }
   })
   const deadline = Date.now() + 120000
   while (answer.status === 'validating') {

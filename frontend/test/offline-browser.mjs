@@ -297,6 +297,21 @@ try {
   assert.deepEqual(apiCalls(), [])
   console.log('OK: necromancer selection, portrait, mobile layout, offline-only guard, summon HUD and pause stats, independent equipment.')
 
+  // Select the additional map, enter offline and confirm its distinct label.
+  const mapName = await evaluate('document.querySelector(".map-select option[value=ruinedCloister]").textContent')
+  await evaluate('(() => {const s=document.querySelector(".map-select"); s.value="ruinedCloister"; s.dispatchEvent(new Event("change",{bubbles:true}));})()')
+  await until(() => evaluate('document.querySelector(".map-select").value==="ruinedCloister"'), 'adventure map selected')
+  await click('Jogar aventura offline')
+  await until(() => evaluate('document.querySelector(".match-map")?.textContent === ' + JSON.stringify(mapName)), 'selected map HUD')
+  await until(() => evaluate('(() => {const c=document.querySelector("canvas[aria-label^=Arena]"); return !!c && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v>0)})()'), 'mapped arena rendered')
+  await click('Pausar')
+  await waitText('Jogo pausado')
+  await click('Voltar ao menu')
+  await click('Sair da partida')
+  assert.equal(await evaluate('document.querySelector(".map-select").value'), 'ruinedCloister')
+  assert.deepEqual(apiCalls(), [])
+  console.log('OK: additional map selection, offline arena, label, pause and return preserving selection.')
+
   const legacy = JSON.stringify({ session: { id: 'legacy', classId: 'mage', seed: 2,
     replay: { ticks: 60, commands: [], choices: [] } },
     player: 'Competidor', status: { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bossesDefeated: 0 } })

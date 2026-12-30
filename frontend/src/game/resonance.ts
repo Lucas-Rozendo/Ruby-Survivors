@@ -1,4 +1,5 @@
 import rules from './rules.json'
+import { moveBody } from './mapCollision'
 import { effect } from './effects'
 import type { Effect } from './effects'
 import type { Vector } from './movement'
@@ -45,14 +46,13 @@ function touchesShard(dx: number, dy: number, radius: number) {
   return Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle)) <= radius + config.ice.width
 }
 
-function push(enemy: Enemy, origin: Vector, player: Vector) {
+function push(enemy: Enemy, origin: Vector, player: Vector, survival: Survival) {
   if (isBoss(enemy.kind) || enemy.kind === 'elite') return
   let dx = enemy.x - origin.x, dy = enemy.y - origin.y
   if (!dx && !dy) { dx = enemy.x - player.x; dy = enemy.y - player.y }
   const scale = config.physical.push / (Math.hypot(dx, dy) || 1)
-  const a = rules.arena
-  enemy.x = Math.max(a.minX, Math.min(a.maxX, enemy.x + dx * scale))
-  enemy.y = Math.max(a.minY, Math.min(a.maxY, enemy.y + dy * scale))
+  const pos=moveBody(survival.map,enemy,{x:enemy.x+dx*scale,y:enemy.y+dy*scale},rules.enemies[enemy.kind].radius)
+  enemy.x=pos.x;enemy.y=pos.y
 }
 
 // Resolve after direct hits, so removing enemies never invalidates the original attack loop.
@@ -94,7 +94,7 @@ export function resolveReactions(state: Resonance, survival: Survival, player: V
       if (element === 'ice' && !touchesShard(dx, dy, body)) continue
       seen.add(enemy)
       damage(j, power * scale)
-      if (element === 'physical' && enemy.health > 0) push(enemy, burst, player)
+      if (element === 'physical' && enemy.health > 0) push(enemy, burst, player,survival)
     }
     state.last = element
     state.activations++

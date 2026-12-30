@@ -5,6 +5,8 @@ import { survivalConfig } from '../game/survival'
 import { classes, isCompetitiveClassId, specialCost } from '../game/classes'
 import type { ClassId } from '../game/classes'
 import { ClassPortrait } from '../components/ClassPortrait'
+import { getMap, mapIds } from '../game/maps'
+import type { MapId } from '../game/maps'
 import { specializations, specializationChoices, specializationLevel } from '../game/specializations'
 
 type Props = {
@@ -17,9 +19,11 @@ type Props = {
   equipment: () => void
   classId: ClassId
   setClassId: (classId: ClassId) => void
+  mapId: MapId
+  setMapId: (id: MapId) => void
 }
 
-export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
   const onlineClass = isCompetitiveClassId(classId)
 
@@ -67,12 +71,20 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           </div>
         </fieldset>
         <button type="button" onClick={equipment}>Equipamentos</button>
+        <label className="field">
+          Mapa da aventura
+          <select className="map-select" value={mapId} onChange={event => setMapId(event.currentTarget.value as MapId)}>
+            {mapIds.map(id => <option key={id} value={id}>{getMap(id).name}</option>)}
+          </select>
+          <small className="map-description">{getMap(mapId).description}</small>
+        </label>
         <button className="primary" type="button" onClick={() => play('adventure')}>Jogar aventura offline</button>
         <p className="arena-controls">Partida local, sem ranking e sem necessidade de informar um nome.
           {offlineReady ? ' Jogo preparado para abrir sem conexão neste navegador.'
             : offlineReady === null ? ' A abertura sem conexão requer o build de produção com cache habilitado.'
             : ' Para abrir sem conexão, carregue o jogo primeiro e aguarde a preparação dos arquivos.'}</p>
         <button type="submit" disabled={!onlineClass}>Jogar competitivo online</button>
+        <p className="arena-controls">O competitivo usa sempre a arena clássica.</p>
         {!onlineClass && <p className="arena-controls">{classes[classId].name} é exclusivo da Aventura. Para disputar o ranking, selecione Mago ou Cavaleiro.</p>}
         {recover && <button type="button" onClick={recover}>Recuperar partida competitiva</button>}
         <div className="actions">

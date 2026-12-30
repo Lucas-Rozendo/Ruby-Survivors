@@ -4,10 +4,11 @@ import type { Bounds, Enemy, Survival } from './survival'
 import { updateGolem } from './golem'
 
 import { necromancerCombat } from './necromancerRules'
+import { moveBody, routeTarget, wallFraction } from './mapCollision'
 const { attacks, survival: survivalConfig } = rules
 type Hurt = (state: Survival, damage: number) => void
 
-function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: number, distance: number, dt: number, hurt: Hurt) {
+function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: number, distance: number, dt: number, hurt: Hurt, canSee = true) {
   if (enemy.area) {
     const area = enemy.area
     area.remaining -= dt
@@ -32,7 +33,7 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
     return true
   }
   const config = attacks[kind]
-  if (distance > config.range) return false
+  if (!canSee || distance > config.range) return false
   if (state.elapsed >= (enemy.attackAt ?? 0)) {
     enemy.attackAt = state.elapsed + config.interval
     if (kind === 'cultist') {
@@ -52,11 +53,26 @@ export function updateEnemies(state: Survival, player: Vector, bounds: Bounds, d
     const dy = player.y - enemy.y
     const distance = Math.hypot(dx, dy)
     if (!enemy.golemCast && Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
-    const casting = enemy.kind === 'golem' ? updateGolem(state, enemy, player, distance, bounds, hurt)
-      : attack(state, enemy, player, dx, dy, distance, dt, hurt)
+    const map=state.map, tiled=map.obstacles.length>0
+    const canSee=!tiled || wallFraction(map,enemy,player)===1
+    const casting = enemy.kind === 'golem' ? updateGolem(state, enemy, player, distance, bounds, hurt,canSee)
+      : attack(state, enemy, player, dx, dy, distance, dt, hurt,canSee)
     if (casting || distance === 0) continue
     const speed = enemy.rageAt === undefined ? enemy.speed : enemy.speed * attacks.golem.rageSpeed
-    const progress = Math.min(1, speed * ((enemy.shadowUntil ?? 0) > state.elapsed ? necromancerCombat.slowScale : 1) * dt / distance)
+    const effectiveSpeed=speed * ((enemy.shadowUntil ?? 0) > state.elapsed ? necromancerCombat.slowScale : 1)
+    if(tiled) {
+      const radius=rules.enemies[enemy.kind].radius
+      const target=routeTarget(map,state.navigation,enemy,player,radius)
+      const tx=target.x-enemy.x, ty=target.y-enemy.y, length=Math.hypot(tx,ty)
+      if(length>0) {
+        const t=Math.min(1,effectiveSpeed*dt/length)
+        const next=moveBody(map,enemy,{x:enemy.x+tx*t,y:enemy.y+ty*t},radius)
+        if(Math.abs(tx)>1)enemy.facing=Math.sign(tx)
+        enemy.x=next.x;enemy.y=next.y
+      }
+      continue
+    }
+    const progress = Math.min(1, effectiveSpeed * dt / distance)
     enemy.x += dx * progress
     enemy.y += dy * progress
   }

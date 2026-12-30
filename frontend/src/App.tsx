@@ -9,6 +9,7 @@ import { RankingPage, ResultPage } from './pages/PreviewPages'
 import type { MatchStatus } from './game/matchStatus'
 import { createGameAudio } from './game/audio'
 import type { ClassId } from './game/classes'
+import type { MapId } from './game/maps'
 
 const loadMatchPage = () => import('./pages/MatchPage')
 const MatchPage = lazy(() => loadMatchPage().then(page => ({ default: page.MatchPage })))
@@ -22,6 +23,7 @@ export function App() {
   const [screen, setScreen] = useState<'home' | 'match' | 'result' | 'ranking' | 'equipment'>(saved ? 'result' : 'home')
   const [player, setPlayer] = useState(saved?.player ?? '')
   const [classId, setClassId] = useState<ClassId>(saved?.session.game.classId ?? 'mage')
+  const [mapId, setMapId] = useState<MapId>('classic')
   const [result, setResult] = useState<MatchStatus | null>(saved?.status ?? null)
   const [session, setSession] = useState<Session | null>(saved?.session ?? null)
   const [score, setScore] = useState<number | null>(null)
@@ -63,14 +65,14 @@ export function App() {
     if (!silent && value) audio.unlock(muted || volume === 0)
   }
 
-  async function play(mode: Session['mode']) {
+  async function play(mode: Session['mode'], selectedMap = mapId) {
     if (busy.current) return
     audio.unlock(true)
     busy.current = true
     setPending(true)
     setError('')
     try {
-      const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId)])
+      const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId, mode === 'adventure' ? selectedMap : 'classic')])
       setSession(next)
       setScore(null)
       setLootSaved(null)
@@ -133,7 +135,7 @@ export function App() {
         : `${queueAhead} partidas à frente na fila.`}</p>}
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
-        classId={classId} setClassId={setClassId}
+        classId={classId} setClassId={setClassId} mapId={mapId} setMapId={setMapId}
         play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')}
         equipment={() => { setShowAllEquipment(false); setScreen('equipment') }} />}
       {screen === 'equipment' && <EquipmentPage classId={classId} home={home} initialAll={showAllEquipment} />}
@@ -145,7 +147,7 @@ export function App() {
             onClick={() => changeAudio(volume, !muted)}>{muted ? 'Sem som' : 'Som'}</button>
         </div>} /></Suspense>}
       {screen === 'result' && result && session && <ResultPage player={displayPlayer} mode={session.mode} result={result} home={home}
-        score={score} retry={() => play(session.mode)} ranking={() => setScreen('ranking')}
+        mapId={session.game.mapId} score={score} retry={() => play(session.mode, session.game.mapId ?? 'classic')} ranking={() => setScreen('ranking')}
         equipment={() => { setShowAllEquipment(true); setScreen('equipment') }} lootSaved={lootSaved} retrySave={() => finish(result)} />}
       {screen === 'result' && !pending && session?.mode === 'competitive' && result && score === null
         && <button className="primary" onClick={() => finish(result)}>Recuperar pontuação</button>}

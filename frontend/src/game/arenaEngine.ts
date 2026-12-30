@@ -15,6 +15,7 @@ import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import type { EquipmentLoadout } from './equipment'
 
+import type { MapId } from './maps'
 const step = 1 / rules.hz
 
 export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement, readMovement: MovementInput,
@@ -22,9 +23,11 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     aim: number; firing: boolean; special: boolean; dodge?: boolean
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
-  const renderer = createArenaRenderer(canvas, actors, dropSheet)
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled)
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic') {
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId)
+  const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
+  if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
+  if(mapId !== 'classic') replay.mapId=mapId
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 
@@ -67,7 +70,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function update() {
     const before = soundState(match)
     const input = readMovement()
-    const attack = readAttack(renderedPlayer ?? screenPlayer(position, canvas.width, canvas.height, offset), canvas.width, canvas.height)
+    const attack = readAttack(renderedPlayer ?? screenPlayer(position, canvas.width, canvas.height, offset,survival.map), canvas.width, canvas.height)
     aim = attack.aim
     previous = position
     recordCommand(replay, match.tick + 1, input, attack)

@@ -1,4 +1,5 @@
 import rules from './rules.json'
+import { moveBody } from './mapCollision'
 import type { Enemy, Survival } from './survival'
 import type { Vector } from './movement'
 
@@ -44,8 +45,14 @@ export function separateEnemies(state: Survival) {
       x[j] += offsetX * secondWeight
       y[j] += offsetY * secondWeight
     }
-    enemies[i].x = px
-    enemies[i].y = py
+    if (state.map.obstacles.length) {
+      const next=moveBody(state.map,enemies[i],{x:px,y:py},r)
+      enemies[i].x=next.x; enemies[i].y=next.y
+      x[i]=next.x; y[i]=next.y
+    } else {
+      enemies[i].x = px
+      enemies[i].y = py
+    }
   }
 }
 

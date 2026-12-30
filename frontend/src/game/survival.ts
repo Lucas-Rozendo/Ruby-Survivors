@@ -11,14 +11,16 @@ import { createRandom } from './random'
 export { createRandom } from './random'
 import type { GolemAttack, GolemCast, GolemRock } from './golem'
 
+import { getMap } from './maps'
+import type { MapDefinition } from './maps'
+import { createNavigation, freeAt, wallFraction } from './mapCollision'
+
 export const survivalConfig = rules.survival
 
 export const enemiesConfig = rules.enemies
 
 export type EnemyKind = keyof typeof enemiesConfig
-type Wave = Omit<(typeof rules.waves)[number], 'pool'> & { pool: EnemyKind[] }
-const waves = rules.waves as Wave[]
-const bossSchedule = rules.bosses as { at: number; kind: EnemyKind }[]
+
 export const isBoss = (kind: EnemyKind) => kind === 'miniboss' || kind === 'golem'
 type Area = Vector & { remaining: number; radius: number; damage: number }
 export type Enemy = Vector & {
@@ -35,8 +37,9 @@ type HostileShot = Vector & { vx: number; vy: number; life: number; damage: numb
 
 export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e-8)
 
-export function createSurvival(seed: number, health = Number(survivalConfig.health)) {
+export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap()) {
   return {
+    map, navigation: createNavigation(),
     enemies: [] as Enemy[],
     collisionX: new Float64Array(survivalConfig.enemyLimit),
     collisionY: new Float64Array(survivalConfig.enemyLimit),
@@ -71,22 +74,24 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
   const minY = Math.max(bounds.min.y, view.y - band)
   const maxX = Math.min(bounds.max.x, view.x + view.width + band)
   const maxY = Math.min(bounds.max.y, view.y + view.height + band)
-  const wave = waves[state.wave]
+  const wave = state.map.waves[state.wave]
+  const modifiers = state.map.enemies[kind]
   const boss = isBoss(kind)
-  const health = Math.round(config.health * (boss ? 1 : wave.health))
+  const health = Math.round(config.health * (boss ? 1 : wave.health) * (modifiers?.health ?? 1))
   for (let attempt = 0; attempt < 30; attempt++) {
     const x = minX + state.random() * (maxX - minX)
     const y = minY + state.random() * (maxY - minY)
     if (x >= view.x - pad && x <= view.x + view.width + pad
       && y >= view.y - pad && y <= view.y + view.height + pad) continue
+    if (state.map.obstacles.length && !freeAt(state.map,{x,y},config.radius)) continue
     if (state.enemies.some(enemy => (enemy.x - x) ** 2 + (enemy.y - y) ** 2
       < (enemiesConfig[enemy.kind].radius + config.radius) ** 2)) continue
     // v13 consumes one spawn RNG draw for the walking phase. Keep it in sequence.
     state.enemies.push({
       x, y, kind, health, maxHealth: health, phase: state.random(), facing: 1,
-      speed: config.speed * (boss ? 1 : wave.speed),
-      damage: Math.round(config.damage * (boss ? 1 : wave.damage)),
-      power: boss ? 1 : wave.damage,
+      speed: config.speed * (boss ? 1 : wave.speed) * (modifiers?.speed ?? 1),
+      damage: Math.round(config.damage * (boss ? 1 : wave.damage) * (modifiers?.damage ?? 1)),
+      power: (boss ? 1 : wave.damage) * (modifiers?.damage ?? 1),
       attackAt: undefined, castAt: undefined, area: undefined,
       golemCast: undefined, lastGolemAttack: undefined, rageAt: undefined,
     })
@@ -108,12 +113,13 @@ function hurt(state: Survival, damage: number) {
   state.immunity = survivalConfig.immunity
 }
 
-function spawnView(player: Vector) {
-  return cameraView(player.x, player.y, rules.arena.viewWidth, rules.arena.spawnViewHeight)
+function spawnView(player: Vector,map: MapDefinition) {
+  return cameraView(player.x, player.y, map.camera.viewWidth, map.camera.spawnViewHeight,map)
 }
 
 export function updateSurvival(state: Survival, player: Vector, view: View | undefined, bounds: Bounds, dt: number) {
   if (state.ended) return
+  const waves=state.map.waves, bossSchedule=state.map.bosses
   state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
   state.immunity = Math.max(0, state.immunity - dt)
@@ -121,13 +127,13 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
   if (next && state.elapsed + 1e-8 >= next.at) state.wave++
   const boss = bossSchedule[state.bossIndex]
   if (boss && state.elapsed + 1e-8 >= boss.at) {
-    view ??= spawnView(player)
+    view ??= spawnView(player,state.map)
     if (spawn(state, view, bounds, boss.kind)) state.bossIndex++
   }
   const { interval, pool, cap, count } = waves[state.wave]
   const limit = Math.min(cap, survivalConfig.enemyLimit - (bossSchedule.length - state.bossIndex))
   if (state.elapsed >= state.nextSpawn) {
-    view ??= spawnView(player)
+    view ??= spawnView(player,state.map)
     if (state.enemies.length >= limit && state.elapsed >= survivalConfig.repositionAt) {
       // Release spawn slots held by stragglers well outside every viewport.
       const margin = survivalConfig.repositionMargin
@@ -166,8 +172,13 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
   updateGolemRock(state, player, hurt)
   for (let i = state.hostileShots.length - 1; i >= 0; i--) {
     const shot = state.hostileShots[i]
-    shot.x += shot.vx * dt
-    shot.y += shot.vy * dt
+    const next={x:shot.x+shot.vx*dt,y:shot.y+shot.vy*dt}
+    if (state.map.obstacles.length && wallFraction(state.map,shot,next,4)<1) {
+      state.hostileShots.splice(i,1)
+      continue
+    }
+    shot.x = next.x
+    shot.y = next.y
     shot.life -= dt
     const contact = Math.hypot(shot.x - player.x, shot.y - player.y) <= survivalConfig.radius + 4
     if (contact) hurt(state, shot.damage)

@@ -78,7 +78,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)

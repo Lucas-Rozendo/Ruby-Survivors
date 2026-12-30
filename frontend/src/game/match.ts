@@ -14,21 +14,24 @@ import type { EquipmentLoadout } from './equipment'
 import { primeDodgeEcho } from './resonance'
 import { specializationModifiers } from './specializations'
 
+import { getMap, isMapId } from './maps'
+import type { MapId } from './maps'
+import { moveBody } from './mapCollision'
+
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][] }
-const a = rules.arena
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId }
 const dt = 1 / rules.hz
-const min = { x: a.minX, y: a.minY }, max = { x: a.maxX, y: a.maxY }
-const bounds = { min, max }
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic') {
+  if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
+  const map = getMap(mapId)
   const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled)
-  const survival = createSurvival(seed, combat.maxHealth)
+  const survival = createSurvival(seed, combat.maxHealth, map)
   survival.damageReduction = combat.equipment.bonuses.armor
   return { tick: 0, survival, combat,
-    position: { x: a.startX, y: a.startY } }
+    position: { ...map.start } }
 }
 export type Match = ReturnType<typeof createMatch>
 const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agility, survival.elapsed + dt)
@@ -39,9 +42,11 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   const oldUses = m.survival.dodge.uses
   const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, aim, dodge,
     (gear.dodgeEcho ? echoDodge.extraCooldownTicks : 0) + spec.dodgeCooldown)
-  m.position = dodging
+  const bounds = m.survival.map.bounds, { min,max } = bounds
+  const wanted = dodging
     ? move(m.position, m.survival.dodge, dodgeRule[m.combat.classId].speed * spec.dodgeSpeed * dt, min, max)
     : move(m.position, input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * (1 + gear.speed) * spec.movement * dt, min, max)
+  m.position = m.survival.map.obstacles.length ? moveBody(m.survival.map,m.position,wanted,rules.survival.radius) : wanted
   updateSurvival(m.survival, m.position, undefined, bounds, dt)
   if (gear.dodgeEcho && m.survival.dodge.uses !== oldUses) primeDodgeEcho(m.survival, m.position)
   updateCombat(m.combat, m.survival, m.position, dt, aim, firing, special)
@@ -62,9 +67,11 @@ export function recordCommand(replay: Replay, tick: number, input: Vector, attac
   }
 }
 
-export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
+export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage', agilityTransitions?: number[], loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId?: MapId) {
   if (!isClassId(classId)) throw Error('invalid class')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled)
+  if (replay.mapId !== undefined && !isMapId(replay.mapId)) throw Error('Invalid replay map')
+  if (replay.mapId !== undefined && mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic')
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {
@@ -100,5 +107,6 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   return { classId, health: m.survival.health, seconds: elapsedSeconds(m.survival), kills: m.combat.kills,
     bosses: m.combat.bossesDefeated, level: m.combat.level, position: m.position,
     ...(specializationsEnabled ? { specialization: m.combat.specialization } : {}),
+    ...(m.survival.map.id !== 'classic' ? { mapId: m.survival.map.id } : {}),
     ...(m.combat.equipmentLoot ? { loot: m.combat.equipmentLoot.rewards } : {}) }
 }

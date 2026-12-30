@@ -5,6 +5,9 @@ import { equipmentItem } from './equipment'
 import { aimAngle } from './aim'
 import rules from './rules.json'
 import { paintArena } from './paintArena'
+import { paintTileMap } from './mapArt'
+import { getMap } from './maps'
+import type { MapId } from './maps'
 import { drawActor, enemyArtSize } from './actorArt'
 import { equippedStats } from './combat'
 import { orbitPositions } from './abilities'
@@ -51,27 +54,31 @@ const sparks = Array.from({ length: 12 }, (_, i) => {
   const angle = Math.PI / 9 + i * Math.PI / 6
   return [Math.cos(angle), Math.sin(angle)]
 })
-let terrainArt: HTMLCanvasElement | undefined
+const terrainArt = new Map<MapId, HTMLCanvasElement>()
 
-export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement) {
+export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement,
+  mapId: MapId = 'classic') {
+  const map = getMap(mapId)
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 2D indisponível')
-  if (!terrainArt) {
-    const background = document.createElement('canvas')
-    background.width = rules.arena.width / 2
-    background.height = rules.arena.height / 2
-    const terrain = background.getContext('2d')
+  let terrainBackground = terrainArt.get(mapId)
+  if (!terrainBackground) {
+    terrainBackground = document.createElement('canvas')
+    terrainBackground.width = map.width / 2
+    terrainBackground.height = map.height / 2
+    const terrain = terrainBackground.getContext('2d')
     if (!terrain) throw new Error('Canvas 2D indisponível')
-    paintArena(terrain)
-    terrainArt = background
+    if (mapId === 'classic') paintArena(terrain)
+    else paintTileMap(terrain, map)
+    terrainArt.set(mapId, terrainBackground)
   }
-  const background = terrainArt
+  const background = terrainBackground
   const ctx = context
 
   function resize() {
     const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect()
     if (!cssWidth || !cssHeight) return
-    const scale = Math.min(rules.arena.viewHeight / cssHeight, rules.arena.viewWidth / cssWidth)
+    const scale = Math.min(map.camera.viewHeight / cssHeight, map.camera.viewWidth / cssWidth)
     const nextWidth = Math.max(1, Math.round(cssWidth * scale))
     const nextHeight = Math.max(1, Math.round(cssHeight * scale))
     if (canvas.width !== nextWidth) canvas.width = nextWidth
@@ -91,7 +98,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const specialAge = survival.elapsed - combat.lastSpecialAt
     const feedback = combat.weapon.id === 'bow' ? archerCombat.feedback : combat.weapon.id === 'shadowStaff' ? necromancerCombat.feedback : rules.combat.feedback[combat.weapon.id]
     const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
-      survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45))
+      survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45), map)
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin

@@ -26,6 +26,7 @@ import { createEquipmentLoot } from './equipmentLoot'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
 import { archerCombat } from './archerRules'
+import { moveBody, wallFraction } from './mapCollision'
 import { necromancerCombat } from './necromancerRules'
 import { createNecromancy, raiseFromHit, commandSummons, updateSummons, slowEnemy } from './necromancy'
 
@@ -110,7 +111,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   const enemy = enemies[index]
   if (source === 'manual') {
     prime(enemy, survival.elapsed)
-    if (combat.necromancy) raiseFromHit(combat.necromancy, enemy, survival.elapsed, combat.specialization)
+    if (combat.necromancy) raiseFromHit(combat.necromancy, enemy, survival.elapsed, combat.specialization,survival.map)
   }
   else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
@@ -155,6 +156,7 @@ function strikeArea(combat: Progress, player: Vector, survival: Survival, radius
     const dy = enemies[index].y - player.y
     const distance = dx * dx + dy * dy
     if (distance > radius * radius || (angle !== undefined && dx * ux + dy * uy < Math.sqrt(distance) * threshold)) continue
+    if (angle !== undefined && survival.map.obstacles.length && wallFraction(survival.map,player,enemies[index])<1) continue
     hit(combat, survival, index, power, charge, charge ? 'manual' : 'fire')
   }
 }
@@ -168,6 +170,7 @@ function strikeLine(combat: Progress, player: Vector, survival: Survival, range:
     const x = enemy.x - player.x, y = enemy.y - player.y
     const along = x * ux + y * uy
     if (along < 0 || along > range || Math.abs(x * uy - y * ux) > width + enemiesConfig[enemy.kind].radius) continue
+    if (survival.map.obstacles.length && wallFraction(survival.map,player,enemy)<1) continue
     hit(combat, survival, index, power)
   }
 }
@@ -252,9 +255,8 @@ function updateWhirlwind(combat: Progress, survival: Survival, player: Vector) {
       const length = Math.sqrt(squared)
       const nx = length ? dx / length : Math.cos(spin.angle)
       const ny = length ? dy / length : Math.sin(spin.angle)
-      const a = rules.arena
-      enemy.x = Math.max(a.minX, Math.min(a.maxX, enemy.x + nx * config.specialPush))
-      enemy.y = Math.max(a.minY, Math.min(a.maxY, enemy.y + ny * config.specialPush))
+      const next=moveBody(survival.map,enemy,{x:enemy.x+nx*config.specialPush,y:enemy.y+ny*config.specialPush},enemiesConfig[enemy.kind].radius)
+      enemy.x=next.x;enemy.y=next.y
     }
     effect(combat, player, 'whirlwind', 0.26, { radius, angle: spin.angle, pulse })
   }
@@ -325,9 +327,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
         ...(combat.specialization ? { pulseInterval: classes.knight.specialPulseInterval * spec.pulseInterval, rangeScale: spec.specialRange } : {}) }
     } else if (combat.necromancy) {
       const angle = aimAngle(aim)
-      const center = { x: Math.max(rules.arena.minX, Math.min(rules.arena.maxX, player.x + Math.cos(angle)*necromancerCombat.commandDistance)),
-        y: Math.max(rules.arena.minY, Math.min(rules.arena.maxY, player.y + Math.sin(angle)*necromancerCombat.commandDistance)) }
-      commandSummons(combat.necromancy, center, elapsed, combat.specialization)
+      const center = moveBody(survival.map,player,{x:player.x+Math.cos(angle)*necromancerCombat.commandDistance,y:player.y+Math.sin(angle)*necromancerCombat.commandDistance},0)
+      commandSummons(combat.necromancy, center, elapsed, combat.specialization,survival.map)
       const radius = classRule.specialRange * spec.specialRange
       let remaining = necromancerCombat.commandTargets
       for (let i = enemies.length-1; i >= 0 && remaining > 0; i--) {
@@ -388,7 +389,9 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   for (let i = shots.length - 1; i >= 0; i--) {
     const shot = shots[i]
     const speed = shot.speed ?? shotSpeed
-    const travel = Math.min(speed * Math.min(dt, shot.life), shot.remaining)
+    let travel = Math.min(speed * Math.min(dt, shot.life), shot.remaining)
+    const fraction=survival.map.obstacles.length ? wallFraction(survival.map,shot,{x:shot.x+shot.vx*travel/speed,y:shot.y+shot.vy*travel/speed},4) : 1
+    travel*=fraction
     let consumed = false
     if (shot.burst) strikeStorm(combat, survival, shot, travel)
     while (!shot.burst && !consumed) {
@@ -410,8 +413,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     shot.life -= dt
     if (shot.flight !== undefined) shot.flight += dt
     shot.remaining -= travel
-    if (consumed || shot.life <= 0 || shot.remaining <= 0 || shot.x < 0 || shot.y < 0
-      || shot.x > rules.arena.width || shot.y > rules.arena.height) {
+    if (fraction<1 || consumed || shot.life <= 0 || shot.remaining <= 0 || shot.x < 0 || shot.y < 0
+      || shot.x > survival.map.width || shot.y > survival.map.height) {
       if (!consumed && shot.blast) explode(combat, survival, shot, shot.blast, shot.damage)
       shots.splice(i, 1)
     }

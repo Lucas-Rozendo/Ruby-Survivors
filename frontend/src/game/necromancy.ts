@@ -1,4 +1,5 @@
-import rules from './rules.json'
+import { getMap } from './maps'
+import type { MapDefinition } from './maps'
 import { necromancerCombat as config } from './necromancerRules'
 import type { SpecializationId } from './specializations'
 import type { Vector } from './movement'
@@ -19,28 +20,29 @@ export function createNecromancy() {
 export type Necromancy = ReturnType<typeof createNecromancy>
 const squared = (a: Vector, b: Vector) => (a.x-b.x)**2 + (a.y-b.y)**2
 const common = (e: Enemy) => !isBoss(e.kind) && e.kind !== 'elite'
-const clamp = (p: Vector) => {
-  p.x = Math.max(rules.arena.minX, Math.min(rules.arena.maxX, p.x))
-  p.y = Math.max(rules.arena.minY, Math.min(rules.arena.maxY, p.y))
+const clamp = (p: Vector,map: MapDefinition) => {
+  const {min,max}=map.bounds
+  p.x = Math.max(min.x, Math.min(max.x,p.x))
+  p.y = Math.max(min.y, Math.min(max.y,p.y))
 }
-function spawn(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null) {
+function spawn(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null,map: MapDefinition = getMap()) {
   if (state.summons.length >= summonLimit(spec)) return
   const id = state.serial++
   const angle = id * 2.399963229728653
   const summon: Summon = { id, x: pos.x + Math.cos(angle)*15, y: pos.y + Math.sin(angle)*15,
     expires: now + config.lifetime, nextAttack: now + .25, nextTarget: now, facing: 1, lastAttack: -Infinity }
-  clamp(summon)
+  clamp(summon,map)
   state.summons.push(summon)
 }
-export function raiseFromHit(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null) {
+export function raiseFromHit(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null,map: MapDefinition = getMap()) {
   if (now < state.nextSummon || state.summons.length >= summonLimit(spec)) return
-  spawn(state, pos, now, spec)
+  spawn(state, pos, now, spec,map)
   state.nextSummon = now + config.summonCooldown
 }
-export function commandSummons(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null) {
+export function commandSummons(state: Necromancy, pos: Vector, now: number, spec?: SpecializationId | null,map: MapDefinition = getMap()) {
   state.command = { ...pos, expires: now + config.commandSeconds }
-  clamp(state.command)
-  while (state.summons.length < summonLimit(spec)) spawn(state, state.command, now, spec)
+  clamp(state.command,map)
+  while (state.summons.length < summonLimit(spec)) spawn(state, state.command, now, spec,map)
   for (const summon of state.summons) {
     summon.expires = now + config.lifetime
     summon.target = undefined
@@ -85,7 +87,7 @@ export function updateSummons(state: Necromancy, survival: Survival, player: Vec
     if (len > stop) {
       const travel = Math.min(len-stop, config.speed*dt)
       unit.x += dx/len*travel; unit.y += dy/len*travel
-      clamp(unit)
+      clamp(unit,survival.map)
     }
     if (!target || squared(unit, target) > config.reach**2+1e-6 || now < unit.nextAttack) continue
     const index = enemies.indexOf(target)

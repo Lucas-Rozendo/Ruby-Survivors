@@ -166,6 +166,14 @@ try {
     assert.equal(JSON.stringify(m), before)
   }
   console.log('OK: all twelve specialized heroes render without modifying simulation.')
+  const demo = createMatch(171,'mage',undefined,true,true,'ruinedCloister')
+  const tiled = createArenaRenderer(canvas, {}, {}, 'ruinedCloister')
+  tiled.resize()
+  advance(demo,{x:1,y:0},0,true)
+  const snapshot=JSON.stringify(demo)
+  tiled.render(demo,{previous:demo.position,aim:0,walking:true,facing:1,animationTime:demo.survival.elapsed,specialAngle:0},.5,false)
+  assert.equal(JSON.stringify(demo),snapshot)
+  console.log('OK: tiled map renderer preserves simulation state.')
 } finally {
   await vite.close()
 }

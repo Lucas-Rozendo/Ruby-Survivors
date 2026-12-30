@@ -32,7 +32,7 @@ export function updateGolemRock(state: Survival, player: Vector, hurt: Hurt) {
   state.golemSound = 'golemCrash'
 }
 
-export function updateGolem(state: Survival, enemy: Enemy, player: Vector, distance: number, bounds: Bounds, hurt: Hurt) {
+export function updateGolem(state: Survival, enemy: Enemy, player: Vector, distance: number, bounds: Bounds, hurt: Hurt, canSee = true) {
   const time = state.elapsed
   if (enemy.rageAt === undefined && enemy.health <= enemy.maxHealth * config.rageThreshold) {
     enemy.rageAt = time
@@ -58,7 +58,7 @@ export function updateGolem(state: Survival, enemy: Enemy, player: Vector, dista
     if (time < cast.strikeAt + config.recovery) return true
     enemy.golemCast = undefined
   }
-  if (time < (enemy.attackAt ?? 0)) return false
+  if (!canSee || time < (enemy.attackAt ?? 0)) return false
 
   const priorities = distance <= config.seismic.radius + rules.survival.radius ? closeAttacks
     : distance < 195 ? middleAttacks : farAttacks

@@ -1,5 +1,8 @@
 import { isClassId, isCompetitiveClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
+import { classicGameMap } from '../game/session'
+import { isMapId } from '../game/maps'
+import type { MapId } from '../game/maps'
 import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
 import { emptyEquipment, starterInventory, validEquipment } from '../game/equipment'
@@ -17,6 +20,7 @@ export type MatchRecord = {
   id: string; mode: Session['mode']; classId: ClassId; finishedAt: number
   seconds: number; kills: number; level: number; bosses: number; survived: boolean; score: number | null
   loot?: EquipmentReward[]
+  mapId?: MapId
 }
 export type PlayerSave = {
   version: typeof saveVersion
@@ -50,6 +54,7 @@ function validRecord(v: unknown): v is MatchRecord {
     && (v.mode === 'competitive' ? isCompetitiveClassId(v.classId) : isClassId(v.classId)) && count(v.finishedAt)
     && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
     && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
+    && (v.mapId === undefined || (v.mode === 'adventure' && isMapId(v.mapId)))
     && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills)))
 }
 function validSave(v: unknown): v is PlayerSave {
@@ -163,11 +168,13 @@ export function setEquipment(classId: ClassId, slot: EquipmentSlot, id: Equipmen
 }
 
 export function recordMatch(session: Session, status: MatchStatus, score: number | null): boolean {
+  if (session.mode === 'competitive' && !classicGameMap(session.game)) return false
   const record: MatchRecord = {
     id: session.mode === 'competitive' ? `competitive:${session.id}` : `adventure:${session.localId}`,
     mode: session.mode, classId: session.game.classId, finishedAt: Date.now(),
     seconds: status.seconds, kills: status.kills, level: status.level, bosses: status.bossesDefeated,
     survived: status.health > 0, score,
+    ...(session.mode === 'adventure' && session.game.mapId && session.game.mapId !== 'classic' ? { mapId: session.game.mapId } : {}),
     ...(session.mode === 'adventure' && status.loot !== undefined ? { loot: status.loot } : {}),
   }
   if (status.classId !== record.classId || !validRecord(record)) return false

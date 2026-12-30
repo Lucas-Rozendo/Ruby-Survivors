@@ -2,14 +2,20 @@ import type { ClassId } from './classes'
 import type { Replay } from './match'
 import rules from './rules.json'
 import type { EquipmentLoadout } from './equipment'
+import type { MapId } from './maps'
 
-export type GameSetup = { seed: number; classId: ClassId; replay: Replay; equipment?: Readonly<EquipmentLoadout> }
+export type GameSetup = { seed: number; classId: ClassId; replay: Replay; equipment?: Readonly<EquipmentLoadout>; mapId?: MapId }
 export const competitive = { mode: 'competitive', rulesVersion: rules.version, engineVersion: 1 } as const
-export type CompetitiveSession = typeof competitive & { id: string; game: Omit<GameSetup, 'equipment'> & { equipment?: never } }
+export type CompetitiveSession = typeof competitive & { id: string; game: Omit<GameSetup, 'equipment' | 'mapId'> & { equipment?: never; mapId?: 'classic' } }
 export type Session = CompetitiveSession | { mode: 'adventure'; localId: string; game: GameSetup }
 
-export function gameSetup(seed: number, classId: ClassId): Omit<GameSetup, 'equipment'> {
+export function gameSetup(seed: number, classId: ClassId): Pick<GameSetup, 'seed' | 'classId' | 'replay'> {
   return { seed, classId, replay: { ticks: 0, commands: [], choices: [] } }
+}
+
+export function classicGameMap(game: { mapId?: unknown; replay?: { mapId?: unknown } }) {
+  return (game.mapId === undefined || game.mapId === 'classic')
+    && (game.replay?.mapId === undefined || game.replay.mapId === 'classic')
 }
 
 // Only the legacy competitive protocol may omit this metadata.

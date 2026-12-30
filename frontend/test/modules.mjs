@@ -186,6 +186,30 @@ try {
     memory.set(key, JSON.stringify({ ...pending, status: { ...status, classId } }))
     assert.equal(readPendingResult(), null)
   }
+  // New maps are local-only, keep the map in session and replay, and annotate
+  // new-map history without changing the legacy v5 or competitive records.
+  globalThis.fetch = assert.fail
+  assert.equal(local.game.mapId, undefined)
+  assert.equal(online.game.replay.mapId, undefined)
+  await assert.rejects(beginSession('competitive', 'A', 'mage', 'ruinedCloister'), /somente na aventura/)
+  await assert.rejects(beginSession('adventure', '', 'mage', 'unknown'), /Mapa inválido/)
+  const mapped = await beginSession('adventure', '', 'mage', 'ruinedCloister')
+  assert.equal(mapped.game.mapId, 'ruinedCloister')
+  assert.equal(mapped.game.replay.mapId, 'ruinedCloister')
+  assert.equal(await finishSession(mapped, status, '', assert.fail, assert.fail), null)
+  assert.equal(readPlayerSave().data.history.at(-1).mapId, 'ruinedCloister')
+  for (const game of [
+    { ...online.game, mapId: 'ruinedCloister' },
+    { ...online.game, replay: { ...online.game.replay, mapId: 'ruinedCloister' } },
+  ]) {
+    const injected = { ...online, game }
+    await assert.rejects(finalize(injected, status, assert.fail), /Sessão incompatível/)
+    await assert.rejects(finishSession(injected, status, 'A', assert.fail), /Sessão incompatível/)
+    memory.set(key, JSON.stringify({ ...pending, session: injected }))
+    assert.equal(readPendingResult(), null)
+  }
+  memory.delete(key)
+  console.log('OK: map selection metadata, save history and competitive map injection guard.')
   saveAudioSettings({ volume: 20, muted: true })
   assert.deepEqual(readAudioSettings(), { volume: 20, muted: true })
   console.log('OK: local/competitive isolation, legacy receipts, retry, audio settings.')

@@ -7,9 +7,11 @@ import type { RankingEntry } from '../services/ranking'
 import { classes } from '../game/classes'
 import { formatTime } from '../formatTime'
 import { EquipmentRewards } from '../components/EquipmentRewards'
+import { getMap } from '../game/maps'
+import type { MapId } from '../game/maps'
 import { specializations } from '../game/specializations'
 
-export function ResultPage({ player, mode, result, score, home, retry, ranking, equipment, lootSaved, retrySave }: { player: string; mode: Session['mode']; result: MatchStatus; score: number | null; home: () => void; retry: () => void; ranking: () => void
+export function ResultPage({ player, mode, result, mapId, score, home, retry, ranking, equipment, lootSaved, retrySave }: { player: string; mode: Session['mode']; result: MatchStatus; mapId?: MapId; score: number | null; home: () => void; retry: () => void; ranking: () => void
   equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
@@ -17,6 +19,7 @@ export function ResultPage({ player, mode, result, score, home, retry, ranking, 
       <span className="ruby" aria-hidden="true" />
       <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
       <p>{player.trim()} · {classes[result.classId].name}</p>
+      {mode === 'adventure' && <p>{getMap(mapId).name}</p>}
       {result.specialization && <p>{specializations[result.specialization].name}</p>}
       {mode === 'adventure' && <p>Resultado local da aventura. Esta partida não participa do ranking oficial.</p>}
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>

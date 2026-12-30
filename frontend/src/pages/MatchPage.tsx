@@ -12,6 +12,7 @@ import { weapons } from '../game/weapons'
 import { formatTime } from '../formatTime'
 import { ActiveBuffs } from '../components/ActiveBuffs'
 import { PauseInventory } from '../components/PauseInventory'
+import { getMap } from '../game/maps'
 import { specializations } from '../game/specializations'
 
 export function MatchPage({ game, mode, player, finish, home, audio, audioControls }: {
@@ -19,7 +20,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure')
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId)
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
@@ -74,7 +75,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
     <section ref={screen} className="screen match-screen" aria-labelledby="match-title"
       onPointerUpCapture={() => audio.unlock()} onKeyDownCapture={event => { if (!event.repeat) audio.unlock() }}>
       <div className="screen-top">
-        <h1 id="match-title">{mode === 'adventure' ? 'Aventura offline' : 'Arena competitiva'}</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
+        <h1 id="match-title">{mode === 'adventure' ? 'Aventura offline' : 'Arena competitiva'}{mode === 'adventure' && <small className="match-map">{getMap(game.mapId).name}</small>}</h1><span className="equipped-weapon">{weapons[status.weapon.id].name}</span>{audioControls}
         {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
           aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
