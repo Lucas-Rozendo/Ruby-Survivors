@@ -8,6 +8,7 @@ export type Effect = Vector & {
   kind: 'hit' | 'kill' | 'collect' | 'level' | 'slash' | 'thrust' | 'explosion' | 'storm' | 'volley' | 'shadowCommand' | 'whirlwind' | 'runicShard' | 'ashSeal' | 'fire' | 'ice' | 'physical'
   life: number; duration: number; damage?: number; radius?: number; angle?: number; arc?: number; critical?: boolean
   crystal?: RareCrystal; defeated?: EnemyKind; facing?: number; powered?: boolean; major?: boolean; pulse?: number
+  golemEnhanced?:true
 }
 
 export function effect(combat: { effects: Effect[] }, position: Vector, kind: Effect['kind'], duration: number,

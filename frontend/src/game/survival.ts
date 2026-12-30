@@ -10,6 +10,8 @@ import { createDodge } from './dodge'
 import { createRandom } from './random'
 export { createRandom } from './random'
 import type { GolemAttack, GolemCast, GolemRock } from './golem'
+import { updateGolemWaves } from './golemEncounter'
+import type { GolemEncounter, GolemWave } from './golemEncounter'
 
 import { getMap } from './maps'
 import type { MapDefinition } from './maps'
@@ -18,6 +20,8 @@ import { createExploration } from './cemeteryExploration'
 import { createForest, forestDamage } from './forestExploration'
 import { createMine, mineDamage } from './mineExploration'
 import { createCatacombs, catacombDamage } from './catacombExploration'
+import { createTactics, tacticalWaveKind } from './enemyTactics'
+import type { EnemyTactics } from './enemyTactics'
 
 export const survivalConfig = rules.survival
 
@@ -33,6 +37,8 @@ export type Enemy = Vector & {
   shadowUntil?: number
   phase: number; facing: number; attackAt?: number; castAt?: number; area?: Area
   golemCast?: GolemCast; lastGolemAttack?: GolemAttack; rageAt?: number
+  tactics?: EnemyTactics
+  golemEncounter?: GolemEncounter
 }
 export type View = Vector & { width: number; height: number }
 export type SurvivalStatus = { health: number; seconds: number; ended: boolean }
@@ -41,10 +47,10 @@ type HostileShot = Vector & { vx: number; vy: number; life: number; damage: numb
 
 export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e-8)
 
-export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap()) {
+export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap(), tactical = false,golemEnhanced=false) {
   return {
     map, navigation: createNavigation(), exploration: createExploration(map), forest: createForest(map), mine: createMine(map), catacomb: createCatacombs(map),
-    enemies: [] as Enemy[],
+    enemies: [] as Enemy[], tactical,
     collisionX: new Float64Array(survivalConfig.enemyLimit),
     collisionY: new Float64Array(survivalConfig.enemyLimit),
     collisionRadius: new Float64Array(survivalConfig.enemyLimit),
@@ -63,6 +69,7 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
     hostileShots: [] as HostileShot[],
     impacts: [] as (Vector & { radius: number; life: number; golem?: GolemAttack })[],
     golemRock: undefined as GolemRock | undefined,
+    golemEnhanced, golemWaves: [] as GolemWave[],
     golemSound: undefined as 'golemRage' | 'golemThrow' | 'golemQuake' | 'golemCrystal' | 'golemCrash' | undefined,
     ended: false,
     random: createRandom(seed),
@@ -91,14 +98,16 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
     if (state.enemies.some(enemy => (enemy.x - x) ** 2 + (enemy.y - y) ** 2
       < (enemiesConfig[enemy.kind].radius + config.radius) ** 2)) continue
     // v13 consumes one spawn RNG draw for the walking phase. Keep it in sequence.
-    state.enemies.push({
+    const enemy:Enemy={
       x, y, kind, health, maxHealth: health, phase: state.random(), facing: 1,
       speed: config.speed * (boss ? 1 : wave.speed) * (modifiers?.speed ?? 1),
       damage: Math.round(config.damage * (boss ? 1 : wave.damage) * (modifiers?.damage ?? 1)),
       power: (boss ? 1 : wave.damage) * (modifiers?.damage ?? 1),
       attackAt: undefined, castAt: undefined, area: undefined,
       golemCast: undefined, lastGolemAttack: undefined, rageAt: undefined,
-    })
+    }
+    if(state.tactical) enemy.tactics=createTactics(enemy.kind,enemy.phase,state.elapsed)
+    state.enemies.push(enemy)
     return true
   }
   return false
@@ -126,6 +135,10 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
   const waves=state.map.waves, bossSchedule=state.map.bosses
   state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
+  if(state.tactical) for(let i=state.enemies.length-1;i>=0;i--){
+    const expires=state.enemies[i].tactics?.expires
+    if(expires!==undefined&&state.elapsed>=expires)state.enemies.splice(i,1)
+  }
   state.immunity = Math.max(0, state.immunity - dt)
   if(state.forest)hurt(state,forestDamage(state.forest,state.map,player,state.elapsed))
   if(state.mine)hurt(state,mineDamage(state.mine,state.map,player,state.elapsed))
@@ -147,7 +160,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
       let remaining = survivalConfig.repositionCount
       for (let i = 0; i < state.enemies.length && remaining > 0; i++) {
         const enemy = state.enemies[i]
-        if (isBoss(enemy.kind) || enemy.area) continue
+        if (isBoss(enemy.kind) || enemy.area || enemy.tactics?.cast) continue
         if (enemy.x < view.x - margin || enemy.x > view.x + view.width + margin
           || enemy.y < view.y - margin || enemy.y > view.y + view.height + margin) {
           state.enemies.splice(i--, 1)
@@ -157,7 +170,8 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
     }
     let spawned = false
     for (let i = 0; i < count && state.enemies.length < limit; i++) {
-      const kind = pool[Math.floor(state.random() * pool.length)]
+      const roll=state.random()
+      const kind = state.tactical?tacticalWaveKind(state,pool,roll):pool[Math.floor(roll * pool.length)]
       spawned = spawn(state, view, bounds, kind) || spawned
     }
     state.nextSpawn = state.elapsed + (spawned || state.enemies.length >= limit ? interval : 0.2)
@@ -177,6 +191,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
     if (dx * dx + dy * dy <= gap * gap) hurt(state, enemy.damage)
   }
   updateGolemRock(state, player, hurt)
+  if(state.golemEnhanced)updateGolemWaves(state,player,hurt)
   for (let i = state.hostileShots.length - 1; i >= 0; i--) {
     const shot = state.hostileShots[i]
     const next={x:shot.x+shot.vx*dt,y:shot.y+shot.vy*dt}

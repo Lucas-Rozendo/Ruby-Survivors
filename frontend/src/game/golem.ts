@@ -2,11 +2,13 @@ import rules from './rules.json'
 import { clamp } from './movement'
 import type { Vector } from './movement'
 import type { Bounds, Enemy, Survival } from './survival'
+import { wallFraction } from './mapCollision'
 
 const config = rules.attacks.golem
 export type GolemAttack = 'seismic' | 'eruption' | 'rock'
 export type GolemCast = {
   kind: GolemAttack; startedAt: number; strikeAt: number; center: Vector; extra?: Vector; released: boolean
+  extra2?: Vector; waveRadius?: number; pulses?: number
 }
 export type GolemRock = {
   origin: Vector; center: Vector; facing: number; startedAt: number; impactAt: number
@@ -27,7 +29,10 @@ function impact(state: Survival, kind: GolemAttack, center: Vector, player: Vect
 export function updateGolemRock(state: Survival, player: Vector, hurt: Hurt) {
   const rock = state.golemRock
   if (!rock || state.elapsed < rock.impactAt) return
-  impact(state, 'rock', rock.center, player, hurt)
+  if(state.golemEnhanced)impact(state,'rock',rock.center,player,(s,damage)=>{
+    if(wallFraction(s.map,rock.center,player)===1)hurt(s,damage)
+  })
+  else impact(state, 'rock', rock.center, player, hurt)
   state.golemRock = undefined
   state.golemSound = 'golemCrash'
 }

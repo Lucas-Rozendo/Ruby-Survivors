@@ -5,6 +5,8 @@ import { updateGolem } from './golem'
 
 import { necromancerCombat } from './necromancerRules'
 import { moveBody, routeTarget, wallFraction } from './mapCollision'
+import { updateTactics } from './enemyTactics'
+import { updateEnhancedGolem } from './golemEncounter'
 const { attacks, survival: survivalConfig } = rules
 type Hurt = (state: Survival, damage: number) => void
 
@@ -55,8 +57,9 @@ export function updateEnemies(state: Survival, player: Vector, bounds: Bounds, d
     if (!enemy.golemCast && Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
     const map=state.map, tiled=map.obstacles.length>0
     const canSee=!tiled || wallFraction(map,enemy,player)===1
-    const casting = enemy.kind === 'golem' ? updateGolem(state, enemy, player, distance, bounds, hurt,canSee)
-      : attack(state, enemy, player, dx, dy, distance, dt, hurt,canSee)
+    if(state.tactical&&enemy.tactics&&updateTactics(state,enemy,player,dt,hurt,canSee))continue
+    const casting = enemy.kind === 'golem' ? (state.golemEnhanced?updateEnhancedGolem:updateGolem)(state, enemy, player, distance, bounds, hurt,canSee)
+      : state.tactical&&enemy.tactics?false:attack(state, enemy, player, dx, dy, distance, dt, hurt,canSee)
     if (casting || distance === 0) continue
     const speed = enemy.rageAt === undefined ? enemy.speed : enemy.speed * attacks.golem.rageSpeed
     const effectiveSpeed=speed * ((enemy.shadowUntil ?? 0) > state.elapsed ? necromancerCombat.slowScale : 1)

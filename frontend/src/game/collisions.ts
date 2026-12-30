@@ -22,7 +22,7 @@ export function separateEnemies(state: Survival) {
     x[i] = enemy.x
     y[i] = enemy.y
     radius[i] = enemiesConfig[enemy.kind].radius
-    anchored[i] = Number(Boolean(enemy.golemCast))
+    anchored[i] = Number(Boolean(enemy.golemCast || enemy.tactics?.cast?.phase==='warning' || enemy.tactics?.cast?.phase==='dash'))
   }
   for (let i = 0; i < size; i++) {
     let px = x[i], py = y[i]

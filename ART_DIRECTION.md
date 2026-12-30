@@ -70,6 +70,10 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 ## Contrato das spritesheets
 
+**Marco 18.2 - Golem:** colosso original de obsidiana com placas facetadas, punhos pesados, cristais rubros assimétricos e núcleo incandescente entre placas móveis. A preparação sísmica eleva os braços; a erupção abre a postura; o arremesso ergue um bloco. A recuperação abre o peito e expõe o núcleo marfim-rubro. Impactos mostram ondas expansivas com bordas âmbar; a morte desmonta a criatura em escombros. [Atlas e contrato](frontend/art/golem/README.md).
+
+**Marco 18.1 - Inimigos táticos:** oito silhuetas originais de pixel art com quadros de locomoção, preparação e ataque. Slime facetado, morcego de asas em gancho, guardião de escudo grande azul-bronze, cultista de cajado, elite de chifres e ombreira rubra (investida), elite de capuz ósseo e incensário verde (invocação), elite de coroa tripla e foco violeta (zona), servo espectral pequeno. Elites têm insígnia dourada e barra de vida. Faixas e círculos âmbar tracejados anunciam golpes; áreas rubras contínuas indicam perigo; marca azul-esverdeada identifica proteção. [Sprites](frontend/art/enemies/README.md).
+
 **Marco 17.3 - Catacumbas do Culto Rubro:** pedra violeta envelhecida, sarcófagos de bronze e ardósia, bandeiras vinho, ossos, velas âmbar e mosaicos geométricos. A nave usa uma passadeira rubra de contraste moderado; as câmaras distinguem feixes alternados por contorno tracejado âmbar (aviso) e faixa contínua rubra (descarga). Selos despertos brilham em dourado. [Elementos reutilizáveis](frontend/art/catacombs/README.md).
 
 **Marco 17.3 - Minas do Rubi Abissal:** ardósia fria, minério rubro, madeira gasta, trilhos e lanternas âmbar. Fendas com bordas estratificadas escuras delimitam colisões; as pontes têm tábuas e corrimãos legíveis. Cristais instáveis exibem círculo dentado âmbar antes da explosão rubra e luz verde-azulada ao serem estabilizados. A forja e os núcleos têm silhuetas próprias. Arte procedural original em meia resolução, com elementos reutilizáveis.

@@ -21,6 +21,7 @@ import { explorationHint } from './cemeteryExploration'
 import { forestHint } from './forestExploration'
 import { mineHint } from './mineExploration'
 import { catacombHint } from './catacombExploration'
+import { coreOpen } from './golemEncounter'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -34,7 +35,7 @@ export type MatchStatus = SurvivalStatus & {
   buffs: BuffTimers
   specialCharge: number
   dodgeCooldown: number
-  boss: { name: string; health: number; maxHealth: number } | null
+  boss: { name: string; health: number; maxHealth: number; phase?:number; vulnerable?:boolean } | null
   choiceSeconds: number
   equipment?: Readonly<EquipmentLoadout>
   loot?: EquipmentReward[]
@@ -58,7 +59,7 @@ export function activeBoss(survival: Survival) {
 export function matchStatus(combat: Progress, survival: Survival,
   choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
   const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
-    maxHealth: enemy.maxHealth } : null
+    maxHealth: enemy.maxHealth,...(enemy.golemEncounter?{phase:enemy.golemEncounter.phase,vulnerable:coreOpen(enemy,survival.elapsed)}:{}) } : null
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
@@ -116,6 +117,7 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
     || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
     || (boss !== undefined && reported.boss?.health !== Math.ceil(boss.health))
+    || (boss?.golemEncounter!==undefined&&(reported.boss?.phase!==boss.golemEncounter.phase||reported.boss?.vulnerable!==coreOpen(boss,survival.elapsed)))
 }
 
 // Ten HUD updates per second during recharge; readiness is exact at tick zero.

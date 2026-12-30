@@ -10,6 +10,7 @@ import { paintCemetery, drawCemeteryEvents } from './cemeteryArt'
 import { paintForest, drawForestEvents } from './forestArt'
 import { paintMine, drawMineEvents } from './mineArt'
 import { paintCatacombs, drawCatacombEvents } from './catacombArt'
+import { drawTacticalActor, drawTacticalBadge, drawTacticalWarning } from './tacticalArt'
 import { getMap } from './maps'
 import type { MapId } from './maps'
 import { drawActor, enemyArtSize } from './actorArt'
@@ -25,6 +26,8 @@ import type { SpecializationId } from './specializations'
 import { golemImpactDuration } from './golem'
 import type { GolemAttack } from './golem'
 import { drawBoulder, drawGolemImpact, drawGolemWarning, drawThrownBoulder } from './golemArt'
+import { drawObsidianGolem, drawObsidianFrame, drawObsidianWave } from './obsidianGolemArt'
+import { encounterRules } from './golemEncounter'
 import { drawCamera } from './camera'
 import { agilityScale, buffActive } from './rareDrops'
 import { enemiesConfig, isBoss } from './survival'
@@ -184,19 +187,24 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.lineWidth = 2
       ctx.stroke()
     }
-    function warnGolem(px: number, py: number, kind: GolemAttack, progress: number) {
-      const { radius } = rules.attacks.golem[kind]
+    function warnGolem(px: number, py: number, kind: GolemAttack, progress: number, radius = rules.attacks.golem[kind].radius) {
       if (visible(px, py, radius + 2)) drawGolemWarning(ctx, px - cameraX, py - cameraY, radius, kind, progress)
     }
     for (const enemy of survival.enemies) {
+      if(enemy.tactics&&visible(enemy.x,enemy.y,220))drawTacticalWarning(ctx,enemy,cameraX,cameraY)
       const area = enemy.area
       if (area) areaRing(area.x, area.y, area.radius, '#ff8b75', area.remaining < 0.35 ? '#ff624f66' : '#ff624f33')
       const cast = enemy.golemCast
       if (!cast || cast.released) continue
       const progress = (survival.elapsed - cast.startedAt) / (cast.strikeAt - cast.startedAt)
-      warnGolem(cast.center.x, cast.center.y, cast.kind, progress * (cast.kind === 'rock' ? .5 : 1))
+      warnGolem(cast.center.x, cast.center.y, cast.kind, progress * (cast.kind === 'rock' ? .5 : 1),cast.waveRadius===undefined?undefined:cast.waveRadius+encounterRules.waveThickness)
+      if(cast.waveRadius!==undefined&&cast.pulses===2&&visible(cast.center.x,cast.center.y,cast.waveRadius+12)){
+        ctx.save();ctx.strokeStyle='#ffd18b';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.arc(cast.center.x-cameraX,cast.center.y-cameraY,cast.waveRadius-15,0,Math.PI*2);ctx.stroke();ctx.restore()
+      }
       if (cast.extra) warnGolem(cast.extra.x, cast.extra.y, cast.kind, progress)
+      if (cast.extra2) warnGolem(cast.extra2.x, cast.extra2.y, cast.kind, progress)
     }
+    for(const wave of survival.golemWaves)if(visible(wave.x,wave.y,wave.radius+16))drawObsidianWave(ctx,wave,survival.elapsed,cameraX,cameraY)
     const rock = survival.golemRock
     if (rock) {
       const flight = (survival.elapsed - rock.startedAt) / (rock.impactAt - rock.startedAt)
@@ -232,7 +240,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
       const enemyY = Math.round(enemy.y - cameraY)
-      const size = enemyArtSize(enemy.kind)
+      const size = enemy.golemEncounter?108:enemyArtSize(enemy.kind)
       if (enemyX < -size || enemyX > viewWidth + size || enemyY < -size || enemyY > viewHeight + size) continue
       const pace = enemy.kind === 'bat' ? 13 : enemy.rageAt !== undefined ? 7 : isBoss(enemy.kind) ? 5 : 9
       const time = survival.elapsed
@@ -262,8 +270,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.save()
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
-      drawActor(ctx, actors, enemy.kind, frame, 0, 0, size)
-      if (enemy.rageAt !== undefined) {
+      if(!drawObsidianGolem(ctx,enemy,time,walkingFrame,size)&&!drawTacticalActor(ctx,enemy,frame,size))drawActor(ctx, actors, enemy.kind, frame, 0, 0, size)
+      if (enemy.rageAt !== undefined && !enemy.golemEncounter) {
         const pulse = .48 + .23 * Math.sin((time - enemy.rageAt) * 11)
         const height = frame === 6 ? -52 : frame === 7 || frame === 12 || frame === 15 ? -34 : -42
         ctx.globalAlpha = pulse
@@ -275,11 +283,12 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.fillRect(-1, height + 1, 3, 3)
         ctx.globalAlpha = 1
       }
-      if (cast?.kind === 'rock' && !cast.released) {
+      if (cast?.kind === 'rock' && !cast.released && !enemy.golemEncounter) {
         const lift = Math.max(0, (charge - .18) / .82)
         drawBoulder(ctx, 31, -4 - 50 * lift, .62 + .38 * lift, .28 * lift)
       }
       ctx.restore()
+      if(enemy.tactics)drawTacticalBadge(ctx,{tactical:survival.tactical,map,enemies:survival.enemies},enemy,enemyX,enemyY,size)
       if ((enemy.shadowUntil ?? 0) > survival.elapsed) {
         ctx.fillStyle = '#91c4a3'
         ctx.fillRect(enemyX-6,enemyY+2,4,2); ctx.fillRect(enemyX+2,enemyY+2,4,2)
@@ -455,7 +464,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.save()
         ctx.translate(Math.round(fx.x - cameraX), Math.round(fx.y - cameraY))
         ctx.scale(fx.facing ?? 1, 1)
-        drawActor(ctx, actors, fx.defeated, 9 + Math.min(2, Math.floor(progress * 4)), 0, 0, enemyArtSize(fx.defeated))
+        if(fx.golemEnhanced)drawObsidianFrame(ctx,18+Math.min(3,Math.floor(progress*4)))
+        else drawActor(ctx, actors, fx.defeated, 9 + Math.min(2, Math.floor(progress * 4)), 0, 0, enemyArtSize(fx.defeated))
         ctx.restore()
       }
       if (fx.radius !== undefined) {

@@ -8,6 +8,7 @@ import { buffActive, crystalRules, rareDrops, rollRareCrystal } from './rareDrop
 import { isBoss } from './survival'
 import type { Enemy, Survival } from './survival'
 import { collectEquipmentLoot, rollEquipmentLoot } from './equipmentLoot'
+import { eliteCrystal } from './enemyTactics'
 
 const progression = rules.progression
 const crystalLimit = 250
@@ -20,6 +21,7 @@ export function heal(combat: Progress, survival: Survival, amount: number) {
 }
 
 export function dropLoot(combat: Progress, survival: Survival, enemy: Enemy) {
+  if(enemy.tactics?.role==='thrall')return
   const boss = isBoss(enemy.kind)
   if (boss || enemy.kind === 'elite' || combat.dropRandom() < progression.commonDropChance) {
     if (combat.crystals.length >= crystalLimit) combat.crystals.shift()
@@ -30,7 +32,9 @@ export function dropLoot(combat: Progress, survival: Survival, enemy: Enemy) {
   if (!boss && combat.healthDropRandom() < drop.chance && combat.healthDrops.length < drop.limit)
     combat.healthDrops.push({ x: enemy.x, y: enemy.y, expires: survival.elapsed + drop.lifetime })
   if (!boss) {
-    const kind = rollRareCrystal(combat.rareDropRandom())
+    const guaranteed=eliteCrystal(enemy)
+    const kind = guaranteed ?? rollRareCrystal(combat.rareDropRandom())
+    if(guaranteed&&combat.rareDrops.length>=rareDrops.limit)combat.rareDrops.shift()
     if (kind && combat.rareDrops.length < rareDrops.limit) {
       combat.rareDrops.push({ kind, x: enemy.x, y: enemy.y, expires: survival.elapsed + rareDrops.lifetime })
     }

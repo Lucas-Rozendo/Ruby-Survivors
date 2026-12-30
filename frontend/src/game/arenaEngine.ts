@@ -24,10 +24,11 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic') {
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId)
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled)
   const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId
+  if(specializationsEnabled){replay.tacticsVersion=1;replay.golemVersion=1}
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 

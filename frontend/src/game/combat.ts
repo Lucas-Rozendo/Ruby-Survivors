@@ -29,6 +29,8 @@ import { archerCombat } from './archerRules'
 import { moveBody, wallFraction } from './mapCollision'
 import { necromancerCombat } from './necromancerRules'
 import { createNecromancy, raiseFromHit, commandSummons, updateSummons, slowEnemy } from './necromancy'
+import { protectedDamageScale } from './enemyTactics'
+import { golemDamageScale } from './golemEncounter'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -117,6 +119,8 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
   const critical = source !== 'reaction' && combat.critRandom() < effectiveCriticalChance(combat.classId, combat.ranks.crit, combat.equipment.bonuses.crit, combat.specialization)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
+  if(survival.tactical)power*=protectedDamageScale(survival,enemy)
+  if(enemy.golemEncounter){power*=golemDamageScale(enemy,survival.elapsed);enemy.golemEncounter.hurtAt=survival.elapsed}
   combat.hitCount++
   if (critical) combat.criticalHits++
   combat.lastImpactAt = survival.elapsed
@@ -127,6 +131,11 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
     return
   }
   enemies.splice(index, 1)
+  if(enemy.golemEncounter){survival.golemWaves.length=0;survival.golemRock=undefined}
+  if(enemy.tactics?.role==='thrall'){
+    effect(combat,enemy,'kill',.42,{damage:power,critical,defeated:enemy.kind,facing:enemy.facing,powered:!charge})
+    return
+  }
   combat.kills++
   if (isBoss(enemy.kind)) combat.bossesDefeated++
   const boss = isBoss(enemy.kind)
@@ -142,7 +151,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   }
   dropLoot(combat, survival, enemy)
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
-    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite) })
+    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite),...(enemy.golemEncounter?{golemEnhanced:true as const}:{}) })
 }
 
 function strikeArea(combat: Progress, player: Vector, survival: Survival, radius: number, power: number,
