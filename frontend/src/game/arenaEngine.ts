@@ -15,24 +15,26 @@ import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import type { EquipmentLoadout } from './equipment'
 import { clearFlow } from './combatFlow'
+import type { ActiveLoadout } from './activeSkills'
 
 import type { MapId } from './maps'
 const step = 1 / rules.hz
 
 export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement, readMovement: MovementInput,
   readAttack: (...args: Parameters<ReturnType<typeof bindAttack>['read']>) => {
-    aim: number; firing: boolean; special: boolean; dodge?: boolean
+    aim: number; firing: boolean; special: boolean; dodge?: boolean; active?: number
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic') {
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout) {
   const regionalBoss=specializationsEnabled&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs')
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled)
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout)
   const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId
   if(specializationsEnabled){replay.tacticsVersion=1;replay.golemVersion=1}
   if(regionalBoss)replay.regionalBossVersion=1
   if(match.flow)replay.flowVersion=1
+  if(match.combat.actives) { replay.activeVersion=1; replay.activeLoadout=match.combat.actives.slots }
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 
@@ -86,7 +88,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     inputReset = false
     const specialAim = attack.special ? aim : match.flow?.special?.aim ?? aim
     recordCommand(replay, match.tick + 1, input, { ...attack, reset })
-    advance(match, input, aim, attack.firing, attack.special, attack.dodge, reset)
+    advance(match, input, aim, attack.firing, attack.special, attack.dodge, reset, attack.active)
     const { usedSpecial } = playChanges(audio, before, match)
     if (usedSpecial) specialAngle = aimAngle(specialAim)
     replay.ticks = match.tick

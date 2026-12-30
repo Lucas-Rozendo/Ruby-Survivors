@@ -15,6 +15,7 @@ import { isSpecialization, specializations } from '../game/specializations'
 import { equipmentSnapshot } from '../game/equipment'
 import { classes } from '../game/classes'
 import { isSkill, skills } from '../game/skills'
+import { activeSkills } from '../game/activeSkills'
 
 import type { GameSetup } from '../game/session'
 
@@ -34,9 +35,12 @@ type Props = {
   boss: MatchStatus['boss']
   specialReady: boolean
   dodgeCooldown: number
+  activeSlots?: MatchStatus['activeSlots']
+  primaryCooldown?: number
+  specialCooldown?: number
 }
 
-export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, manualPause, adventureLoot = false, specialization }: Props) {
+export function GameArena({ game, player, onStatus, offers, level, weapon, upgradeRanks, choiceSeconds, audio, boss, specialReady, dodgeCooldown, activeSlots, primaryCooldown = 0, specialCooldown = 0, manualPause, adventureLoot = false, specialization }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
@@ -45,6 +49,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
   const attackRef = useRef<HTMLButtonElement>(null)
   const specialRef = useRef<HTMLButtonElement>(null)
   const dodgeRef = useRef<HTMLButtonElement>(null)
+  const activeOneRef = useRef<HTMLButtonElement>(null)
+  const activeTwoRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const arenaRef = useRef<ReturnType<typeof startArena> | null>(null)
   const [failed, setFailed] = useState(false)
@@ -68,7 +74,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
     if (!canvas || !pad || !thumb || !aimPad || !aimThumb || !attackButton || !specialButton || !dodgeButton) return
     let active = true
     const enabled = () => !pauseRef.current && !document.hidden && document.hasFocus() && !dialogRef.current?.open
-    const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton, dodgeButton }, enabled)
+    const activeButtons = game.activeLoadout && activeOneRef.current && activeTwoRef.current ? [activeOneRef.current,activeTwoRef.current] as const : undefined
+    const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton, dodgeButton, activeButtons }, enabled)
     canvas.focus({ preventScroll: true })
     Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
       if (!active) return
@@ -78,7 +85,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -143,17 +150,30 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         <div ref={aimPadRef} className="joystick aim-joystick" aria-hidden="true" hidden={choosing || failed}>
           <span ref={aimThumbRef} />
         </div>
-        <div className="attack-actions" hidden={choosing || failed}>
+        {!game.activeLoadout && <div className="attack-actions" hidden={choosing || failed}>
           <button ref={attackRef} type="button" aria-label="Atacar na última direção de mira">Atacar</button>
           <button ref={specialRef} type="button" disabled={!specialReady} className="special-action"
             aria-label={specialization ? specializations[specialization].special : classes[game.classId].special}>Especial</button>
           <button ref={dodgeRef} type="button" disabled={dodgeCooldown > 0 || manualPause || paused}
             className="dodge-action" aria-label="Esquivar">Esquiva{dodgeCooldown > 0 ? ` ${dodgeCooldown.toFixed(1)}s` : ''}</button>
-        </div>
+        </div>}
       </div>
+      {game.activeLoadout && <div className="active-bar" aria-label="Barra de habilidades" hidden={choosing || failed}>
+        <button ref={attackRef} type="button" disabled={manualPause || paused} aria-label="Ataque principal"><UpgradeIcon id="power"/><strong>Atacar</strong><small>M1{primaryCooldown>0?` · ${primaryCooldown.toFixed(1)}s`:''}</small></button>
+        {game.activeLoadout.map((id,slot) => {
+          const skill=activeSkills[id], cooldown=activeSlots?.[slot]?.cooldown ?? 0
+          return <button ref={slot===0?activeOneRef:activeTwoRef} key={id} type="button" disabled={manualPause || paused}
+            aria-label={`${skill.name}, ${cooldown>0?`${cooldown.toFixed(1)} segundos`:'pronta'}`} title={skill.description} className={cooldown>0?'active-recharging':''}>
+            <UpgradeIcon id={skill.icon}/><strong>{skill.name}</strong><small>{slot===0?'Q':'E'} · {cooldown>0?`${cooldown.toFixed(1)}s`:'Pronta'}</small>
+            <meter aria-label="Recarga" min={0} max={skill.cooldown} value={skill.cooldown-cooldown}/>
+          </button>
+        })}
+        <button ref={specialRef} type="button" disabled={!specialReady || manualPause || paused}><UpgradeIcon id="energy"/><strong>Especial</strong><small>Espaço · {specialCooldown>0?`${specialCooldown.toFixed(1)}s`:specialReady?'Pronto':'Energia'}</small></button>
+        <button ref={dodgeRef} type="button" disabled={dodgeCooldown>0 || manualPause || paused}><UpgradeIcon id="boots"/><strong>Esquiva</strong><small>Shift · {dodgeCooldown>0?`${dodgeCooldown.toFixed(1)}s`:'Pronta'}</small></button>
+      </div>}
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
-          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. Shift para esquivar. Espaço para o especial.</span>
+          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. {game.activeLoadout && 'Q/E para habilidades. '}Shift para esquivar. Espaço para o especial.</span>
           <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar. Toque em Esquiva para escapar.</span>
         </>}
         {!failed && <button className="shake-toggle" type="button" aria-pressed={shake} onClick={() => {
@@ -211,7 +231,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
             const upgrade = isUpgrade(id) ? upgrades[id] : isSkill(id) ? skills[id] : reserves[id]
             const conversion = isUpgrade(id) ? weaponConversion(weapon.id, id) : undefined
             const skill = isSkill(id) ? skills[id] : undefined
-            const slot = id === 'orbit' || skill?.slot === 'secondary' ? 'Secundária automática'
+            const converted = (id === 'runicShard' || id === 'ashSeal') && game.activeLoadout?.includes(id)
+            const slot = converted ? 'Aprimoramento ativo' : id === 'orbit' || skill?.slot === 'secondary' ? 'Secundária automática'
               : skill?.slot === 'relic' ? 'Relíquia passiva' : skill?.slot === 'special' ? 'Especial manual' : ''
             const displayedRank = rank + (skill?.slot === 'special' ? 1 : 0)
             const limit = isUpgrade(id) ? upgradeLimit(id, level) : skill ? skill.max + (skill.slot === 'special' ? 1 : 0) : 0
@@ -221,9 +242,9 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
                 <div className="upgrade-icon"><UpgradeIcon id={id} /></div>
                 <strong>{upgrade.name}</strong>
                 {slot && <small className="skill-category">{slot}</small>}
-                <small>{conversion ? formatWeaponConversion(conversion, 1) : upgrade.description}</small>
+                <small>{converted ? '+12% do dano base do ativo por rank.' : conversion ? formatWeaponConversion(conversion, 1) : upgrade.description}</small>
                 <small className="upgrade-rank">{limit
-                  ? `${slot && displayedRank === 0 ? 'Equipar' : `Nível ${displayedRank} → ${displayedRank + 1}`} · Limite ${limit}` : 'Recompensa cumulativa'}</small>
+                  ? `${slot && displayedRank === 0 && !converted ? 'Equipar' : `Nível ${displayedRank} → ${displayedRank + 1}`} · Limite ${limit}` : 'Recompensa cumulativa'}</small>
               </button>
             )
           })}

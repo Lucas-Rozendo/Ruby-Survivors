@@ -8,6 +8,7 @@ export function soundState({ combat, survival }: Match) {
     immunity: survival.immunity, bossIndex: survival.bossIndex, bossesDefeated: combat.bossesDefeated,
     hits: combat.hitCount, criticals: combat.criticalHits, dodgeUses: survival.dodge.uses,
     lastCast: combat.lastCast, reactions: combat.resonance.activations, equipmentCollected: combat.equipmentLoot?.count ?? 0,
+    activeReadyAt: combat.actives?.readyAt.slice(),
   }
 }
 
@@ -17,6 +18,7 @@ export function playChanges(audio: Pick<GameAudio, 'play'>, before: ReturnType<t
   const knight = combat.classId === 'knight'
   const usedSpecial = combat.specialUses > specialUses
   if (survival.dodge.uses > before.dodgeUses) audio.play('dodge')
+  if (combat.actives && combat.actives.readyAt.some((at,i) => at !== before.activeReadyAt?.[i])) audio.play('attack')
   if (usedSpecial) {
     audio.play(knight ? 'whirlwind' : 'storm')
   } else if (spinPulse !== undefined && combat.whirlwind?.next !== spinPulse) audio.play('sweep')

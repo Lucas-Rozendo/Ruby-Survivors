@@ -3,7 +3,7 @@ import { bindJoystick } from './joystick'
 import type { Vector } from './movement'
 
 export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb: HTMLSpanElement,
-  button: HTMLButtonElement, specialButton: HTMLButtonElement, enabled: () => boolean, dodgeButton?: HTMLButtonElement) {
+  button: HTMLButtonElement, specialButton: HTMLButtonElement, enabled: () => boolean, dodgeButton?: HTMLButtonElement, activeButtons?: readonly [HTMLButtonElement,HTMLButtonElement]) {
   let aim = 0
   let mouse: Vector | null = null
   let mouseId: number | null = null
@@ -11,6 +11,7 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
   let queued = false
   let specialQueued = false
   let dodgeQueued = false
+  let activeQueued = 0
   const stick = bindJoystick(pad, thumb, ({ x, y }) => {
     mouse = null
     aim = aimFromVector(x, y, aim)
@@ -30,6 +31,7 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
     queued = false
     specialQueued = false
     dodgeQueued = false
+    activeQueued = 0
     mouse = null
     stick.clear()
     if (capturedMouse !== null && canvas.hasPointerCapture(capturedMouse)) canvas.releasePointerCapture(capturedMouse)
@@ -60,14 +62,17 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
   button.addEventListener('click', event => { if (enabled() && event.detail === 0) queued = true }, options)
   specialButton.addEventListener('click', () => { if (enabled()) specialQueued = true }, options)
   dodgeButton?.addEventListener('click', () => { if (enabled()) dodgeQueued = true }, options)
+  activeButtons?.forEach((button, slot) => button.addEventListener('click', () => { if (enabled()) activeQueued |= 1 << slot }, options))
   window.addEventListener('keydown', event => {
     const dodgeKey = event.code === 'ShiftLeft' || event.code === 'ShiftRight'
-    if ((!dodgeKey && event.code !== 'Space') || !enabled() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    const activeKey = activeButtons && (event.code === 'KeyQ' ? 1 : event.code === 'KeyE' ? 2 : 0)
+    if ((!dodgeKey && !activeKey && event.code !== 'Space') || !enabled() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(
-      dodgeKey ? 'input, select, textarea, [role="textbox"]' : 'button, input, select, textarea, a, [role="button"]'))) return
+      dodgeKey || activeKey ? 'input, select, textarea, [role="textbox"]' : 'button, input, select, textarea, a, [role="button"]'))) return
     event.preventDefault()
     if (!event.repeat) {
       if (dodgeKey) dodgeQueued = true
+      else if (activeKey) activeQueued |= activeKey
       else specialQueued = true
     }
   }, options)
@@ -90,17 +95,19 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
 
   return {
     read(player: Vector, width: number, height: number) {
-      if (!enabled()) { clear(); return { aim, firing: false, special: false, dodge: false } }
+      if (!enabled()) { clear(); return { aim, firing: false, special: false, dodge: false, ...(activeButtons ? {active:0} : {}) } }
       const direction = stick.read()
       const aiming = direction !== null && Boolean(direction.x || direction.y)
       if (mouse && !aiming) aim = aimFromPointer(mouse, canvas.getBoundingClientRect(), player, width, height, aim)
       const firing = queued || mouseId !== null || buttonId !== null || aiming
       const special = specialQueued
       const dodge = dodgeQueued
+      const active = activeQueued
       queued = false
       specialQueued = false
       dodgeQueued = false
-      return { aim, firing, special, dodge }
+      activeQueued = 0
+      return { aim, firing, special, dodge, ...(activeButtons ? {active} : {}) }
     },
     clear,
     dispose() { listeners.abort(); clear(); stick.dispose() },

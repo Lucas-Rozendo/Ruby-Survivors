@@ -8,6 +8,8 @@ import { ClassPortrait } from '../components/ClassPortrait'
 import { getMap, mapIds } from '../game/maps'
 import type { MapId } from '../game/maps'
 import { specializations, specializationChoices, specializationLevel } from '../game/specializations'
+import { activeSkills, activeChoices } from '../game/activeSkills'
+import type { ActiveLoadout, ActiveId } from '../game/activeSkills'
 
 type Props = {
   player: string
@@ -21,9 +23,11 @@ type Props = {
   setClassId: (classId: ClassId) => void
   mapId: MapId
   setMapId: (id: MapId) => void
+  activeKit: ActiveLoadout
+  setActiveKit: (kit: ActiveLoadout) => void
 }
 
-export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId, activeKit, setActiveKit }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
   const onlineClass = isCompetitiveClassId(classId)
 
@@ -71,6 +75,20 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           </div>
         </fieldset>
         <button type="button" onClick={equipment}>Equipamentos</button>
+        <fieldset className="active-picker">
+          <legend>Habilidades da aventura</legend>
+          {([0,1] as const).map(slot => <label className="field" key={slot}>
+            {slot === 0 ? 'Q — habilidade 1' : 'E — habilidade 2'}
+            <select value={activeKit[slot]} onChange={event => {
+              const next = [...activeKit] as [ActiveId,ActiveId]
+              next[slot] = event.currentTarget.value as ActiveId
+              setActiveKit(next)
+            }}>
+              {activeChoices[classId].map(id => <option key={id} value={id} disabled={id === activeKit[1-slot]}>{activeSkills[id].name} ({activeSkills[id].cooldown}s)</option>)}
+            </select>
+            <small>{activeSkills[activeKit[slot]].description}</small>
+          </label>)}
+        </fieldset>
         <label className="field">
           Mapa da aventura
           <select className="map-select" value={mapId} onChange={event => setMapId(event.currentTarget.value as MapId)}>

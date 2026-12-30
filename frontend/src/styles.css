@@ -451,5 +451,13 @@ dialog { background: radial-gradient(ellipse at top, #351d2c, #18111d 72%); box-
 
 .map-select { width: 100%; min-width: 0; padding: .6rem; border: 1px solid var(--line); border-radius: .45rem; background: #181722; color: #f8e9dc; font: 400 1rem system-ui, sans-serif; letter-spacing: normal; text-transform: none; }
 .map-description { color: var(--muted); font-size: .85rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
+.active-picker { display: grid; gap: .6rem; border: 1px solid var(--line); padding: .65rem; min-width: 0; }
+.active-picker select { width: 100%; padding: .45rem; background: #181722; color: #f8e9dc; border: 1px solid var(--line); border-radius: .3rem; }
+.active-bar:not([hidden]) { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .25rem; margin: .35rem 0; }
+.active-bar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: .35rem .1rem; min-width: 0; min-height: 56px; font-size: .7rem; letter-spacing: normal; touch-action: none; }
+.active-bar strong { overflow-wrap: anywhere; text-align: center; font-size: .72rem; }
+.active-bar small { color: #e6c798; text-align: center; font-variant-numeric: tabular-nums; }
+.active-bar meter { width: 85%; height: .35rem; }
+.active-bar .active-recharging { border-color: #5c4b5e; background: #211d29; }
 .match-map { display: block; font-size: .65em; color: var(--muted); font-weight: 400; }
 .exploration-hint { grid-column: 1 / -1; margin: 0; color: #ffd489; }

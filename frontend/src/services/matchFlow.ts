@@ -8,8 +8,10 @@ import type { Session } from '../game/session'
 import { openMatch, finalize } from './matches'
 import { playerToken, savePendingResult } from './storage'
 import { readPlayerSave, recordMatch } from './playerSave'
+import { defaultActives, validActiveLoadout } from '../game/activeSkills'
+import type { ActiveLoadout } from '../game/activeSkills'
 
-export async function beginSession(mode: Session['mode'], player: string, classId: ClassId, mapId: MapId = 'classic'): Promise<Session> {
+export async function beginSession(mode: Session['mode'], player: string, classId: ClassId, mapId: MapId = 'classic', activeLoadout?:ActiveLoadout): Promise<Session> {
   if (!isMapId(mapId)) throw Error('Mapa inválido.')
   if (mode === 'adventure') {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
@@ -17,8 +19,11 @@ export async function beginSession(mode: Session['mode'], player: string, classI
       byte => byte.toString(16).padStart(2, '0')).join('')
     const equipment = Object.freeze({ ...readPlayerSave().data.equipment[classId] })
     const game = gameSetup(seed, classId)
+    const chosen = activeLoadout ?? defaultActives(classId)
+    if (!validActiveLoadout(classId,chosen)) throw Error('Habilidades incompatíveis.')
+    const kit = Object.freeze([...chosen]) as ActiveLoadout
     if (mapId !== 'classic') game.replay.mapId = mapId
-    return { mode, localId, game: { ...game, equipment, ...(mapId !== 'classic' ? { mapId } : {}) } }
+    return { mode, localId, game: { ...game, equipment, activeLoadout:kit, ...(mapId !== 'classic' ? { mapId } : {}) } }
   }
   if (mapId !== 'classic') throw Error('Este mapa está disponível somente na aventura.')
   if (!isCompetitiveClassId(classId)) throw Error('Esta classe está disponível somente na aventura.')

@@ -40,6 +40,8 @@ import { secure } from './equipmentLoot'
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
 export { matchStatus } from './matchStatus'
+import { activeSkills, createActives } from './activeSkills'
+import type { ActiveLoadout } from './activeSkills'
 
 type Shot = Vector & {
   vx: number; vy: number; life: number; remaining: number; damage: number
@@ -57,11 +59,13 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout) {
   if ((classId === 'archer' || classId === 'necromancer') && !specializationsEnabled) throw Error('class requires adventure mode')
+  if (activeLoadout && !specializationsEnabled) throw Error('Active skills require adventure mode')
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
+    actives: createActives(classId, activeLoadout),
     necromancy: classId === 'necromancer' ? createNecromancy() : undefined,
     specializationsEnabled,
     specialization: null as SpecializationId | null,
@@ -171,7 +175,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
 }
 
 function strikeArea(combat: Progress, player: Vector, survival: Survival, radius: number, power: number,
-  angle?: number, arc = 0, charge = angle !== undefined) {
+  angle?: number, arc = 0, charge = angle !== undefined, element?: Element) {
   const { enemies } = survival
   const ux = angle === undefined ? 0 : Math.cos(angle)
   const uy = angle === undefined ? 0 : Math.sin(angle)
@@ -181,13 +185,13 @@ function strikeArea(combat: Progress, player: Vector, survival: Survival, radius
     const dy = enemies[index].y - player.y
     const distance = dx * dx + dy * dy
     if (distance > radius * radius || (angle !== undefined && dx * ux + dy * uy < Math.sqrt(distance) * threshold)) continue
-    if (angle !== undefined && survival.map.obstacles.length && wallFraction(survival.map,player,enemies[index])<1) continue
-    hit(combat, survival, index, power, charge, charge ? 'manual' : 'fire')
+    if ((angle !== undefined || element) && survival.map.obstacles.length && wallFraction(survival.map,player,enemies[index])<1) continue
+    hit(combat, survival, index, power, charge, element ?? (charge ? 'manual' : 'fire'))
   }
 }
 
 function strikeLine(combat: Progress, player: Vector, survival: Survival, range: number,
-  width: number, power: number, angle: number) {
+  width: number, power: number, angle: number, element?: Element) {
   const ux = Math.cos(angle), uy = Math.sin(angle)
   const { enemies } = survival
   for (let index = enemies.length - 1; index >= 0; index--) {
@@ -196,8 +200,36 @@ function strikeLine(combat: Progress, player: Vector, survival: Survival, range:
     const along = x * ux + y * uy
     if (along < 0 || along > range || Math.abs(x * uy - y * ux) > width + enemiesConfig[enemy.kind].radius) continue
     if (survival.map.obstacles.length && wallFraction(survival.map,player,enemy)<1) continue
-    hit(combat, survival, index, power)
+    hit(combat, survival, index, power, !element, element ?? 'manual')
   }
+}
+
+// Active casts share the existing hit pipeline, geometry, element reactions and effect budget.
+export function castActive(combat: Progress, survival: Survival, player: Vector, slot: 0 | 1, aim: number) {
+  const state = combat.actives
+  if (!state || survival.ended || survival.dodge.active || combat.offers.length || survival.elapsed + 1e-8 < state.readyAt[slot]) return false
+  const id = state.slots[slot], skill = activeSkills[id], angle = aimAngle(aim)
+  const rank = id === 'runicShard' || id === 'ashSeal' ? combat.skillRanks[id] : 0
+  const power = equippedStats(combat).damage * skill.power * (1 + rank * .12)
+  const end = { x: player.x + Math.cos(angle) * skill.range, y: player.y + Math.sin(angle) * skill.range }
+  if (skill.shape === 'line') {
+    const range = skill.range * wallFraction(survival.map, player, end)
+    if (range < 8) return false
+    strikeLine(combat, player, survival, range, skill.width, power, angle, skill.element)
+    effect(combat, player, 'runicShard', .28, { radius: range, angle, activeElement:skill.element })
+  } else if (skill.shape === 'arc') {
+    const arc = skill.width * Math.PI / 180
+    strikeArea(combat, player, survival, skill.range, power, angle, arc, false, skill.element)
+    effect(combat, player, 'slash', .32, { radius: skill.range, angle, arc })
+  } else {
+    const fraction = wallFraction(survival.map,player,end)
+    const center = moveBody(survival.map, player, {x:player.x+(end.x-player.x)*fraction,y:player.y+(end.y-player.y)*fraction},0)
+    if (skill.range > 0 && Math.hypot(center.x-player.x,center.y-player.y) < 8) return false
+    strikeArea(combat, center, survival, skill.width, power, undefined, 0, false, skill.element)
+    effect(combat, center, skill.element === 'fire' ? 'ashSeal' : 'physical', .35, { radius: skill.width })
+  }
+  state.readyAt[slot] = survival.elapsed + skill.cooldown
+  return true
 }
 
 function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vector) {

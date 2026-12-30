@@ -78,6 +78,14 @@ try {
   assert.deepEqual(controls.readMovement(), { x: 0, y: 0 })
   assert.equal(controls.readAttack().firing, false)
   controls.dispose()
+  const qButton=element(), eButton=element()
+  const activeControls=bindControls({canvas,pad:element(),thumb:element(),aimPad:element(),aimThumb:element(),
+    attackButton:element(),specialButton:element(),dodgeButton:element(),activeButtons:[qButton,eButton]},()=>enabled)
+  send(window,'keydown',{code:'KeyQ',repeat:false});send(eButton,'click')
+  assert.equal(activeControls.readAttack().active,3);assert.equal(activeControls.readAttack().active,0)
+  send(window,'keydown',{code:'KeyE',repeat:true});assert.equal(activeControls.readAttack().active,0)
+  send(window,'keydown',{code:'KeyE',repeat:false});activeControls.clear();assert.equal(activeControls.readAttack().active,0)
+  activeControls.dispose()
 
   const { startArena } = await load('arenaEngine')
   const events = []

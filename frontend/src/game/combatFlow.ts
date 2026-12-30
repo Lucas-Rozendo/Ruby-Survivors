@@ -6,7 +6,8 @@ export const bufferTicks = 6
 type Intent = { until: number; aim: number }
 export function createFlow() {
   return { velocity: { x: 0, y: 0 }, held: false, attack: undefined as Intent | undefined,
-    special: undefined as Intent | undefined, dodge: undefined as Intent | undefined }
+    special: undefined as Intent | undefined, dodge: undefined as Intent | undefined,
+    active: [undefined, undefined] as [Intent | undefined, Intent | undefined] }
 }
 export type CombatFlow = ReturnType<typeof createFlow>
 export function clearFlow(flow: CombatFlow) { Object.assign(flow, createFlow()) }
@@ -43,12 +44,16 @@ export function attackMotion(combat: Progress, elapsed: number, windup: number) 
   return { movement, dodgeAllowed: !locked, preparing }
 }
 
-export function queueFlow(flow: CombatFlow, tick: number, aim: number, firing: boolean, special: boolean, dodge: boolean) {
+export function queueFlow(flow: CombatFlow, tick: number, aim: number, firing: boolean, special: boolean, dodge: boolean, active = 0) {
   for (const key of ['attack', 'special', 'dodge'] as const)
     if (flow[key] && flow[key]!.until < tick) flow[key] = undefined
   const intent = () => ({ until: tick + bufferTicks - 1, aim })
   if (firing && !flow.held) flow.attack = intent()
   if (special) flow.special = intent()
   if (dodge) flow.dodge = intent()
+  for (const slot of [0, 1] as const) {
+    if (flow.active[slot] && flow.active[slot]!.until < tick) flow.active[slot] = undefined
+    if (active & (1 << slot)) flow.active[slot] = intent()
+  }
   flow.held = firing
 }

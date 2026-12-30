@@ -3,7 +3,7 @@ import { buffActive, movementSpeed } from './rareDrops'
 import { move } from './movement'
 import type { Vector } from './movement'
 import { createSurvival, elapsedSeconds, updateSurvival } from './survival'
-import { createCombat, updateCombat, equippedStats } from './combat'
+import { createCombat, updateCombat, equippedStats, castActive } from './combat'
 import { chooseUpgrade } from './progression'
 import type { Choice } from './progression'
 import { classes, isClassId, specialCost } from './classes'
@@ -22,17 +22,20 @@ import { updateForestEvents } from './forestExploration'
 import { updateMineEvents } from './mineExploration'
 import { updateCatacombEvents } from './catacombExploration'
 import { attackMotion, clearFlow, createFlow, queueFlow, responsiveMotion } from './combatFlow'
+import { validActiveLoadout } from './activeSkills'
+import type { ActiveLoadout } from './activeSkills'
 
-type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1, reset?: 1]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1 }
+type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1, reset?: 0 | 1, active?: number]
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout }
 const dt = 1 / rules.hz
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout) {
   if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
   const map = getMap(mapId)
-  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled)
+  if (activeLoadout && !flowEnabled) throw Error('Active skills require combat flow')
+  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout)
   const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced,specializationsEnabled&&regionalBoss&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs'))
   survival.damageReduction = combat.equipment.bonuses.armor
   return { tick: 0, survival, combat,
@@ -40,12 +43,12 @@ export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: R
 }
 export type Match = ReturnType<typeof createMatch>
 const movementAgility = ({ survival }: Match) => buffActive(survival.buffs.agility, survival.elapsed + dt)
-export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false, dodge = false, reset = false) {
+export function advance(m: Match, input: Vector, aim = 0, firing = false, special = false, dodge = false, reset = false, active = 0) {
   m.tick++
   const flow = m.flow
   if (flow && reset) clearFlow(flow)
   const motion = flow ? attackMotion(m.combat, m.survival.elapsed, m.combat.swing ? equippedStats(m.combat).windup : 0) : undefined
-  if (flow) queueFlow(flow, m.tick, aim, firing, special, dodge)
+  if (flow) queueFlow(flow, m.tick, aim, firing, special, dodge, m.combat.actives ? active : 0)
   const gear = m.combat.equipment.bonuses
   const spec = specializationModifiers(m.combat.specialization)
   const oldUses = m.survival.dodge.uses
@@ -73,8 +76,18 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
     && m.combat.specialCharge === specialCost && !m.combat.whirlwind
     && m.survival.elapsed >= m.combat.lastSpecialAt + classes[m.combat.classId].specialLock : special
   const bufferedAim = flow && !dodging ? ((useSpecial ? flow.special?.aim : undefined) ?? (!firing ? flow.attack?.aim : undefined) ?? aim) : aim
+  let activeCast = false
+  if (flow && !dodging && !useSpecial && !motion?.preparing && motion?.dodgeAllowed
+    && m.survival.elapsed >= m.combat.lastSpecialAt + classes[m.combat.classId].specialLock) {
+    for (const slot of [0, 1] as const) {
+      const intent = flow.active[slot]
+      if (intent && castActive(m.combat, m.survival, m.position, slot, intent.aim)) {
+        flow.active[slot] = undefined; activeCast = true; break
+      }
+    }
+  }
   updateCombat(m.combat, m.survival, m.position, dt, bufferedAim,
-    flow ? !dodging && !useSpecial && Boolean(firing || flow.attack) : firing, useSpecial)
+    flow ? !dodging && !useSpecial && !activeCast && Boolean(firing || flow.attack) : firing, useSpecial)
   if (flow) {
     if (m.combat.specialUses !== oldSpecial) flow.special = undefined
     if ((m.combat.swing && m.combat.swing !== oldSwing) || (!oldSwing && m.combat.lastCast !== oldCast)) flow.attack = undefined
@@ -89,14 +102,15 @@ export function choose(m: Match, id: Choice) {
   return chooseUpgrade(m.combat, m.survival, m.position, id)
 }
 
-export function recordCommand(replay: Replay, tick: number, input: Vector, attack: { aim: number; firing: boolean; special: boolean; dodge?: boolean; reset?: boolean }) {
+export function recordCommand(replay: Replay, tick: number, input: Vector, attack: { aim: number; firing: boolean; special: boolean; dodge?: boolean; reset?: boolean; active?:number }) {
   const { aim } = attack
   const firing = attack.firing ? 1 : 0
   const last = replay.commands.at(-1)
   if (input.x !== (last?.[1] ?? 0) || input.y !== (last?.[2] ?? 0)
-    || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special || attack.dodge || (replay.flowVersion && attack.reset)) {
+    || aim !== (last?.[3] ?? 0) || firing !== (last?.[4] ?? 0) || attack.special || attack.dodge || (replay.flowVersion && attack.reset) || (replay.activeVersion && attack.active)) {
     const command: Command = [tick, input.x, input.y, aim, firing, attack.special ? 1 : 0]
-    if (replay.flowVersion && attack.reset) command.push(attack.dodge ? 1 : 0, 1)
+    if (replay.activeVersion && attack.active) command.push(attack.dodge ? 1 : 0, attack.reset ? 1 : 0, attack.active)
+    else if (replay.flowVersion && attack.reset) command.push(attack.dodge ? 1 : 0, 1)
     else if (attack.dodge) command.push(1)
     replay.commands.push(command)
   }
@@ -109,16 +123,20 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   if(replay.tacticsVersion!==undefined&&(replay.tacticsVersion!==1||!specializationsEnabled))throw Error('Invalid tactics version')
   if(replay.golemVersion!==undefined&&(replay.golemVersion!==1||!specializationsEnabled))throw Error('Invalid golem version')
   if(replay.flowVersion!==undefined&&(replay.flowVersion!==1||!specializationsEnabled))throw Error('Invalid flow version')
+  if (replay.activeVersion !== undefined || replay.activeLoadout !== undefined) {
+    if (replay.activeVersion !== 1 || replay.flowVersion !== 1 || !specializationsEnabled || !validActiveLoadout(classId,replay.activeLoadout)) throw Error('Invalid active version/loadout')
+  }
   if(replay.regionalBossVersion!==undefined&&(replay.regionalBossVersion!==1||!specializationsEnabled||!['condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'].includes(replay.mapId??mapId??'classic')))throw Error('Invalid regional boss version')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1)
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {
     if (m.survival.ended) throw Error('ticks after end')
     const cmd = replay.commands[ci]
-    let special = false, dodge = false, reset = false
+    let special = false, dodge = false, reset = false, active = 0
     if (cmd && cmd[0] === m.tick + 1) {
-      if ((cmd.length !== 6 && cmd.length !== 7 && !(replay.flowVersion === 1 && cmd.length === 8 && cmd[7] === 1)) || ![cmd[1], cmd[2]].every(value => Number.isInteger(value) && Math.abs(value) <= 1)
+      if ((cmd.length !== 6 && cmd.length !== 7 && !(replay.flowVersion === 1 && cmd.length === 8 && cmd[7] === 1)
+        && !(replay.activeVersion === 1 && cmd.length === 9 && (cmd[7] === 0 || cmd[7] === 1) && Number.isInteger(cmd[8]) && cmd[8]! >= 1 && cmd[8]! <= 3)) || ![cmd[1], cmd[2]].every(value => Number.isInteger(value) && Math.abs(value) <= 1)
         || !Number.isInteger(cmd[3]) || cmd[3] < 0 || cmd[3] >= rules.combat.aimSteps
         || (cmd[4] !== 0 && cmd[4] !== 1) || (cmd[5] !== 0 && cmd[5] !== 1)
         || (cmd.length >= 7 && cmd[6] !== 0 && cmd[6] !== 1)) throw Error('invalid command')
@@ -128,6 +146,7 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
       special = cmd[5] === 1
       dodge = cmd[6] === 1
       reset = cmd[7] === 1
+      active = cmd[8] ?? 0
       ci++
     }
     if (agilityTransitions) {
@@ -137,7 +156,7 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
         agile = active
       }
     }
-    advance(m, input, aim, firing, special, dodge, reset)
+    advance(m, input, aim, firing, special, dodge, reset, active)
     while (m.combat.offers.length) {
       const pick = replay.choices[ui++]
       if (!pick || pick[0] !== m.tick || !choose(m, pick[1])) throw Error('invalid choice')

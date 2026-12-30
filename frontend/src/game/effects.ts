@@ -13,6 +13,7 @@ export type Effect = Vector & {
   tharok?:true
   varkh?:true
   malachar?:true
+  activeElement?: 'ice' | 'fire' | 'physical'
 }
 
 export function effect(combat: { effects: Effect[] }, position: Vector, kind: Effect['kind'], duration: number,

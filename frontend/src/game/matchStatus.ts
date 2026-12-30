@@ -1,3 +1,4 @@
+import { classes } from './classes'
 import type { ClassId } from './classes'
 import rules from './rules.json'
 import { equippedStats, effectiveCriticalChance } from './combat'
@@ -26,6 +27,8 @@ import { executionerOpen, executionerRules } from './executioner'
 import { tharokOpen, tharokRules } from './tharok'
 import { varkhOpen, varkhRules } from './varkh'
 import { malacharOpen, malacharRules } from './malachar'
+import { activeRemaining } from './activeSkills'
+import type { ActiveId } from './activeSkills'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -39,6 +42,9 @@ export type MatchStatus = SurvivalStatus & {
   buffs: BuffTimers
   specialCharge: number
   dodgeCooldown: number
+  activeSlots?: { id: ActiveId; cooldown: number }[]
+  primaryCooldown?: number
+  specialCooldown?: number
   boss: { name: string; health: number; maxHealth: number; phase?:number; vulnerable?:boolean; executioner?:true; tharok?:true; varkh?:true; malachar?:true; warded?:boolean; channeling?:boolean } | null
   choiceSeconds: number
   equipment?: Readonly<EquipmentLoadout>
@@ -72,6 +78,8 @@ export function matchStatus(combat: Progress, survival: Survival,
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
     dodgeCooldown: dodgeCooldown(survival),
+    ...(combat.actives ? {activeSlots: combat.actives.slots.map((id,i) => ({id,cooldown:activeRemaining(combat.actives!,i as 0|1,survival.elapsed)})),
+      primaryCooldown: roundedCooldown(combat.cooldown), specialCooldown: roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)} : {}),
     buffs: {
       fury: buffSeconds(survival.buffs.fury, survival.elapsed),
       agility: buffSeconds(survival.buffs.agility, survival.elapsed),
@@ -111,6 +119,8 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.health !== survival.health || reported.seconds !== elapsedSeconds(survival)
     || reported.specialCharge !== combat.specialCharge
     || reported.dodgeCooldown !== dodgeCooldown(survival)
+    || (combat.actives !== undefined && combat.actives.slots.some((id,i) => reported.activeSlots?.[i]?.id !== id || reported.activeSlots?.[i]?.cooldown !== activeRemaining(combat.actives!,i as 0|1,survival.elapsed)))
+    || (combat.actives !== undefined && (reported.primaryCooldown !== roundedCooldown(combat.cooldown) || reported.specialCooldown !== roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)))
     || reported.lootCount !== combat.equipmentLoot?.count
     || (survival.exploration !== undefined && reported.explorationHint !== explorationHint(survival.exploration))
     || (survival.forest !== undefined && reported.explorationHint !== forestHint(survival.forest,survival.elapsed))
@@ -132,3 +142,4 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
 function dodgeCooldown(survival: Survival) {
   return Math.ceil(survival.dodge.cooldown * 10 / rules.hz) / 10
 }
+function roundedCooldown(remaining:number) { return Math.max(0,Math.ceil((remaining-1e-8)*10)/10) }

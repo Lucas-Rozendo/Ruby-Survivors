@@ -20,7 +20,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId)
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId, false,false,false,mode === 'adventure',game.activeLoadout)
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
@@ -107,7 +107,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         manualPause={pauseMenu !== null}
         weapon={status.weapon} upgradeRanks={status.upgradeRanks} specialization={status.specialization}
         choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost}
-        dodgeCooldown={status.dodgeCooldown} />
+        dodgeCooldown={status.dodgeCooldown} activeSlots={status.activeSlots} primaryCooldown={status.primaryCooldown} specialCooldown={status.specialCooldown} />
       <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
         onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>
         {pauseMenu === 'exit' ? <>

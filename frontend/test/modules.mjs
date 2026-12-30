@@ -66,6 +66,12 @@ try {
   const { specializationChoices, specializations, specializationLevel } = await load('game/specializations')
   const { offerLevel, xpForLevel } = await load('game/progression')
   const { GameArena } = await vite.ssrLoadModule('/src/components/GameArena.tsx')
+  const { defaultActives } = await load('game/activeSkills')
+  const kit=defaultActives('mage')
+  const activeMatch=createMatch(12,'mage',undefined,true,true,'classic',false,false,false,true,kit)
+  const activeStatus=matchStatus(activeMatch.combat,activeMatch.survival)
+  const activeBar=renderToStaticMarkup(createElement(GameArena,{game:{seed:12,classId:'mage',activeLoadout:kit,replay:{ticks:0,commands:[],choices:[]}},player:'',onStatus:()=>{},...activeStatus,specialReady:false,manualPause:false,adventureLoot:true}))
+  assert(activeBar.includes('Barra de habilidades')&&activeBar.includes('Estilhaço Rúnico')&&activeBar.includes('Selo de Cinzas')&&activeBar.includes('Recarga'))
   for (const [classId, ids] of Object.entries(specializationChoices)) {
     const adventure = createMatch(161, classId, undefined, true, true)
     const { combat, survival } = adventure
@@ -121,6 +127,10 @@ try {
   await assert.rejects(beginSession('competitive', 'Arqueiro', 'archer'), /somente na aventura/)
   const archerAdventure = await beginSession('adventure', '', 'archer')
   assert.equal(archerAdventure.game.classId, 'archer')
+  assert.deepEqual(archerAdventure.game.activeLoadout,defaultActives('archer'))
+  const custom=await beginSession('adventure','','mage','classic',['rubyLance','ashSeal'])
+  assert.deepEqual(custom.game.activeLoadout,['rubyLance','ashSeal']);assert(Object.isFrozen(custom.game.activeLoadout))
+  await assert.rejects(beginSession('adventure','','mage','classic',['ironSweep','ashSeal']),/incompatíveis/)
   assert.equal(archerAdventure.game.equipment.weapon, null)
   await assert.rejects(beginSession('competitive', 'Necromante', 'necromancer'), /somente na aventura/)
   const necromancerAdventure = await beginSession('adventure', '', 'necromancer')

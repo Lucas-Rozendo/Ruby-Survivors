@@ -507,7 +507,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         if (fx.kind === 'runicShard') {
           const dx = Math.cos(fx.angle ?? 0), dy = Math.sin(fx.angle ?? 0)
           const tx = px + dx * fx.radius, ty = py + dy * fx.radius
-          ctx.strokeStyle = '#bd85ff'
+          ctx.strokeStyle = fx.activeElement === 'ice' ? '#94daef' : fx.activeElement === 'physical' ? '#f4ae89' : '#bd85ff'
           ctx.lineWidth = 2
           ctx.beginPath()
           ctx.moveTo(px, py - 10)

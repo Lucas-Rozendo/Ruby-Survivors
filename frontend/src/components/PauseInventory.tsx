@@ -13,6 +13,7 @@ import { formatTime } from '../formatTime'
 import { automaticStats, relicHealthBonus, relicSlot, secondarySlots, skillRank, skills, specialDamageScale } from '../game/skills'
 import { equipmentItem, equipmentSlots, itemDetails, rarities, slotNames } from '../game/equipment'
 import { EquipmentIcon } from './EquipmentIcon'
+import { activeSkills } from '../game/activeSkills'
 import { EquipmentRewards } from './EquipmentRewards'
 import { specializations, specializationModifiers, specializationLevel } from '../game/specializations'
 import { necromancerCombat } from '../game/necromancerRules'
@@ -50,7 +51,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
   const acquired = (Object.entries(status.acquired) as [keyof Acquired, number][]).filter(([id]) => id !== 'orbit')
   const { classId, weapon, buffs } = status
   const spec = status.specialization ? specializations[status.specialization] : undefined
-  const build = { ranks: status.upgradeRanks, skillRanks: status.skillRanks }
+  const build = { ranks: status.upgradeRanks, skillRanks: status.skillRanks, actives:status.activeSlots ? {slots:status.activeSlots.map(slot => slot.id)} : undefined }
   const secondary = secondarySlots(build)
   const relic = relicSlot(build)
   const specialRank = status.skillRanks.specialAttunement + 1
@@ -89,6 +90,10 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     </p>}
     {status.summonCount !== undefined && <p>O cetro ergue criaturas ao acertar (intervalo de {fmt(necromancerCombat.summonCooldown)} s). Elas duram {necromancerCombat.lifetime} s e retardam inimigos comuns. O especial renova as invocações e direciona o ataque por {necromancerCombat.commandSeconds} s.</p>}
     <ul className="pause-items skill-slots">
+      {status.activeSlots?.map((slot,index) => <li key={slot.id}><UpgradeIcon id={activeSkills[slot.id].icon}/><div>
+        <small>Ativa {index+1} · {index===0?'Q':'E'}</small><strong>{activeSkills[slot.id].name}</strong>
+        <small>{activeSkills[slot.id].description} · {activeSkills[slot.id].cooldown}s de recarga</small>
+      </div></li>)}
       {Array.from({ length: rules.skillSlots.secondary }, (_, index) => {
         const id = secondary[index]
         const rank = id ? skillRank(build, id) : 0
