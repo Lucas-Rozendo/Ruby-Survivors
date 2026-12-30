@@ -1,5 +1,107 @@
 # Ruby Survivors
 
+**Game Design Document — revisão de combate (Marco 18.4) — branch commercial-recovered**
+
+## Direção vigente: Survival Action RPG
+
+Fantasia sombria, combate manual direcional, hordas, exploração e confrontos de habilidade. A Aventura oferece evolução contínua do personagem e escolhas de build antes da expedição, mantendo decisões temporárias durante ela. O competitivo clássico permanece independente. O jogador deve vencer pela leitura de ameaças, posicionamento, domínio de recargas e sequência de golpes, não apenas por atributos ou ataques automáticos.
+
+As definições deste bloco substituem as propostas conflitantes das seções históricas abaixo. **Base existente:** estado ao concluir o Marco 18.3. **Design proposto:** novos comportamentos para aprovação e implementação em marcos posteriores. Valores numéricos novos são alvos iniciais de protótipo, não parâmetros já balanceados.
+
+### A. Progressão permanente por personagem
+
+- Inicialmente um personagem por classe (Mago, Cavaleiro, Arqueiro e Necromante), cada qual com nível, XP permanente, pontos de talento, árvore e habilidades equipadas independentes. Mochila compartilhada e sete espaços de equipamento por classe, como hoje. Não exigir conta online: persistir no save local existente; conta e sincronização ficam para etapa própria.
+- Ao terminar uma aventura, registrar XP permanente obtido de combate, exploração, eventos e chefes. Derrotas preservam XP e espólios elegíveis; vitória e objetivos opcionais premiam desempenho. Abandono não concede progresso. Repetir o recibo não duplica XP ou recompensas; não conceder XP permanente por servos invocados, efeitos repetidos ou partidas competitivas.
+- Alvo inicial: níveis 1–30, um ponto por nível ganho. A curva deve privilegiar desbloqueios, novas opções de build e domínio de habilidades, sem escalada exponencial de dano/vida. A experiência de nível 1 deve permitir vencer pela habilidade. Marcos 10/20/30 passam a desbloquear evoluções de arma permanentes na Aventura, reutilizando as opções existentes, em vez de retomá-las a cada partida. A arma básica e o especial de classe começam disponíveis.
+- Preparação fora da arena: escolher mapa, equipamento, talentos e habilidades. Trocar configuração e redistribuir talentos sem custo durante a fase de protótipo, exclusivamente entre partidas. O carregamento é validado e congelado na entrada; o nível permanente nunca regride ao morrer.
+
+### B. Progressão temporária durante a partida
+
+Separar a experiência permanente do **ímpeto da expedição**, uma medida temporária de avanço. A coleta de cristais, eventos de exploração e decisões em pausa continuam úteis, mas não determinam a classe nem o acesso ao kit básico.
+
+- Em uma expedição padrão de oito minutos, alvo de 3–5 ofertas temporárias, com intervalo mínimo de 60 s entre ofertas. A curva de ímpeto e o teto de ofertas devem permitir poucas escolhas relevantes, sem depender de abrir cartas a cada poucos segundos. O limiar pode ser alcançado antes de uma janela elegível; a oferta fica pendente sem descartar progresso. Pausar somente ao apresentar a escolha, como no fluxo atual.
+- Oferecer até três opções compatíveis com a build: bônus limitados, ampliação de uma habilidade equipada ou vantagem situacional de exploração. Não desbloquear novamente a especialização, trocar a arma permanente ou preencher permanentemente a árvore. Recuperação, buffs raros, altares, baús e relíquias regionais mantêm seus papéis. Buffs, ranks temporários, ímpeto e recargas desaparecem ao encerrar a expedição; equipamentos obtidos e XP permanente elegível são persistidos.
+- Manter a progressão por nível, cartas, especialização da Aventura legada e evoluções no sistema legado sem alterar seus replays. As novas ofertas pertencem à nova versão da Aventura; o competitivo mantém precisamente as regras clássicas vigentes, sem especializações permanentes nem seus bônus.
+
+### C. Árvore de habilidades e especializações combináveis
+
+Uma árvore por classe com tronco comum (domínio da arma, sobrevivência, utilidade) e três ramos inspirados nas especializações já implementadas. Os nós têm IDs estáveis, pré-requisitos explícitos e custo em pontos; ativos desbloqueados entram no pool equipável. Bônus derivados usam o mesmo caminho de cálculo de atributos e limites. Evitar que um nó obrigatório seja sempre a melhor opção.
+
+| Classe | Ramos reaproveitados | Exemplo de combinação |
+| --- | --- | --- |
+| Ruby Mage | Piroclasta / Tecelão de Geada / Lapidário Arcano | Fogo para detonar marcas + controle de gelo para abrir espaço. |
+| Crimson Knight | Guardião da Vigília / Quebra-Muralhas / Passo Carmesim | Golpes pesados + mobilidade para entrar e sair da horda. |
+| Verdant Archer | Olho de Âmbar / Fende-Véu / Batedor do Ocaso | Perfuração + mobilidade para alinhar alvos. |
+| Necromante | Guardião do Ossório / Ceifador de Almas / Carcereiro do Véu | Invocações + controle para preparar alvos. |
+
+Proposta: no nível permanente 5, liberar o primeiro núcleo de especialização; no 15, permitir investir nos nós de um segundo ramo da mesma classe. Escolher um núcleo principal por build, responsável pela variante do especial; o ramo secundário fornece talentos compatíveis, não um segundo núcleo completo. Não somar integralmente os pacotes atuais nem duplicar efeitos exclusivos. Talentos de ramos diferentes devem ter custos de oportunidade, limites e incompatibilidades claras; nenhum cruzamento entre classes nesta revisão. Os demais pontos refinam o tronco ou os dois ramos selecionados.
+
+### D. Habilidades ativas equipáveis e recargas
+
+Kit proposto: ataque primário manual, esquiva universal, dois espaços de habilidade ativa escolhidos fora da partida, e especial de classe existente por energia. O primeiro espaço básico fica disponível desde o início; o segundo é liberado cedo na árvore. A arma e o especial não ocupam os dois espaços. Não adicionar um segundo sistema geral de recurso: habilidades usam recarga; especial conserva energia e suas regras de geração/consumo.
+
+| Habilidade (exemplos de design, não novas implementações) | Função | Recarga inicial |
+| --- | --- | --- |
+| Estilhaço Rúnico | Disparo de gelo direcionado, detona marcas e abre rota | 5 s |
+| Selo de Cinzas | Pulso de fogo na posição visada, com alcance limitado, detona marcas | 8 s |
+| Técnica de impacto | Golpe físico direcional derivado da arma, interrompe inimigos elegíveis | 10 s |
+
+Reutilizar as geometrias, efeitos, parâmetros, catálogo, slots e temporizadores existentes: adaptar o acionamento dos Estilhaço e Selo, não criar cópias das habilidades. Crystal Orbit pode permanecer como talento passivo opcional, sem ocupar um ativo. Uma habilidade convertida não pode disparar automaticamente e manualmente ao mesmo tempo. Os demais efeitos automáticos do kit de classe (como sentinelas do Necromante) mantêm sua identidade e limites. Não exigir que toda classe tenha acesso a todo exemplo.
+
+Desktop: WASD/setas, mouse esquerdo para arma, Q/E para ativos, Espaço para especial, Shift para esquiva; toque utiliza mira e botões equivalentes. Recargas em ticks a 60 Hz, começam no comprometimento real do golpe e congelam durante pausa/escolhas; comando rejeitado por alvo inválido, bloqueio ou recarga não gasta recurso. Comando aceito não pode ser duplicado por repetição de tecla. HUD mostra ícone, tecla, recarga restante e energia do especial; estados indisponíveis não dependem apenas de cor. Respeitar limites de duração, alcance, projéteis e invocações do motor.
+
+### E. Combos e identidade elemental
+
+**Ressonância Rubi já existe e será o núcleo dos combos:** acerto manual aplica/renova marca no inimigo, uma habilidade elemental compatível a consome. Preservar os limites de marca (150 ticks), recargas de reação (24 ticks por elemento), ordem determinística e fluxo único de impacto. Não implementar a antiga proposta A/B de linhas como um segundo sistema de marcas.
+
+| Sequência | Resultado e decisão |
+| --- | --- |
+| Arma → marca → Selo de Cinzas | Explosões em cadeia, úteis contra aglomerações; esperar o momento com maior densidade. |
+| Arma → marca → Estilhaço Rúnico | Estilhaçamento radial; escolher alvos para controlar o entorno. |
+| Arma → marca → impacto físico/órbita | Onda e afastamento de comuns, abrindo uma saída. |
+| Esquiva de ataque anunciado → janela de exposição → golpe/ativo | Contra-atacar chefes; explorar vulnerabilidade e reservar o especial. |
+
+Os três primeiros reaproveitam reações de fogo, gelo e física existentes; eventual técnica ativa física deve usar essa mesma resolução. A esquiva não aplica marca por padrão, exceto efeitos de equipamento já previstos. Reações não reaplicam marcas, não recarregam a si mesmas nem criam cadeias infinitas; uma marca é consumida uma vez. Elites e chefes mantêm resistências a controle, cobertura e vulnerabilidades. Elementos devem mudar a situação tática, não ser apenas multiplicadores. A interface indica elemento, marca, reação e recarga por forma e cor.
+
+### F. Movimentação e sensação de combate
+
+- **Resposta:** movimento normal aceita mudanças de direção no próximo tick, com normalização diagonal e controle analógico preservados. Mira independente do deslocamento; evitar inércia que atrase esquivas. Integrar interpolação visual e transições entre repouso, corrida, ataque e recuperação sem mover a hitbox fora da simulação.
+- **Comprometimento:** preparação, impacto e recuperação explícitos por arma. Armas leves privilegiam deslocamento; pesadas exigem compromisso maior. Permitir cancelar preparação antes do impacto com esquiva quando houver recarga, sem dano ou recarga do golpe cancelado; após impacto, liberar cancelamento apenas em janela de recuperação definida por arma, sem reiniciar cadência. Durante a esquiva, impedir início simultâneo de ativo/ataque no novo modo; um comando ofensivo voluntário pode ficar em buffer por até 6 ticks (100 ms) para disparar na primeira janela válida. Descartar buffer na pausa, morte ou perda de foco, sem automatizar combos.
+- **Esquiva:** reutilizar direção travada (movimento ou mira quando parado), imunidade durante estado ativo, colisão varrida e recarga do sistema atual; ajustar apenas mediante playtest. Sem atravessar paredes ou fendas; não criar esquivas ilimitadas por cancelamento. A versão clássica continua com a coexistência atual de esquiva e ataque.
+- **Feedback:** manter pivô nos pés, origem na arma, mira, avisos e geometria real de impacto. Animações conectam poses e apresentam preparação, golpe, dano e fim de recuperação. Evitar teleporte visual, atraso de input e partículas que ocultem perigos; efeito visual nunca determina o acerto. Chefes regionais e elites existentes serão os cenários de verificação.
+
+### G. Aventura e competitivo clássico
+
+| | Aventura (nova direção) | Competitivo clássico (preservado) |
+| --- | --- | --- |
+| Acesso | Offline/local, quatro classes e mapas regionais | Online, Mago e Cavaleiro, mapa clássico |
+| Progressão | Nível e árvore permanentes, equipamento e ímpeto temporário | Níveis, upgrades, armas, secundárias e especial pelas regras v16 da partida |
+| Combate | Dois ativos, combos e transições revisadas | Controles, recargas, resolução e pontuação atuais |
+| Recompensas | XP por personagem, loot, desafios de mapa; sem ranking clássico | Pontuação oficial e ranking validados pelo servidor; sem bônus de save |
+
+Usar a distinção de modos e versões que já existe. Nova versão de combate exclusivamente na Aventura, com snapshot inicial dos talentos/equipamentos, IDs de habilidades, semente, comandos e escolhas para replay local. Sem consultar o save durante a simulação; os registros antigos continuam usando a versão original. Backend e regras compartilhadas v16 não recebem atributos de personagem, comandos de ativos ou novos mapas; rejeitar recibos incompatíveis. Nenhuma vantagem permanente entra no ranking. Não mudar backend, ranking, duração ou objetivo da partida clássica nesta evolução.
+
+### H. Reaproveitamento e limites de implementação futura
+
+| Sistema existente (18.3) | Reaproveitamento / lacuna da nova direção |
+| --- | --- |
+| `services/playerSave.ts` (v5), arsenal, `equipment.ts`, `equipmentLoot.ts` | Preservar inventário, migrações e registro idempotente de resultados; expandir o save com XP, nível, talentos e kit por classe, mantendo recuperação de dados e recibos. |
+| `progression.ts`, `weapons.ts`, `specializations.ts` | Manter cálculo, IDs, oferta e efeitos de upgrades/evoluções; separar árvore persistente da oferta temporária e controlar combinações. |
+| `skills.ts`, `abilities.ts`, `combat.ts`, `resonance.ts` | Reusar slots, temporizadores, preparação, impacto, especial, reações e limites; adicionar apenas configuração de kit, acionamento e estado de recarga por ativo. |
+| `movement.ts`, `dodge.ts`, `attackInput.ts`, `mapCollision.ts`, `arenaEngine.ts`, `arenaRenderer.ts` | Preservar inputs, simulação fixa, colisões, esquiva e desenho; melhorar buffer, janelas de cancelamento e transições visuais no modo novo. |
+| `maps.ts`, exploração regional, `enemyTactics.ts` e encontros de chefes | Manter conteúdo, avisos, resistências, cobertura e recompensas; testar as builds nos desafios existentes. |
+| `session.ts`, `match.ts`, `matchStatus.ts`, validação oficial em Ruby | Manter sessão, HUD, replay e separação existentes; versionar comandos/estado novos somente na Aventura. |
+
+**Critérios para futuros marcos:** persistência por classe sem perda de save v5 ou duplicação; troca de árvore/kit fora da arena; 3–5 ofertas em uma partida de referência de oito minutos; nenhuma recarga burlada por buffer, esquiva ou pausa; combos executáveis voluntariamente e legíveis em hordas, sem efeitos recursivos; movimento e direção responsivos em teclado/mouse e toque; desafio viável com builds variadas e sem progressão excessiva; replay determinístico com snapshot da build e todos os fixtures competitivos v16 intactos (41.865 ticks de referência). Avaliar em playtest real antes de fixar valores de XP, pontos, recargas ou janelas.
+
+**Escopo deste marco:** documentação e análise de reaproveitamento. Nenhum novo sistema, asset ou mudança de código autorizado; os próximos marcos dependem de aprovação.
+
+---
+
+## Registro histórico do GDD anterior (Marco 11.0 e atualizações intermediárias)
+
+As seções numeradas a seguir documentam a visão anterior, não a especificação vigente de combate. Em caso de divergência, prevalece a revisão 18.4 acima.
+
 **Game Design Document · Marco 11.0 · 26/12/2026 · branch commercial**
 
 Survival ARPG de fantasia sombria em pixel art para navegador. Prioridade para desktop, com controles de toque preservados. Uma edição para Steam é uma possibilidade futura.
