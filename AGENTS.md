@@ -23,7 +23,7 @@
 6. Editar diretamente os arquivos, sem reproduzir código completo no chat.
 7. Evitar dependências, abstrações e funcionalidades desnecessárias.
 8. Reutilizar implementações existentes.
-9. Executar os testes e builds relevantes após cada submarco ou marco e registrar os resultados em PROGRESS.md.
+9. Executar testes e builds conforme a política rigorosa de economia e execução e registrar resultados em PROGRESS.md.
 10. Corrigir erros relacionados ao marco antes de finalizá-lo.
 11. Não fazer commits, push ou deploy sem autorização.
 12. Ao finalizar, informar somente alterações principais, testes, pendências e comandos necessários, em até 150 palavras.
@@ -35,9 +35,9 @@
 - Os conteúdos dos marcos serão definidos pelas instruções do usuário; não inventar escopo nem iniciar marcos antecipadamente.
 - Preparação inicial: criar somente AGENTS.md e PROGRESS.md e aguardar o Marco 1.
 
-## Evolução comercial — branch commercial
+## Evolução comercial — branch commercial-recovered
 
-Ruby Survivors é um survival ARPG de fantasia sombria para navegador, com possível publicação futura na Steam. Preservar a versão acadêmica na `main` e trabalhar exclusivamente na `commercial`. As instruções anteriores continuam válidas no respectivo escopo.
+Ruby Survivors é um survival ARPG de fantasia sombria para navegador, com possível publicação futura na Steam. Preservar a versão acadêmica na `main` e trabalhar exclusivamente na `commercial-recovered`. As instruções anteriores continuam válidas no respectivo escopo.
 
 - Usar Diablo IV, Hollow Knight e Vampire Survivors como referências de gênero. Desenvolver identidade própria sem copiar assets, sistemas distintivos, personagens ou interfaces.
 - Priorizar assets originais. Usar recursos externos somente quando necessários, com licença comercial verificada e créditos registrados.
@@ -46,25 +46,15 @@ Ruby Survivors é um survival ARPG de fantasia sombria para navegador, com poss�
 - Não fazer commit, push, publicação ou deploy sem autorização. Registrar decisões e resultados em PROGRESS.md.
 - Responder apenas com alterações, testes, pendências e arquivos relevantes, sem reproduzir arquivos completos.
 
-## Regras permanentes de trabalho com agentes
+## Política rigorosa de economia e execução
 
-- Utilizar múltiplos agentes somente quando houver benefício técnico.
-- Limitar a participação a 3 agentes simultâneos, salvo necessidade justificada.
-- Delegar tarefas independentes e evitar trabalho duplicado.
-- Não permitir que agentes alterem os mesmos arquivos simultaneamente.
-- Utilizar agentes revisores em alterações críticas.
-- O agente principal deve integrar e validar os resultados.
-- Economizar tokens sem comprometer a qualidade.
-- Executar exclusivamente o marco solicitado.
-
-## Economia de tokens e execução
-
-- Utilizar um único agente por padrão. Acionar subagentes somente quando houver benefício técnico claro, respeitando as regras de revisão e os limites de participação existentes.
-- Limitar a leitura aos arquivos relevantes e aos trechos necessários.
-- Evitar auditorias completas repetidas. Revisitar apenas o que mudou ou precisa de verificação.
-- Reutilizar a documentação, os benchmarks e as evidências existentes sempre que aplicáveis.
-- Não realizar refatorações fora do escopo autorizado.
-- Dividir tarefas extensas em minimarcos dentro do marco solicitado, respeitando as aprovações existentes.
-- Executar testes proporcionais ao escopo e ao risco das alterações, preservando as verificações obrigatórias de regressão e determinismo.
-- Manter respostas e registros objetivos, sem repetir informações desnecessariamente.
-- Priorizar simplicidade, qualidade e facilidade de manutenção.
+- Trabalhar individualmente por padrão, inclusive em implementações convencionais, correções, criação de assets, commits e pushes.
+- Utilizar subagentes somente quando houver benefício técnico significativo que justifique o consumo adicional de tokens. Solicitar autorização explícita do usuário antes de utilizar múltiplos agentes. Evitar duplicação de trabalho e edição simultânea do mesmo arquivo.
+- Ler somente arquivos diretamente relacionados à tarefa e as seções pertinentes da documentação.
+- Evitar buscas abrangentes, auditorias repetidas e verificações redundantes. Reutilizar evidências e benchmarks existentes quando válidos.
+- Reutilizar componentes, sistemas e funções existentes. Não refatorar nem implementar funcionalidades fora do escopo.
+- Executar testes direcionados nos minimarcos e testes completos ao concluir marcos principais ou quando alterações críticas exigirem.
+- Para commit, push e operações simples, realizar apenas as verificações essenciais. Não repetir testes já válidos sem motivo técnico.
+- Manter respostas e documentação concisas, registrando apenas decisões, resultados e pendências relevantes.
+- Se a tarefa crescer além do escopo autorizado, parar e informar o usuário antes de prosseguir.
+- Preservar qualidade, segurança, determinismo, replays, funcionalidades existentes e identidade artística. Não omitir validações necessárias para esses requisitos.
