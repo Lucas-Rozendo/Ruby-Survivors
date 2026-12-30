@@ -9,7 +9,9 @@ const zero = { x: 0, y: 0 }
 const common = { kind: 'slime', x: 20, y: 20 }
 const elite = { ...common, kind: 'elite' }
 assert.equal(starterInventory().length, starterIds.length)
-assert.equal(equipmentIds.length, 16)
+const bossRelics = ['heartseed', 'abyssal-fang', 'crimson-seal']
+assert.equal(equipmentIds.length, 16 + bossRelics.length)
+assert(bossRelics.every(id => equipmentIds.includes(id) && !starterIds.includes(id)))
 assert(!starterInventory().some(i => i.itemId === 'violet-spire'))
 for (const hero of ['mage', 'knight', 'archer', 'necromancer']) {
   const loot = createEquipmentLoot(152)
@@ -52,6 +54,7 @@ for (const hero of ['mage', 'knight', 'archer', 'necromancer']) {
     assert(l.rewards.every(r => !equipmentItem(r.itemId).classId || equipmentItem(r.itemId).classId === hero))
   }
   assert.deepEqual(seeded.rewards, repeated.rewards)
+  assert(!seeded.rewards.some(r => bossRelics.includes(r.itemId)))
   assert.equal(seeded.count, 1000)
   assert(validRewards(seeded.rewards, 1000))
 }

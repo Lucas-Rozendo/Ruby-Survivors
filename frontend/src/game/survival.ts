@@ -12,6 +12,14 @@ export { createRandom } from './random'
 import type { GolemAttack, GolemCast, GolemRock } from './golem'
 import { updateGolemWaves } from './golemEncounter'
 import type { GolemEncounter, GolemWave } from './golemEncounter'
+import { createExecutioner, executionerRules } from './executioner'
+import type { Executioner } from './executioner'
+import { createTharok, tharokRules } from './tharok'
+import type { Tharok } from './tharok'
+import { createVarkh, varkhBuried, varkhRules } from './varkh'
+import type { Varkh } from './varkh'
+import { createMalachar, malacharRules } from './malachar'
+import type { Malachar } from './malachar'
 
 import { getMap } from './maps'
 import type { MapDefinition } from './maps'
@@ -39,6 +47,11 @@ export type Enemy = Vector & {
   golemCast?: GolemCast; lastGolemAttack?: GolemAttack; rageAt?: number
   tactics?: EnemyTactics
   golemEncounter?: GolemEncounter
+  executioner?:Executioner
+  tharok?:Tharok
+  varkh?:Varkh
+  malachar?:Malachar
+  malacharAcolyte?:true
 }
 export type View = Vector & { width: number; height: number }
 export type SurvivalStatus = { health: number; seconds: number; ended: boolean }
@@ -47,7 +60,7 @@ type HostileShot = Vector & { vx: number; vy: number; life: number; damage: numb
 
 export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e-8)
 
-export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap(), tactical = false,golemEnhanced=false) {
+export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap(), tactical = false,golemEnhanced=false,regionalBoss=false) {
   return {
     map, navigation: createNavigation(), exploration: createExploration(map), forest: createForest(map), mine: createMine(map), catacomb: createCatacombs(map),
     enemies: [] as Enemy[], tactical,
@@ -69,7 +82,7 @@ export function createSurvival(seed: number, health = Number(survivalConfig.heal
     hostileShots: [] as HostileShot[],
     impacts: [] as (Vector & { radius: number; life: number; golem?: GolemAttack })[],
     golemRock: undefined as GolemRock | undefined,
-    golemEnhanced, golemWaves: [] as GolemWave[],
+    golemEnhanced, golemWaves: [] as GolemWave[], regionalBoss,
     golemSound: undefined as 'golemRage' | 'golemThrow' | 'golemQuake' | 'golemCrystal' | 'golemCrash' | undefined,
     ended: false,
     random: createRandom(seed),
@@ -107,6 +120,18 @@ function spawn(state: Survival, view: View, bounds: Bounds, kind: EnemyKind) {
       golemCast: undefined, lastGolemAttack: undefined, rageAt: undefined,
     }
     if(state.tactical) enemy.tactics=createTactics(enemy.kind,enemy.phase,state.elapsed)
+    if(kind==='golem'&&state.regionalBoss&&state.map.id==='condemnedCemetery'){
+      enemy.health=enemy.maxHealth=executionerRules.health;enemy.speed=executionerRules.speed;enemy.damage=executionerRules.contact;enemy.executioner=createExecutioner()
+    }
+    if(kind==='golem'&&state.regionalBoss&&state.map.id==='cursedForest'){
+      enemy.health=enemy.maxHealth=tharokRules.health;enemy.speed=tharokRules.speed;enemy.damage=tharokRules.contact;enemy.tharok=createTharok()
+    }
+    if(kind==='golem'&&state.regionalBoss&&state.map.id==='abyssalMines'){
+      enemy.health=enemy.maxHealth=varkhRules.health;enemy.speed=varkhRules.speed;enemy.damage=varkhRules.contact;enemy.varkh=createVarkh()
+    }
+    if(kind==='golem'&&state.regionalBoss&&state.map.id==='crimsonCatacombs'){
+      enemy.health=enemy.maxHealth=malacharRules.health;enemy.speed=malacharRules.speed;enemy.damage=malacharRules.contact;enemy.malachar=createMalachar()
+    }
     state.enemies.push(enemy)
     return true
   }
@@ -135,7 +160,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
   const waves=state.map.waves, bossSchedule=state.map.bosses
   state.golemSound = undefined
   state.elapsed = Math.min(survivalConfig.duration, state.elapsed + dt)
-  if(state.tactical) for(let i=state.enemies.length-1;i>=0;i--){
+  if(state.tactical||state.regionalBoss&&state.map.id==='crimsonCatacombs') for(let i=state.enemies.length-1;i>=0;i--){
     const expires=state.enemies[i].tactics?.expires
     if(expires!==undefined&&state.elapsed>=expires)state.enemies.splice(i,1)
   }
@@ -151,7 +176,8 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
     if (spawn(state, view, bounds, boss.kind)) state.bossIndex++
   }
   const { interval, pool, cap, count } = waves[state.wave]
-  const limit = Math.min(cap, survivalConfig.enemyLimit - (bossSchedule.length - state.bossIndex))
+  const ritualReserve=state.regionalBoss&&state.map.id==='crimsonCatacombs'&&state.elapsed>=390&&(state.bossIndex<bossSchedule.length||state.enemies.some(e=>e.malachar))?Math.max(0,malacharRules.summon.limit-state.enemies.filter(e=>e.malacharAcolyte).length):0
+  const limit = Math.min(cap, survivalConfig.enemyLimit - (bossSchedule.length - state.bossIndex)-ritualReserve)
   if (state.elapsed >= state.nextSpawn) {
     view ??= spawnView(player,state.map)
     if (state.enemies.length >= limit && state.elapsed >= survivalConfig.repositionAt) {
@@ -188,7 +214,7 @@ export function updateSurvival(state: Survival, player: Vector, view: View | und
     const dx = enemy.x - player.x
     const dy = enemy.y - player.y
     const gap = radius + survivalConfig.radius
-    if (dx * dx + dy * dy <= gap * gap) hurt(state, enemy.damage)
+    if (dx * dx + dy * dy <= gap * gap && !varkhBuried(enemy,state.elapsed)) hurt(state, enemy.damage)
   }
   updateGolemRock(state, player, hurt)
   if(state.golemEnhanced)updateGolemWaves(state,player,hurt)

@@ -31,6 +31,11 @@ import { necromancerCombat } from './necromancerRules'
 import { createNecromancy, raiseFromHit, commandSummons, updateSummons, slowEnemy } from './necromancy'
 import { protectedDamageScale } from './enemyTactics'
 import { golemDamageScale } from './golemEncounter'
+import { executionerScale } from './executioner'
+import { tharokScale } from './tharok'
+import { varkhScale } from './varkh'
+import { malacharScale, malacharHit } from './malachar'
+import { secure } from './equipmentLoot'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -121,6 +126,10 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   if (critical) power *= criticalDamage(combat.ranks.critPower)
   if(survival.tactical)power*=protectedDamageScale(survival,enemy)
   if(enemy.golemEncounter){power*=golemDamageScale(enemy,survival.elapsed);enemy.golemEncounter.hurtAt=survival.elapsed}
+  if(enemy.executioner){power*=executionerScale(enemy,survival.elapsed);enemy.executioner.hurtAt=survival.elapsed}
+  if(enemy.tharok){power*=tharokScale(enemy,survival.elapsed);enemy.tharok.hurtAt=survival.elapsed}
+  if(enemy.varkh){power*=varkhScale(enemy,survival.elapsed);enemy.varkh.hurtAt=survival.elapsed}
+  if(enemy.malachar){power*=malacharScale(enemy,survival.elapsed);malacharHit(enemy,survival.elapsed,power)}
   combat.hitCount++
   if (critical) combat.criticalHits++
   combat.lastImpactAt = survival.elapsed
@@ -150,8 +159,12 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
     heal(combat, survival, combat.maxHealth * combat.ranks.leech * upgrades.leech.bonus)
   }
   dropLoot(combat, survival, enemy)
+  if(enemy.executioner){if(combat.equipmentLoot)secure(combat.equipmentLoot,'hollow-bell');heal(combat,survival,combat.maxHealth*.25);effect(combat,enemy,'collect',.8)}
+  if(enemy.tharok){if(combat.equipmentLoot)secure(combat.equipmentLoot,'heartseed');heal(combat,survival,combat.maxHealth*.25);effect(combat,enemy,'collect',.8)}
+  if(enemy.varkh){if(combat.equipmentLoot)secure(combat.equipmentLoot,'abyssal-fang');heal(combat,survival,combat.maxHealth*.25);effect(combat,enemy,'collect',.8)}
+  if(enemy.malachar){if(combat.equipmentLoot)secure(combat.equipmentLoot,'crimson-seal');heal(combat,survival,combat.maxHealth*.25);effect(combat,enemy,'collect',.8);for(const acolyte of enemies)if(acolyte.malacharAcolyte&&acolyte.tactics)acolyte.tactics.expires=survival.elapsed}
   effect(combat, enemy, 'kill', boss ? 0.8 : 0.42,
-    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite),...(enemy.golemEncounter?{golemEnhanced:true as const}:{}) })
+    { damage: power, critical, defeated: enemy.kind, facing: enemy.facing, powered: !charge, major: !charge && (boss || elite),...(enemy.golemEncounter?{golemEnhanced:true as const}:{}),...(enemy.executioner?{executioner:true as const}:{}),...(enemy.tharok?{tharok:true as const}:{}),...(enemy.varkh?{varkh:true as const}:{}),...(enemy.malachar?{malachar:true as const}:{}) })
 }
 
 function strikeArea(combat: Progress, player: Vector, survival: Survival, radius: number, power: number,

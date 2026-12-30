@@ -27,6 +27,10 @@ import { golemImpactDuration } from './golem'
 import type { GolemAttack } from './golem'
 import { drawBoulder, drawGolemImpact, drawGolemWarning, drawThrownBoulder } from './golemArt'
 import { drawObsidianGolem, drawObsidianFrame, drawObsidianWave } from './obsidianGolemArt'
+import { drawExecutioner, drawExecutionerFrame, drawExecutionerPattern } from './executionerArt'
+import { drawTharok, drawTharokFrame, drawTharokPattern } from './tharokArt'
+import { drawVarkh, drawVarkhFrame, drawVarkhPattern } from './varkhArt'
+import { drawMalachar, drawMalacharFrame, drawMalacharPattern, drawMalacharWard } from './malacharArt'
 import { encounterRules } from './golemEncounter'
 import { drawCamera } from './camera'
 import { agilityScale, buffActive } from './rareDrops'
@@ -191,6 +195,15 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       if (visible(px, py, radius + 2)) drawGolemWarning(ctx, px - cameraX, py - cameraY, radius, kind, progress)
     }
     for (const enemy of survival.enemies) {
+      if(enemy.malachar?.cast&&visible(enemy.x,enemy.y,330))drawMalacharPattern(ctx,enemy.malachar.cast,survival.elapsed,cameraX,cameraY)
+      if((enemy.malachar?.warded||enemy.malacharAcolyte)&&visible(enemy.x,enemy.y,45))drawMalacharWard(ctx,enemy.x-cameraX,enemy.y-cameraY,survival.elapsed,enemy.malacharAcolyte)
+      if(enemy.varkh?.cast&&visible(enemy.x,enemy.y,380))drawVarkhPattern(ctx,enemy.varkh.cast,survival.elapsed,cameraX,cameraY)
+      if(enemy.tharok?.cast&&visible(enemy.x,enemy.y,380))drawTharokPattern(ctx,enemy.tharok.cast,survival.elapsed,cameraX,cameraY)
+      if(enemy.executioner&&visible(enemy.x,enemy.y,280)){
+        const {cast,impact}=enemy.executioner
+        if(impact){ctx.save();ctx.globalAlpha=Math.max(0,1-(survival.elapsed-impact.at)/.3);drawExecutionerPattern(ctx,impact.cast,survival.elapsed,cameraX,cameraY,true);ctx.restore()}
+        if(cast&&!cast.released)drawExecutionerPattern(ctx,cast,survival.elapsed,cameraX,cameraY)
+      }
       if(enemy.tactics&&visible(enemy.x,enemy.y,220))drawTacticalWarning(ctx,enemy,cameraX,cameraY)
       const area = enemy.area
       if (area) areaRing(area.x, area.y, area.radius, '#ff8b75', area.remaining < 0.35 ? '#ff624f66' : '#ff624f33')
@@ -240,7 +253,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
       const enemyY = Math.round(enemy.y - cameraY)
-      const size = enemy.golemEncounter?108:enemyArtSize(enemy.kind)
+      const size = enemy.malachar?114:enemy.varkh?116:enemy.tharok?112:enemy.executioner?106:enemy.golemEncounter?108:enemyArtSize(enemy.kind)
       if (enemyX < -size || enemyX > viewWidth + size || enemyY < -size || enemyY > viewHeight + size) continue
       const pace = enemy.kind === 'bat' ? 13 : enemy.rageAt !== undefined ? 7 : isBoss(enemy.kind) ? 5 : 9
       const time = survival.elapsed
@@ -270,7 +283,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.save()
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
-      if(!drawObsidianGolem(ctx,enemy,time,walkingFrame,size)&&!drawTacticalActor(ctx,enemy,frame,size))drawActor(ctx, actors, enemy.kind, frame, 0, 0, size)
+      if(!drawMalachar(ctx,enemy,time,walkingFrame,size)&&!drawVarkh(ctx,enemy,time,walkingFrame,size)&&!drawTharok(ctx,enemy,time,walkingFrame,size)&&!drawExecutioner(ctx,enemy,time,walkingFrame,size)&&!drawObsidianGolem(ctx,enemy,time,walkingFrame,size)&&!drawTacticalActor(ctx,enemy,frame,size))drawActor(ctx, actors, enemy.kind, frame, 0, 0, size)
       if (enemy.rageAt !== undefined && !enemy.golemEncounter) {
         const pulse = .48 + .23 * Math.sin((time - enemy.rageAt) * 11)
         const height = frame === 6 ? -52 : frame === 7 || frame === 12 || frame === 15 ? -34 : -42
@@ -464,7 +477,11 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.save()
         ctx.translate(Math.round(fx.x - cameraX), Math.round(fx.y - cameraY))
         ctx.scale(fx.facing ?? 1, 1)
-        if(fx.golemEnhanced)drawObsidianFrame(ctx,18+Math.min(3,Math.floor(progress*4)))
+        if(fx.malachar)drawMalacharFrame(ctx,16+Math.min(3,Math.floor(progress*4)))
+        else if(fx.varkh)drawVarkhFrame(ctx,16+Math.min(3,Math.floor(progress*4)))
+        else if(fx.tharok)drawTharokFrame(ctx,14+Math.min(3,Math.floor(progress*4)))
+        else if(fx.executioner)drawExecutionerFrame(ctx,14+Math.min(3,Math.floor(progress*4)))
+        else if(fx.golemEnhanced)drawObsidianFrame(ctx,18+Math.min(3,Math.floor(progress*4)))
         else drawActor(ctx, actors, fx.defeated, 9 + Math.min(2, Math.floor(progress * 4)), 0, 0, enemyArtSize(fx.defeated))
         ctx.restore()
       }

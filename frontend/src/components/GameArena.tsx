@@ -134,7 +134,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         {boss && <div className="boss-hud">
           <label htmlFor="boss-life">{boss.name} · {boss.health}/{boss.maxHealth}</label>
           <meter id="boss-life" min={0} max={boss.maxHealth} value={boss.health} />
-          {boss.phase !== undefined && <span className="boss-phase">Fase {boss.phase}/3 · {boss.vulnerable ? 'Núcleo exposto (+55% dano)' : 'Núcleo protegido'}</span>}
+          {boss.phase !== undefined && <span className="boss-phase">Fase {boss.phase}/3 · {boss.malachar?(boss.vulnerable?'Voto quebrado (+50% dano)':boss.channeling?'Invocação — interrompa!':boss.warded?'Vínculo — elimine os acólitos':'Voto protegido'):boss.varkh?(boss.vulnerable?'Placas abertas (+55% dano)':'Placas fechadas'):boss.tharok?(boss.vulnerable?'Âmago exposto (+50% dano)':'Âmago protegido'):boss.executioner?(boss.vulnerable?'Guarda aberta (+45% dano)':'Guarda fechada'):(boss.vulnerable ? 'Núcleo exposto (+55% dano)' : 'Núcleo protegido')}</span>}
         </div>}
         <span className="tag">{player.trim()}</span>
         <div ref={padRef} className="joystick" aria-hidden="true" hidden={choosing || failed}>

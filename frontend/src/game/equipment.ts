@@ -36,6 +36,9 @@ export const equipmentCatalog = {
   'iron-pendant': { name: 'Pingente da Última Hora', slot: 'amulet', rarity: 'rare', attributes: { health: 8, cadence: .08 } },
   'veil-bow': { name: 'Arco da Folha Oca', slot: 'weapon', rarity: 'rare', classId: 'archer', attributes: { crit: .06, damage: .1 } },
   'ossuary-crook': { name: 'Vara do Limiar Cinzento', slot: 'weapon', rarity: 'rare', classId: 'necromancer', attributes: { damage: .12, cadence: .05 } },
+  'heartseed': { name: 'Semente do Âmago', slot: 'relic', rarity: 'legendary', attributes: { speed: .08, armor: .05, cadence: -.04 } },
+  'abyssal-fang': { name: 'Presa Abissal', slot: 'relic', rarity: 'legendary', attributes: { damage: .12, crit: .04, speed: -.06 } },
+  'crimson-seal': { name: 'Selo da Liturgia Rubra', slot: 'relic', rarity: 'legendary', attributes: { cadence: .14, health: 12, armor: -.03 } },
 } satisfies Record<string, Item>
 export type EquipmentId = keyof typeof equipmentCatalog
 export const equipmentIds = Object.keys(equipmentCatalog) as EquipmentId[]

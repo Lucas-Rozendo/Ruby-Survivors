@@ -22,6 +22,10 @@ import { forestHint } from './forestExploration'
 import { mineHint } from './mineExploration'
 import { catacombHint } from './catacombExploration'
 import { coreOpen } from './golemEncounter'
+import { executionerOpen, executionerRules } from './executioner'
+import { tharokOpen, tharokRules } from './tharok'
+import { varkhOpen, varkhRules } from './varkh'
+import { malacharOpen, malacharRules } from './malachar'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -35,7 +39,7 @@ export type MatchStatus = SurvivalStatus & {
   buffs: BuffTimers
   specialCharge: number
   dodgeCooldown: number
-  boss: { name: string; health: number; maxHealth: number; phase?:number; vulnerable?:boolean } | null
+  boss: { name: string; health: number; maxHealth: number; phase?:number; vulnerable?:boolean; executioner?:true; tharok?:true; varkh?:true; malachar?:true; warded?:boolean; channeling?:boolean } | null
   choiceSeconds: number
   equipment?: Readonly<EquipmentLoadout>
   loot?: EquipmentReward[]
@@ -58,8 +62,8 @@ export function activeBoss(survival: Survival) {
 
 export function matchStatus(combat: Progress, survival: Survival,
   choiceSeconds: number = survivalConfig.choiceSeconds, enemy = activeBoss(survival)): MatchStatus {
-  const boss = enemy ? { name: enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
-    maxHealth: enemy.maxHealth,...(enemy.golemEncounter?{phase:enemy.golemEncounter.phase,vulnerable:coreOpen(enemy,survival.elapsed)}:{}) } : null
+  const boss = enemy ? { name: enemy.malachar?malacharRules.name:enemy.varkh?varkhRules.name:enemy.tharok?tharokRules.name:enemy.executioner?executionerRules.name:enemiesConfig[enemy.kind].name, health: Math.ceil(enemy.health),
+    maxHealth: enemy.maxHealth,...(enemy.malachar?{phase:enemy.malachar.phase,vulnerable:malacharOpen(enemy,survival.elapsed),malachar:true as const,warded:enemy.malachar.warded,channeling:enemy.malachar.cast?.kind==='summon'&&!enemy.malachar.cast.released}:enemy.varkh?{phase:enemy.varkh.phase,vulnerable:varkhOpen(enemy,survival.elapsed),varkh:true as const}:enemy.tharok?{phase:enemy.tharok.phase,vulnerable:tharokOpen(enemy,survival.elapsed),tharok:true as const}:enemy.executioner?{phase:enemy.executioner.phase,vulnerable:executionerOpen(enemy,survival.elapsed),executioner:true as const}:enemy.golemEncounter?{phase:enemy.golemEncounter.phase,vulnerable:coreOpen(enemy,survival.elapsed)}:{}) } : null
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
@@ -115,9 +119,13 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.summonCount !== combat.necromancy?.summons.length
     || (combat.necromancy !== undefined && reported.summonLimit !== summonLimit(combat.specialization))
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))
-    || reported.boss?.name !== (boss && enemiesConfig[boss.kind].name)
+      || reported.boss?.name !== (boss && (boss.malachar?malacharRules.name:boss.varkh?varkhRules.name:boss.tharok?tharokRules.name:boss.executioner?executionerRules.name:enemiesConfig[boss.kind].name))
     || (boss !== undefined && reported.boss?.health !== Math.ceil(boss.health))
     || (boss?.golemEncounter!==undefined&&(reported.boss?.phase!==boss.golemEncounter.phase||reported.boss?.vulnerable!==coreOpen(boss,survival.elapsed)))
+    || (boss?.executioner!==undefined&&(reported.boss?.phase!==boss.executioner.phase||reported.boss?.vulnerable!==executionerOpen(boss,survival.elapsed)))
+      || (boss?.tharok!==undefined&&(reported.boss?.phase!==boss.tharok.phase||reported.boss?.vulnerable!==tharokOpen(boss,survival.elapsed)))
+      || (boss?.varkh!==undefined&&(reported.boss?.phase!==boss.varkh.phase||reported.boss?.vulnerable!==varkhOpen(boss,survival.elapsed)))
+      || (boss?.malachar!==undefined&&(reported.boss?.phase!==boss.malachar.phase||reported.boss?.vulnerable!==malacharOpen(boss,survival.elapsed)||reported.boss?.warded!==boss.malachar.warded||reported.boss?.channeling!==(boss.malachar.cast?.kind==='summon'&&!boss.malachar.cast.released)))
 }
 
 // Ten HUD updates per second during recharge; readiness is exact at tick zero.

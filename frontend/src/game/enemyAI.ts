@@ -7,6 +7,10 @@ import { necromancerCombat } from './necromancerRules'
 import { moveBody, routeTarget, wallFraction } from './mapCollision'
 import { updateTactics } from './enemyTactics'
 import { updateEnhancedGolem } from './golemEncounter'
+import { updateExecutioner } from './executioner'
+import { updateTharok } from './tharok'
+import { updateVarkh } from './varkh'
+import { updateMalachar } from './malachar'
 const { attacks, survival: survivalConfig } = rules
 type Hurt = (state: Survival, damage: number) => void
 
@@ -54,11 +58,11 @@ export function updateEnemies(state: Survival, player: Vector, bounds: Bounds, d
     const dx = player.x - enemy.x
     const dy = player.y - enemy.y
     const distance = Math.hypot(dx, dy)
-    if (!enemy.golemCast && Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
+    if (!enemy.golemCast && !enemy.executioner?.cast && !enemy.tharok?.cast && !enemy.varkh?.cast && !enemy.malachar?.cast && Math.abs(dx) > 1) enemy.facing = Math.sign(dx)
     const map=state.map, tiled=map.obstacles.length>0
     const canSee=!tiled || wallFraction(map,enemy,player)===1
     if(state.tactical&&enemy.tactics&&updateTactics(state,enemy,player,dt,hurt,canSee))continue
-    const casting = enemy.kind === 'golem' ? (state.golemEnhanced?updateEnhancedGolem:updateGolem)(state, enemy, player, distance, bounds, hurt,canSee)
+    const casting = enemy.malachar?updateMalachar(state,enemy,player,distance,canSee,hurt):enemy.varkh?updateVarkh(state,enemy,player,distance,canSee,hurt):enemy.tharok?updateTharok(state,enemy,player,distance,canSee,hurt):enemy.executioner?updateExecutioner(state,enemy,player,distance,canSee,hurt):enemy.kind === 'golem' ? (state.golemEnhanced?updateEnhancedGolem:updateGolem)(state, enemy, player, distance, bounds, hurt,canSee)
       : state.tactical&&enemy.tactics?false:attack(state, enemy, player, dx, dy, distance, dt, hurt,canSee)
     if (casting || distance === 0) continue
     const speed = enemy.rageAt === undefined ? enemy.speed : enemy.speed * attacks.golem.rageSpeed

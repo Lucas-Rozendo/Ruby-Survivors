@@ -70,6 +70,14 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 ## Contrato das spritesheets
 
+**Marco 18.3 - Malachar:** sumo sacerdote com mitra bifurcada, auréola de bronze, máscara de marfim, vestes vinho, cetro e livro ritual. Feixes e cruzes âmbar delimitam o perigo anunciado; impactos rubros seguem a geometria indicada. Círculos de invocação e marcas violetas distinguem acólitos e proteção. A gema marfim-rubra fica exposta na recuperação. [Atlas e contrato](frontend/art/malachar/README.md).
+
+**Marco 18.3 - Varkh:** serpente enrolada de placas obsidianas, coroa rubra facetada, fendas luminosas e mandíbula mineral com presas claras. Ao mergulhar, somente a crista emerge do solo; na recuperação, as placas separam-se e revelam o cristal luminoso. Faixa âmbar com setas sinaliza percurso fixo, círculo anuncia emboscada e cristais anunciam detonações. O impacto rubro diferencia perigo ativo. [Atlas e contrato](frontend/art/varkh/README.md).
+
+**Marco 18.3 - Tharok:** tronco de madeira antiga com galhos partidos em forma de coroa, membros alongados em raízes, musgo e fungos violeta. O âmago rubro expande-se e torna-se luminoso quando exposto; a morte desmancha o corpo em raiz e madeira. Círculos âmbar anunciam raízes sequenciais e espinhos; o preenchimento rubro e espinhos emergentes sinalizam perigo ativo. [Atlas e contrato](frontend/art/tharok/README.md).
+
+**Marco 18.3 - Carrasco das Almas:** silhueta alta de mortalha violeta, capuz pontudo, máscara de marfim, foice assimétrica e lanterna espectral. Selo rubro no peito torna-se verde-marfinado durante a guarda aberta. Arco, corredor da corrente e anel ritual usam avisos âmbar tracejados e impactos violeta-rosados. O colapso deixa tecido, ossos e lanterna apagada. [Atlas e contrato](frontend/art/executioner/README.md).
+
 **Marco 18.2 - Golem:** colosso original de obsidiana com placas facetadas, punhos pesados, cristais rubros assimétricos e núcleo incandescente entre placas móveis. A preparação sísmica eleva os braços; a erupção abre a postura; o arremesso ergue um bloco. A recuperação abre o peito e expõe o núcleo marfim-rubro. Impactos mostram ondas expansivas com bordas âmbar; a morte desmonta a criatura em escombros. [Atlas e contrato](frontend/art/golem/README.md).
 
 **Marco 18.1 - Inimigos táticos:** oito silhuetas originais de pixel art com quadros de locomoção, preparação e ataque. Slime facetado, morcego de asas em gancho, guardião de escudo grande azul-bronze, cultista de cajado, elite de chifres e ombreira rubra (investida), elite de capuz ósseo e incensário verde (invocação), elite de coroa tripla e foco violeta (zona), servo espectral pequeno. Elites têm insígnia dourada e barra de vida. Faixas e círculos âmbar tracejados anunciam golpes; áreas rubras contínuas indicam perigo; marca azul-esverdeada identifica proteção. [Sprites](frontend/art/enemies/README.md).

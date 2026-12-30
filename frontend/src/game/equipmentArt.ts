@@ -7,6 +7,18 @@ const palette: Record<string, string> = {
   G: '#bb9157', Y: '#f0ca83', R: '#a62949', F: '#f46b79', V: '#69417f', L: '#b19be0', N: '#8ab394', P: '#d3e4b8',
 }
 const sprites: Record<EquipmentId, string[]> = {
+  'crimson-seal': [
+    '.....KKKK.....','...KKGYGKK....','..KGYGRGYGK...','..KGFRRRFGK...','.KGFRHRRFGK...','.KGRRHFRRGK...','.KGRRFRRRGK...','..KGFRRFGK....','...KKGGKK.....','....KRRK......','...KRGGRK.....','...KRGGRK.....','....K..K......','..............',
+  ],
+  'abyssal-fang': [
+    '......KKKK....','.....KFRFK....','....KFRRRFK...','...KFRRRMK....','...KRRRMK.....','..KRRMSK......','..KRMSK.......',
+    '..KMSK........','..KMSK........','...KSMK.......','...KMSMK......','....KMSMK.....','.....KKKK.....','..............',
+  ],
+  'heartseed': [
+    '......K.......','..K..KNK..K...','..KNKKNKKNK...','...KNPBPNK....',
+    '....KFBFK.....','...KFRHRFK....','..KBRRRRRBK...','..KBBRFRBBK...',
+    '...KGBRBGK....','...KBBBBBK....','....KBNBK.....','....KNKNK.....','...KK.K.KK....','..............',
+  ],
   'ossuary-crook': [
     '.........KKKK.','........KNPPK.','.......KNPMPK.','.......KNPPPK.',
     '.......KKNKK.','......KLVK....','.....KLVK.....','....KLVK......',

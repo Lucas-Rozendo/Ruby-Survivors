@@ -23,16 +23,16 @@ import { updateMineEvents } from './mineExploration'
 import { updateCatacombEvents } from './catacombExploration'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1 }
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1 }
 const dt = 1 / rules.hz
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false) {
   if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
   const map = getMap(mapId)
   const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled)
-  const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced)
+  const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced,specializationsEnabled&&regionalBoss&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs'))
   survival.damageReduction = combat.equipment.bonuses.armor
   return { tick: 0, survival, combat,
     position: { ...map.start } }
@@ -81,7 +81,8 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   if (replay.mapId !== undefined && mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(replay.tacticsVersion!==undefined&&(replay.tacticsVersion!==1||!specializationsEnabled))throw Error('Invalid tactics version')
   if(replay.golemVersion!==undefined&&(replay.golemVersion!==1||!specializationsEnabled))throw Error('Invalid golem version')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1)
+  if(replay.regionalBossVersion!==undefined&&(replay.regionalBossVersion!==1||!specializationsEnabled||!['condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'].includes(replay.mapId??mapId??'classic')))throw Error('Invalid regional boss version')
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {

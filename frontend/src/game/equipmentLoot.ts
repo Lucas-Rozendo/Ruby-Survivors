@@ -23,7 +23,7 @@ export type EquipmentLoot = ReturnType<typeof createEquipmentLoot>
 const pools = Object.fromEntries((Object.keys(classes) as ClassId[]).map(hero => [hero,
   Object.fromEntries(rarityOrder.map(rarity => [rarity, equipmentIds.filter(id => {
     const item = equipmentItem(id)
-    return item.rarity === rarity && (!item.classId || item.classId === hero)
+    return id !== 'heartseed' && id !== 'abyssal-fang' && id !== 'crimson-seal' && item.rarity === rarity && (!item.classId || item.classId === hero)
   })]))])) as Record<ClassId, Record<Rarity, EquipmentId[]>>
 
 function chooseItem(state: EquipmentLoot, classId: ClassId, elite: boolean) {
