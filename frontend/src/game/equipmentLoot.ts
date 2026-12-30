@@ -8,6 +8,7 @@ import { createRandom } from './random'
 
 export type EquipmentReward = { itemId: EquipmentId; quantity: number }
 export type EquipmentDrop = Vector & { itemId: EquipmentId; expires: number }
+export const cemeteryChestRewards = ['iron-pendant', 'garnet-loop'] as const satisfies readonly EquipmentId[]
 export const equipmentLootRules = {
   chance: .02, pickupRadius: 22, lifetime: 45, groundLimit: 32,
   commonWeights: [55, 25, 15, 4, 1], eliteWeights: [0, 0, 70, 25, 5],
@@ -33,7 +34,7 @@ function chooseItem(state: EquipmentLoot, classId: ClassId, elite: boolean) {
   const options = pools[classId][rarityOrder[index]]
   return options[Math.floor(state.random() * options.length)]
 }
-function secure(state: EquipmentLoot, itemId: EquipmentId) {
+export function secure(state: EquipmentLoot, itemId: EquipmentId) {
   const existing = state.rewards.find(item => item.itemId === itemId)
   if (existing) existing.quantity++
   else state.rewards.push({ itemId, quantity: 1 })
@@ -65,16 +66,17 @@ export function collectEquipmentLoot(state: EquipmentLoot, player: Vector, elaps
     }
   }
 }
-export function validRewards(value: unknown, kills: number): value is EquipmentReward[] {
+export function validRewards(value: unknown, kills: number, oneTimeRewards: readonly EquipmentId[] = []): value is EquipmentReward[] {
   if (!Array.isArray(value) || value.length > equipmentIds.length) return false
   const seen = new Set<EquipmentId>()
-  let total = 0
+  let total = 0, allowance = 0
   for (const item of value) {
     if (!item || typeof item !== 'object' || !isEquipmentId(item.itemId) || seen.has(item.itemId)
       || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) return false
     seen.add(item.itemId)
     total += item.quantity
-    if (!Number.isSafeInteger(total) || total > kills) return false
+    if (oneTimeRewards.includes(item.itemId)) allowance++
+    if (!Number.isSafeInteger(total)) return false
   }
-  return true
+  return total-allowance <= kills
 }

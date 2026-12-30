@@ -2,11 +2,11 @@ import rules from './rules.json'
 import type { EnemyKind } from './survival'
 import type { Vector } from './movement'
 
-export type MapId = 'classic' | 'ruinedCloister'
+export type MapId = 'classic' | 'ruinedCloister' | 'condemnedCemetery'
 export type Tile = { color: string; accent: string; solid: boolean }
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Region = Rect & { id: string; name: string; neighbors: string[]; tile: string }
-export type PointOfInterest = Vector & { id: string; name: string; kind: 'altar' | 'statue' | 'gate' }
+export type PointOfInterest = Vector & { id: string; name: string; kind: 'altar' | 'statue' | 'gate' | 'chest' | 'secret' }
 export type Wave = Omit<(typeof rules.waves)[number], 'pool'> & { pool: EnemyKind[] }
 type SpawnStats = { health?: number; speed?: number; damage?: number }
 type Camera = { viewWidth: number; viewHeight: number; spawnViewHeight: number; minX: number; minY: number; maxX: number; maxY: number }
@@ -136,7 +136,47 @@ function compile(source: MapSource): MapDefinition {
     if(!Object.hasOwn(rules.enemies,kind)||Object.values(stats).some(v=>!Number.isFinite(v)||v<=0))throw Error('Invalid enemy modifiers')
   return freezeDeep(JSON.parse(JSON.stringify({ ...source, columns, rows, tiles })) as MapDefinition)
 }
-const maps = { classic: compile(classic), ruinedCloister: compile(ruinedCloister) }
+const cemeteryWidth = 2048, cemeteryHeight = 1152
+const cemeteryTiles = {
+  ...tileset,
+  grave: { color: '#393f55', accent: '#68798f', solid: true },
+  crypt: { color: '#332741', accent: '#555e73', solid: true },
+  yew: { color: '#26352f', accent: '#52604a', solid: true },
+} satisfies Record<string, Tile>
+const cemetery: MapSource = {
+  id: 'condemnedCemetery', name: 'Cemitério dos Condenados',
+  description: 'Necrópole esquecida. Siga as velas, abra os baús e restaure o altar para revelar o ossuário secreto.',
+  width: cemeteryWidth, height: cemeteryHeight, tileSize,
+  bounds: { min: { x: 32, y: 32 }, max: { x: cemeteryWidth-32, y: cemeteryHeight-32 } },
+  start: { x: 1040, y: 944 }, camera: camera(cemeteryWidth,cemeteryHeight), tileset: cemeteryTiles,
+  regions: [
+    { id: 'graves', name: 'O Campo dos Sem-Nome', ...rect(0,0,22,36), neighbors: ['avenue'], tile: 'moss' },
+    { id: 'avenue', name: 'Via das Últimas Memórias', ...rect(22,0,20,36), neighbors: ['graves','ossuary'], tile: 'ash' },
+    { id: 'ossuary', name: 'Ossuário do Silêncio', ...rect(42,0,22,36), neighbors: ['avenue'], tile: 'moss' },
+  ],
+  obstacles: [
+    barrier('chapel', 28,4,8,4,'crypt'), barrier('west-crypt', 5,5,5,3,'crypt'),
+    barrier('east-crypt', 48,5,6,4,'crypt'), barrier('south-crypt', 48,26,5,3,'crypt'),
+    barrier('south-chapel', 24,25,4,3,'crypt'),
+    ...[7,12,17].flatMap(x => [12,17,22].map(y => barrier(`grave-${x}-${y}`,x,y,1,1,'grave'))),
+    ...[46,52,58].flatMap(x => [15,20].map(y => barrier(`grave-${x}-${y}`,x,y,1,1,'grave'))),
+    ...[[5,14],[9,19],[14,14],[15,25],[7,28],[9,30],[17,30],[24,18],[26,20],[37,16],[39,18],[36,29],[38,31],[47,17],[50,22],[55,17],[57,23],[51,32]].map(([x,y])=>barrier(`tomb-${x}-${y}`,x,y,1,1,'grave')),
+    ...[[2,10],[3,27],[16,5],[18,28],[25,12],[38,24],[44,10],[59,9],[59,26],[56,32],[27,31]].map(([x,y])=>barrier(`yew-${x}-${y}`,x,y,2,2,'yew')),
+    ...[[1,2],[12,2],[3,19],[14,32],[35,2],[38,8],[44,29],[60,30],[60,1]].map(([x,y])=>barrier(`ancient-yew-${x}-${y}`,x,y,2,2,'yew')),
+    barrier('west-ruin',21,0,1,7), barrier('west-broken',21,13,1,4), barrier('west-south',21,25,1,7),
+    barrier('east-ruin',42,0,1,7), barrier('east-broken',42,15,1,5), barrier('east-south',42,28,1,8),
+    barrier('secret-north',55,3,7,1), barrier('secret-west',55,4,1,4), barrier('secret-south',55,8,3,1),
+  ],
+  pointsOfInterest: [
+    { id: 'grave-chest', name: 'Baú do Coveiro', kind: 'chest', x: 368, y: 816 },
+    { id: 'memory-altar', name: 'Altar da Última Memória', kind: 'altar', x: 1040, y: 336 },
+    { id: 'hidden-ossuary', name: 'Ossuário Esquecido', kind: 'secret', x: 1904, y: 208 },
+    { id: 'mourning-altar', name: 'Altar da Brasa Fúnebre', kind: 'altar', x: 1616, y: 784 },
+  ],
+  waves: waves.map((wave,i) => i === 0 ? { ...wave, pool: ['slime','bat','slime'] } : wave),
+  bosses, enemies: {},
+}
+const maps = { classic: compile(classic), ruinedCloister: compile(ruinedCloister), condemnedCemetery: compile(cemetery) }
 export const mapIds = Object.keys(maps) as MapId[]
 export const isMapId = (value: unknown): value is MapId => typeof value === 'string' && Object.hasOwn(maps,value)
 export function getMap(id: MapId = 'classic'): MapDefinition {

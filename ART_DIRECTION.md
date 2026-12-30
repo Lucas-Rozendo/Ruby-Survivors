@@ -70,6 +70,12 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 ## Contrato das spritesheets
 
+**Marco 17.2 — Cemitério dos Condenados:** necrópole de ardósia violeta e relva fria,
+com criptas de telhas escalonadas, teixos assimétricos, lápides desgastadas e velas
+âmbar. As fraturas rubras nos telhados e o rastro de memória ligam a exploração à
+identidade do jogo. Caminhos gastos mantêm contraste moderado; baús e altares usam
+metal e rubi como acentos legíveis. [Tilesets e contrato](frontend/art/cemetery/README.md).
+
 Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. Exportar PNG RGBA sem perdas, fundo transparente, sem recorte automático, espaçamento ou rotação de células. Origem superior esquerda, índices a partir de zero. Em cada célula de 96 × 96 alinhar o apoio em (48, 83). Espelhar horizontalmente pelo eixo central e conferir os pontos de empunhadura e ponta da arma.
 
 | Linha | Conteúdo |

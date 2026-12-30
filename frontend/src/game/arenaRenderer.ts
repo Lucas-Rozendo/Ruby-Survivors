@@ -6,6 +6,7 @@ import { aimAngle } from './aim'
 import rules from './rules.json'
 import { paintArena } from './paintArena'
 import { paintTileMap } from './mapArt'
+import { paintCemetery, drawCemeteryEvents } from './cemeteryArt'
 import { getMap } from './maps'
 import type { MapId } from './maps'
 import { drawActor, enemyArtSize } from './actorArt'
@@ -69,6 +70,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const terrain = terrainBackground.getContext('2d')
     if (!terrain) throw new Error('Canvas 2D indisponível')
     if (mapId === 'classic') paintArena(terrain)
+    else if (mapId === 'condemnedCemetery') paintCemetery(terrain,map)
     else paintTileMap(terrain, map)
     terrainArt.set(mapId, terrainBackground)
   }
@@ -101,6 +103,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45), map)
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
+    if(survival.exploration)drawCemeteryEvents(ctx,map,survival.exploration,cameraX,cameraY)
     const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
       && px <= cameraX + viewWidth + margin && py >= cameraY - margin && py <= cameraY + viewHeight + margin
 

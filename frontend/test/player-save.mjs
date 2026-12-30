@@ -200,6 +200,16 @@ try {
   globalThis.fetch = async () => Response.json({ results: [{ classId: 'mage' }, { classId: 'archer' }, { classId: 'necromancer' }, { classId: 'knight' }] })
   assert.deepEqual((await loadRanking()).map(row => row.classId), ['mage', 'knight'])
   mem.set(saveKey, raw)
+  const cemeterySession = { ...session, localId: 'cemetery', game: { ...session.game, mapId: 'condemnedCemetery' } }
+  const cemeteryStatus = { ...status, kills: 0, loot: [{ itemId: 'iron-pendant', quantity: 1 }, { itemId: 'garnet-loop', quantity: 1 }] }
+  assert(recordMatch(cemeterySession, cemeteryStatus, null))
+  const afterCemetery = JSON.stringify(readPlayerSave().data)
+  assert(recordMatch(cemeterySession, cemeteryStatus, null))
+  assert.equal(JSON.stringify(readPlayerSave().data), afterCemetery)
+  assert(!recordMatch({ ...session, localId: 'classic-with-chests' }, cemeteryStatus, null))
+  assert(!recordMatch({ ...cemeterySession, localId: 'third-chest' }, { ...cemeteryStatus, loot: [{ itemId: 'iron-pendant', quantity: 3 }] }, null))
+  assert(!recordMatch({ ...cemeterySession, localId: 'unexpected-chest' }, { ...cemeteryStatus, loot: [{ itemId: 'ember-band', quantity: 1 }] }, null))
+  mem.set(saveKey, raw)
   globalThis.localStorage = { ...storage, setItem() { throw Error('quota') } }
   assert(!recordMatch({ ...session, localId: 'quota' }, status, null))
   assert.equal(mem.get(saveKey), raw)

@@ -7,7 +7,7 @@ import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
 import { emptyEquipment, starterInventory, validEquipment } from '../game/equipment'
 import type { EquipmentId, EquipmentLoadout, EquipmentSlot } from '../game/equipment'
-import { validRewards } from '../game/equipmentLoot'
+import { validRewards, cemeteryChestRewards } from '../game/equipmentLoot'
 import type { EquipmentReward } from '../game/equipmentLoot'
 
 export const saveKey = 'ruby-survivors.player-save'
@@ -55,7 +55,7 @@ function validRecord(v: unknown): v is MatchRecord {
     && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
     && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
     && (v.mapId === undefined || (v.mode === 'adventure' && isMapId(v.mapId)))
-    && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills)))
+    && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills, v.mapId === 'condemnedCemetery' ? cemeteryChestRewards : [])))
 }
 function validSave(v: unknown): v is PlayerSave {
   if (!object(v) || v.version !== saveVersion || !object(v.progress) || !object(v.settings)) return false

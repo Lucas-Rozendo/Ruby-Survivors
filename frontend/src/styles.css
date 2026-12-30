@@ -452,3 +452,4 @@ dialog { background: radial-gradient(ellipse at top, #351d2c, #18111d 72%); box-
 .map-select { width: 100%; min-width: 0; padding: .6rem; border: 1px solid var(--line); border-radius: .45rem; background: #181722; color: #f8e9dc; font: 400 1rem system-ui, sans-serif; letter-spacing: normal; text-transform: none; }
 .map-description { color: var(--muted); font-size: .85rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
 .match-map { display: block; font-size: .65em; color: var(--muted); font-weight: 400; }
+.exploration-hint { grid-column: 1 / -1; margin: 0; color: #ffd489; }

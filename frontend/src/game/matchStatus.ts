@@ -17,6 +17,7 @@ import type { SkillRanks } from './skills'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
 import { summonLimit } from './necromancy'
+import { explorationHint } from './cemeteryExploration'
 
 export type MatchStatus = SurvivalStatus & {
   maxHealth: number; kills: number; level: number; xp: number; xpNeeded: number
@@ -39,6 +40,7 @@ export type MatchStatus = SurvivalStatus & {
   summonCount?: number
   summonLimit?: number
   specialization?: SpecializationId | null
+  explorationHint?: string
 }
 
 export function activeBoss(survival: Survival) {
@@ -69,6 +71,7 @@ export function matchStatus(combat: Progress, survival: Survival,
     },
     weapon: combat.weapon, acquired: combat.acquired, upgradeRanks: { ...combat.ranks }, skillRanks: { ...combat.skillRanks },
     equipment: combat.equipment.slots,
+    ...(survival.exploration ? { explorationHint: explorationHint(survival.exploration) } : {}),
     ...(combat.necromancy ? { summonCount: combat.necromancy.summons.length, summonLimit: summonLimit(combat.specialization) } : {}),
     ...(combat.specializationsEnabled ? { specialization: combat.specialization } : {}),
     ...(combat.equipmentLoot ? { loot: combat.equipmentLoot.rewards.map(item => ({ ...item })),
@@ -98,6 +101,7 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.specialCharge !== combat.specialCharge
     || reported.dodgeCooldown !== dodgeCooldown(survival)
     || reported.lootCount !== combat.equipmentLoot?.count
+    || (survival.exploration !== undefined && reported.explorationHint !== explorationHint(survival.exploration))
     || reported.summonCount !== combat.necromancy?.summons.length
     || (combat.necromancy !== undefined && reported.summonLimit !== summonLimit(combat.specialization))
     || timedBuffs.some(id => reported.buffs[id] !== buffSeconds(survival.buffs[id], survival.elapsed))

@@ -101,6 +101,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         </div>
         {status.summonCount !== undefined && <div className="dodge-status summon-status"><span>Invocações</span><strong>{status.summonCount}/{status.summonLimit}</strong></div>}
         {mode === 'adventure' && <div className="dodge-status loot-status"><span>Equipamentos</span><strong>{status.lootCount ?? 0} coletado(s)</strong></div>}
+        {status.explorationHint && <p className="map-description exploration-hint" role="status">{status.explorationHint}</p>}
       </div>
       <GameArena game={game} adventureLoot={mode === 'adventure'} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}

@@ -14,6 +14,7 @@ import type { GolemAttack, GolemCast, GolemRock } from './golem'
 import { getMap } from './maps'
 import type { MapDefinition } from './maps'
 import { createNavigation, freeAt, wallFraction } from './mapCollision'
+import { createExploration } from './cemeteryExploration'
 
 export const survivalConfig = rules.survival
 
@@ -39,7 +40,7 @@ export const elapsedSeconds = (state: Survival) => Math.floor(state.elapsed + 1e
 
 export function createSurvival(seed: number, health = Number(survivalConfig.health), map: MapDefinition = getMap()) {
   return {
-    map, navigation: createNavigation(),
+    map, navigation: createNavigation(), exploration: createExploration(map),
     enemies: [] as Enemy[],
     collisionX: new Float64Array(survivalConfig.enemyLimit),
     collisionY: new Float64Array(survivalConfig.enemyLimit),
