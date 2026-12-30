@@ -90,7 +90,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
-            <UpgradeIcon id={game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>
+            <UpgradeIcon id={game.classId === 'archer' ? 'pierce' : game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>
             <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>

@@ -1,8 +1,8 @@
 import type { ClassId } from './classes'
 import rules from './rules.json'
-import { equippedStats } from './combat'
+import { equippedStats, effectiveCriticalChance } from './combat'
 import type { Progress } from './combat'
-import { armorReduction, criticalChance, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
+import { armorReduction, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
 import type { Acquired, Choice, Upgrade } from './progression'
 import { agilityScale, buffSeconds, furyScale, movementSpeed, protectionScale, timedBuffs } from './rareDrops'
 import type { BuffTimers } from './rareDrops'
@@ -82,7 +82,7 @@ export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRank
     attacksPerSecond: agilityScale(buffs.agility > 0) / stats.interval,
     speed: movementSpeed(ranks.boots, buffs.agility > 0) * (1 + gear.bonuses.speed) * spec.movement,
     regen: regeneration(maxHealth, ranks.regen),
-    crit: Math.min(1, criticalChance(ranks.crit) + gear.bonuses.crit),
+    crit: effectiveCriticalChance(classId, ranks.crit, gear.bonuses.crit, specialization),
     multiplier: criticalDamage(ranks.critPower),
     reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks) - gear.bonuses.armor - spec.armor) * protectionScale(buffs.protection > 0),
   }

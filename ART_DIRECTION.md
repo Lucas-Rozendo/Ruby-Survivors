@@ -64,6 +64,8 @@ Para os dois espaços previstos no GDD, usar moldura alongada para arma e aro fe
 
 **Marco 16.1:** os heróis originais mantêm as linhas 7–8. O mago tem capuz vinho em ponta e manto bifurcado; o cavaleiro tem elmo fechado, ombreiras largas em aço/bronze e tabardo. A empunhadura continua independente do corpo. Cada especialização tem ícone, nome, pequeno selo de chão com silhueta própria e acento cromático no especial: brasa, geada, violeta arcano, ouro de vigília, cobre pesado ou jade de mobilidade. O acento não substitui os avisos hostis nem as marcas de rubi.
 
+**Marco 16.2:** arqueiro original com capuz verde cinzento, couro, aljava assimétrica e arco recurvo desenhado separadamente; silhueta mais leve que as outras classes. Flechas de madeira, ponta clara e penas visíveis na trajetória; a salva usa um arco direcional de luz, sem preencher a tela. Acentos âmbar, verde e azul acinzentado distinguem as especializações, também por selos e ícones. A linha 10 acrescenta 12 quadros, sem alterar os demais atores.
+
 ## Contrato das spritesheets
 
 Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. Exportar PNG RGBA sem perdas, fundo transparente, sem recorte automático, espaçamento ou rotação de células. Origem superior esquerda, índices a partir de zero. Em cada célula de 96 × 96 alinhar o apoio em (48, 83). Espelhar horizontalmente pelo eixo central e conferir os pontos de empunhadura e ponta da arma.
@@ -74,6 +76,7 @@ Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. 
 | 4–6 | Elite, minichefe, Golem |
 | 7–8 | Mago, cavaleiro |
 | 9 | Extensão do Golem, quadros lógicos 12–17 nas colunas 0–5 |
+| 10 | Arqueiro: repouso 0/8, caminhada 1–4, preparação 5, soltura 6, recuperação 7, morte 9–11 |
 
 Repouso em 0, deslocamento em 1–4, ações conforme a classe em 5–7, recuperação do Golem em 8 e morte em 9–11. No Golem, reservar 5–6 → 7 → 8 para o abalo, 12–13 → 14 → 8 para a erupção no peito e 15–16 → 17 → 8 para o arremesso.
 

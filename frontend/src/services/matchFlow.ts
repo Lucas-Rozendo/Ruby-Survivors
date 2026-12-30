@@ -1,5 +1,6 @@
 import type { MatchStatus } from '../game/matchStatus'
 import type { ClassId } from '../game/classes'
+import { isCompetitiveClassId } from '../game/classes'
 import { gameSetup } from '../game/session'
 import type { Session } from '../game/session'
 import { openMatch, finalize } from './matches'
@@ -14,6 +15,7 @@ export async function beginSession(mode: Session['mode'], player: string, classI
     const equipment = Object.freeze({ ...readPlayerSave().data.equipment[classId] })
     return { mode, localId, game: { ...gameSetup(seed, classId), equipment } }
   }
+  if (!isCompetitiveClassId(classId)) throw Error('Esta classe está disponível somente na aventura.')
   return openMatch(player, classId, playerToken())
 }
 
@@ -23,6 +25,8 @@ export async function finishSession(session: Session, status: MatchStatus, playe
     if (!recordMatch(session, status, null)) onSaveFailure()
     return null
   }
+  if (!isCompetitiveClassId(session.game.classId) || status.classId !== session.game.classId)
+    throw Error('Sessão incompatível.')
   savePendingResult({ session, status, player })
   const score = await finalize(session, status, onQueue)
   if (!recordMatch(session, status, score)) onSaveFailure()

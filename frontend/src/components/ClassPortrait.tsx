@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { drawActor, loadActors } from '../game/actorArt'
 import { drawKnightSword } from '../game/knightSprites'
+import { drawWeapon } from '../game/weaponArt'
 import type { ClassId } from '../game/classes'
 
 export function ClassPortrait({ classId }: { classId: ClassId }) {
@@ -19,6 +20,9 @@ export function ClassPortrait({ classId }: { classId: ClassId }) {
       if (classId === 'knight') {
         ctx.rotate(-Math.PI / 3)
         drawKnightSword(ctx)
+      } else if (classId === 'archer') {
+        ctx.rotate(-Math.PI / 8)
+        drawWeapon(ctx, 'bow', true)
       } else {
         ctx.rotate(-Math.PI / 2.5)
         ctx.fillStyle = '#a37952'

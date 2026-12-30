@@ -25,6 +25,7 @@ import type { EquipmentLoadout } from './equipment'
 import { createEquipmentLoot } from './equipmentLoot'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
+import { archerCombat } from './archerRules'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -36,6 +37,7 @@ type Shot = Vector & {
   muzzle?: Vector; flight?: number
   burst?: WeakSet<Enemy>; stormHits?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
   stormSpecialization?: SpecializationId
+  arrow?: boolean
 }
 type Crystal = Vector & { xp: number }
 export type Progress = ReturnType<typeof createCombat>
@@ -46,6 +48,7 @@ export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
 export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
+  if (classId === 'archer' && !specializationsEnabled) throw Error('archer requires adventure mode')
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
@@ -94,13 +97,18 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
   }
 }
 
+export function effectiveCriticalChance(classId: ClassId, rank: number, gearCrit: number, specialization?: SpecializationId | null) {
+  return Math.min(1, criticalChance(rank) + gearCrit + (classId === 'archer' ? archerCombat.critBonus : 0)
+    + specializationModifiers(specialization).crit)
+}
+
 function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true, source: 'manual' | 'special' | 'reaction' | Element = charge ? 'manual' : 'special') {
   const { enemies } = survival
   const enemy = enemies[index]
   if (source === 'manual') prime(enemy, survival.elapsed)
   else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
-  const critical = source !== 'reaction' && combat.critRandom() < Math.min(1, criticalChance(combat.ranks.crit) + combat.equipment.bonuses.crit)
+  const critical = source !== 'reaction' && combat.critRandom() < effectiveCriticalChance(combat.classId, combat.ranks.crit, combat.equipment.bonuses.crit, combat.specialization)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
   combat.hitCount++
   if (critical) combat.criticalHits++
@@ -190,7 +198,8 @@ export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ran
   const spec = specializationModifiers(combat.specialization)
   return { ...stats, damage: stats.damage * (1 + damage) * spec.damage,
     interval: stats.interval / (1 + cadence) / spec.cadence,
-    range: stats.range * spec.range, windup: stats.windup * spec.windup }
+    range: stats.range * spec.range, windup: stats.windup * spec.windup,
+    extraHits: stats.extraHits + spec.pierce }
 }
 
 function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number) {
@@ -204,10 +213,11 @@ const targetGroup = (enemy: Enemy) => isBoss(enemy.kind) ? 'boss' : enemy.kind =
 function strikeStorm(combat: Progress, survival: Survival, shot: Shot, travel: number) {
   const { burst, stormHits } = shot
   if (!burst || !stormHits) return
-  const ux = shot.vx / shotSpeed, uy = shot.vy / shotSpeed
+  const speed = shot.speed ?? shotSpeed
+  const ux = shot.vx / speed, uy = shot.vy / speed
   for (let i = survival.enemies.length - 1; i >= 0; i--) {
     const enemy = survival.enemies[i]
-    if (burst.has(enemy) || contactDistance(shot, enemy, ux, uy, travel) === Infinity) continue
+    if (burst.has(enemy) || (shot.arrow && stormHits.has(enemy)) || contactDistance(shot, enemy, ux, uy, travel) === Infinity) continue
     const group = targetGroup(enemy)
     const scale = stormHits.has(enemy) ? stormRepeatDamage[group]
       : group === 'common' ? 1 : specialResistance[group]
@@ -245,6 +255,42 @@ function updateWhirlwind(combat: Progress, survival: Survival, player: Vector) {
   if (spin.next === config.specialRings.length) combat.whirlwind = null
 }
 
+function arrowOrigin(player: Vector, angle: number) {
+  const vx = Math.cos(angle), vy = Math.sin(angle), forward = archerCombat.muzzleForward
+  const reach = weaponGrip.forward + weaponTip.bow - forward
+  return { x: player.x + vx * forward, y: player.y + vy * forward,
+    muzzle: { x: vx * reach, y: vy * reach - weaponGrip.height }, flight: 0, arrow: true as const }
+}
+
+function projectileLimit(combat: Progress) {
+  return maxShots - (combat.classId === 'archer' ? classes.archer.specialShots : classes.mage.specialShots)
+}
+
+function castProjectiles(combat: Progress, player: Vector, aim: number, elapsed: number, stats: ReturnType<typeof equippedStats>) {
+  const { shots, weapon } = combat
+  const { range, damage: power, speed, blast, projectiles: count, extraHits } = stats
+  const limit = projectileLimit(combat)
+  if (shots.length >= limit) return
+  const angle = aimAngle(aim), vx = Math.cos(angle), vy = Math.sin(angle)
+  const reach = weaponGrip.forward + weaponTip[weapon.id]
+  for (let i = 0; i < count && shots.length < limit; i++) {
+    const offset = (i - (count - 1) / 2) * 7
+    const direction = angle + (weapon.tier ? offset * .024 : 0)
+    const arrow = weapon.id === 'bow'
+    const distance = arrow ? Math.max(0, range - archerCombat.muzzleForward) : range
+    const origin = arrow ? arrowOrigin(player, direction) : {
+      x: player.x - vy * offset, y: player.y + vx * offset,
+      muzzle: { x: vx * reach + vy * offset, y: vy * reach - weaponGrip.height - vx * offset } }
+    shots.push({ x: origin.x, y: origin.y, vx: Math.cos(direction) * speed, vy: Math.sin(direction) * speed,
+      muzzle: origin.muzzle, flight: 0,
+      life: weapon.tier || combat.specialization || arrow ? Math.max(shotLifetime, range / speed) : shotLifetime,
+      remaining: distance, damage: power,
+      ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}),
+      ...(arrow ? { speed, arrow: true } : {}) })
+  }
+  combat.lastCast = { aim, at: elapsed, weapon: weapon.id }
+}
+
 export function updateCombat(combat: Progress, survival: Survival, player: Vector, dt: number,
   aim: number, firing: boolean, special = false) {
   if (combat.offers.length || survival.ended) return
@@ -254,7 +300,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const spec = specializationModifiers(combat.specialization)
   const powerScale = 1 + ranks.power * upgrades.power.bonus
   const { weapon } = combat
-  const { damage: power, range, interval, windup, sweep, arc, width, speed, blast, projectiles: count, extraHits } = equippedStats(combat)
+  const stats = equippedStats(combat)
+  const { damage: power, range, interval, windup, sweep, arc, width } = stats
   const agility = buffActive(survival.buffs.agility, elapsed) && elapsed >= combat.lastSpecialAt + classRule.specialLock
   combat.cooldown = Math.max(0, combat.cooldown - dt * agilityScale(agility))
   if (special && combat.specialCharge === specialCost && !combat.whirlwind
@@ -271,24 +318,31 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim),
         ...(combat.specialization ? { pulseInterval: classes.knight.specialPulseInterval * spec.pulseInterval, rangeScale: spec.specialRange } : {}) }
     } else {
-      const count = classes.mage.specialShots
+      const archer = combat.classId === 'archer'
+      const config = archer ? classes.archer : classes.mage
+      const count = config.specialShots
+      const speed = archer ? archerCombat.specialSpeed : shotSpeed
+      const spread = archerCombat.specialArcDegrees * Math.PI / 180 * spec.specialArc
       if (shots.length + count > maxShots) shots.splice(0, shots.length + count - maxShots)
       const stormHits = new WeakSet<Enemy>()
       const direction = aimAngle(aim)
       for (let i = 0; i < count; i++) {
-        const angle = direction + Math.PI * 2 * i / count
-        shots.push({ ...player, vx: Math.cos(angle) * shotSpeed, vy: Math.sin(angle) * shotSpeed,
-          life: classes.mage.specialLifetime, remaining: classRule.specialRange * spec.specialRange, damage: specialPower,
+        const angle = direction + (archer ? spread * (i / (count - 1) - .5) : Math.PI * 2 * i / count)
+        shots.push({ ...(archer ? { ...arrowOrigin(player, angle), speed } : player), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          life: config.specialLifetime, remaining: classRule.specialRange * spec.specialRange - (archer ? archerCombat.muzzleForward : 0), damage: specialPower,
           burst: new WeakSet(), stormHits, ...(combat.specialization ? { stormSpecialization: combat.specialization } : {}) })
       }
-      effect(combat, player, 'storm', 0.43, { radius: 108 })
+      if (archer) effect(combat, player, 'volley', .43, { radius: 108, angle: direction, arc: spread })
+      else effect(combat, player, 'storm', 0.43, { radius: 108 })
     }
   }
   updateWhirlwind(combat, survival, player)
   if (combat.swing && !combat.swing.struck && elapsed + 1e-8 >= combat.swing.started + windup) {
     combat.swing.struck = true
     const angle = aimAngle(combat.swing.aim)
-    if (weapon.id === 'spear') {
+    if (weapon.id === 'bow') {
+      castProjectiles(combat, player, combat.swing.aim, elapsed, stats)
+    } else if (weapon.id === 'spear') {
       strikeLine(combat, player, survival, range, width, power, angle)
       effect(combat, player, 'thrust', sweep, { radius: range, angle })
     } else {
@@ -297,30 +351,15 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     }
   }
   if (combat.cooldown === 0) combat.swing = null
-  if (combat.cooldown === 0 && firing && combat.classId === 'knight') {
+  if (combat.cooldown === 0 && firing && (combat.classId === 'knight' || (weapon.id === 'bow' && shots.length < projectileLimit(combat)))) {
     combat.swing = { aim, started: elapsed, struck: false }
     combat.cooldown = interval
   } else if (combat.cooldown === 0 && firing && weapon.id === 'ray') {
     strikeLine(combat, player, survival, range, width, power, aimAngle(aim))
     combat.lastCast = { aim, at: elapsed, weapon: weapon.id }
     combat.cooldown = interval
-  } else if (combat.cooldown === 0 && firing && shots.length < maxShots - classes.mage.specialShots) {
-    const angle = aimAngle(aim)
-    const vx = Math.cos(angle)
-    const vy = Math.sin(angle)
-    const limit = maxShots - classes.mage.specialShots
-    const reach = weaponGrip.forward + weaponTip[weapon.id]
-    for (let i = 0; i < count && shots.length < limit; i++) {
-      const offset = (i - (count - 1) / 2) * 7
-      const direction = angle + (weapon.tier ? offset * .024 : 0)
-      shots.push({ x: player.x - vy * offset, y: player.y + vx * offset,
-        vx: Math.cos(direction) * speed, vy: Math.sin(direction) * speed,
-        muzzle: { x: vx * reach + vy * offset, y: vy * reach - weaponGrip.height - vx * offset }, flight: 0,
-        life: weapon.tier || combat.specialization ? Math.max(shotLifetime, range / speed) : shotLifetime,
-        remaining: range, damage: power,
-        ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}) })
-    }
-    combat.lastCast = { aim, at: elapsed, weapon: weapon.id }
+  } else if (combat.cooldown === 0 && firing && weapon.id !== 'bow' && shots.length < projectileLimit(combat)) {
+    castProjectiles(combat, player, aim, elapsed, stats)
     combat.cooldown = interval
   }
 

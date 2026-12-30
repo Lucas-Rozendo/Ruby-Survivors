@@ -2,8 +2,9 @@ import rules from './rules.json'
 import { aimAngle } from './aim'
 import type { ClassId } from './classes'
 import type { Vector } from './movement'
+import { archerCombat } from './archerRules'
 
-export const dodgeRule = rules.combat.dodge
+export const dodgeRule = { ...rules.combat.dodge, archer: archerCombat.dodge }
 export function createDodge() {
   return { remaining: 0, cooldown: 0, active: false, x: 0, y: 0, uses: 0 }
 }

@@ -2,7 +2,7 @@ import rules from '../game/rules.json'
 import type { MatchStatus } from '../game/matchStatus'
 import { compatible, competitive, gameSetup } from '../game/session'
 import type { CompetitiveSession } from '../game/session'
-import { isClassId } from '../game/classes'
+import { isCompetitiveClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
 
 async function post(path: string, data: unknown) {
@@ -33,14 +33,16 @@ function comparableRules(config: unknown) {
 const localRules = comparableRules(rules)
 
 export async function openMatch(player: string, classId: ClassId, token: string): Promise<CompetitiveSession> {
+  if (!isCompetitiveClassId(classId)) throw Error('Esta classe está disponível somente na aventura.')
   const session = await post('', { ...competitive, player, token, classId })
   if (!compatible(session) || comparableRules(session.config) !== localRules) throw Error('Recarregue para atualizar as regras.')
-  if (!isClassId(session.classId) || session.classId !== classId) throw Error('Classe da partida inválida.')
+  if (!isCompetitiveClassId(session.classId) || session.classId !== classId) throw Error('Classe da partida inválida.')
   return { ...competitive, id: session.id, game: gameSetup(session.seed, session.classId) }
 }
 
 export async function finalize(session: CompetitiveSession, status: MatchStatus, onQueue: (ahead: number | null) => void): Promise<number> {
-  if (session.mode !== 'competitive' || !session.id || !compatible(session)) throw Error('Sessão incompatível.')
+  if (session.mode !== 'competitive' || !session.id || !compatible(session)
+    || !isCompetitiveClassId(session.game.classId) || status.classId !== session.game.classId) throw Error('Sessão incompatível.')
   const { health, seconds, kills, level, bossesDefeated: bosses } = status
   const path = '/' + session.id
   let answer = await post(path + '/finalizar', {

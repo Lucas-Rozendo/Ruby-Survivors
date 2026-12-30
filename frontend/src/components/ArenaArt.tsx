@@ -24,6 +24,7 @@ export function ArenaArt({ champions = false }: { champions?: boolean }) {
       drawActor(context, actors, 'golem', 0, x + 9, y - 26, 108)
       drawActor(context, actors, 'knight', 0, x - 31, y + 5, 55)
       drawActor(context, actors, 'mage', 0, x + 34, y + 12, 56)
+      drawActor(context, actors, 'archer', 0, x + 65, y + 21, 52)
     }).catch(() => {})
     return () => { active = false }
   }, [champions])

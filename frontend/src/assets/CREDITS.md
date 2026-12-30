@@ -4,7 +4,7 @@
 
 ## Marco 9.6
 
-- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 10 linhas, células de 96 × 96 px. A última linha inclui seis poses do Ruby Golem criadas no Marco 9.6.4. O projeto pode usar e adaptar a folha e seu código-fonte.
+- `crypt-actors.png`: arte original produzida para Ruby Survivors com desenho vetorial rasterizado sem suavização em `frontend/art/draw-sprites.cjs`. Folha RGBA de 12 colunas por 11 linhas, células de 96 × 96 px. A linha 9 inclui seis poses do Ruby Golem criadas no Marco 9.6.4; a linha 10 contém o arqueiro original do Marco 16.2. O projeto pode usar e adaptar a folha e seu código-fonte.
 - `crypt-upgrades.png`: relíquias originais geradas com OpenAI ImageGen para Ruby Survivors, selecionadas e preparadas para o atlas RGBA de 4 × 4. Inclui ícones reutilizados no HUD e variações de cor para reservas. O projeto pode usar e adaptar as imagens.
 - Cenário da cripta, arma e efeitos: arte original desenhada para o jogo. As imagens do usuário e Death Must Die serviram de referência para a direção artística. Nenhuma imagem de referência ou sprite de terceiros foi incorporado.
 
@@ -35,3 +35,7 @@ Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `
 ## Marco 16.1
 
 - Novos sprites originais de Ruby Mage e Crimson Knight, desenhados em grade de 96 x 96 px no gerador `frontend/art/draw-sprites.cjs`. As linhas 7 e 8 de `crypt-actors.png` foram redesenhadas; os inimigos e Golem preservam exatamente os pixels antigos. As armas continuam separadas dos corpos para manter empunhadura e animações do jogo. As referências fornecidas orientaram contraste, materiais e silhuetas, sem copiar seus sprites.
+
+## Marco 16.2
+
+- Arqueiro original: 12 quadros de 96 × 96 px na linha 10 (índice base zero) de `crypt-actors.png`, gerados por `frontend/art/draw-sprites.cjs`. Capuz verde, gola assimétrica, couro e aljava em diagonal distinguem o personagem dos demais. Repouso, passada, preparação, soltura, recuperação e queda foram desenhados separadamente. A arte não contém recortes da referência; o arco permanece separado do corpo.

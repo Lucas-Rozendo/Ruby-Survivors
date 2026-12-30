@@ -1,4 +1,4 @@
-import { isClassId } from '../game/classes'
+import { isClassId, isCompetitiveClassId } from '../game/classes'
 import type { ClassId } from '../game/classes'
 import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
@@ -10,7 +10,7 @@ import type { EquipmentReward } from '../game/equipmentLoot'
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 3
+export const saveVersion = 4
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
@@ -33,8 +33,8 @@ export function newPlayerSave(): PlayerSave {
   return {
     version: saveVersion,
     progress: { matches: 0, victories: 0, seconds: 0, kills: 0, bosses: 0, bestLevel: 0 },
-    unlocks: ['class:mage', 'class:knight'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
-    equipment: { mage: emptyEquipment(), knight: emptyEquipment() },
+    unlocks: ['class:mage', 'class:knight', 'class:archer'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
+    equipment: { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment() },
   }
 }
 
@@ -47,7 +47,7 @@ function validAudio(v: unknown): v is AudioSettings {
 }
 function validRecord(v: unknown): v is MatchRecord {
   return object(v) && identifier(v.id) && (v.mode === 'adventure' || v.mode === 'competitive')
-    && typeof v.classId === 'string' && isClassId(v.classId) && count(v.finishedAt)
+    && (v.mode === 'competitive' ? isCompetitiveClassId(v.classId) : isClassId(v.classId)) && count(v.finishedAt)
     && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
     && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
     && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills)))
@@ -62,9 +62,10 @@ function validSave(v: unknown): v is PlayerSave {
     && new Set(v.history.map(r => r.id)).size === v.history.length
     && Array.isArray(v.inventory) && v.inventory.every(i => object(i) && identifier(i.itemId) && count(i.quantity) && i.quantity > 0)
     && new Set(v.inventory.map(i => i.itemId)).size === v.inventory.length
-    && object(v.equipment) && Object.keys(v.equipment).length === 2
+    && object(v.equipment) && Object.keys(v.equipment).length === 3
     && validEquipment(v.equipment.mage, 'mage', v.inventory)
     && validEquipment(v.equipment.knight, 'knight', v.inventory)
+    && validEquipment(v.equipment.archer, 'archer', v.inventory)
 }
 
 // Each future schema version must add a migration from its predecessor here,
@@ -77,6 +78,16 @@ const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
       equipment: { mage: emptyEquipment(), knight: emptyEquipment() } }
   },
   2: value => object(value) ? { ...value, version: 3 } : value,
+  3: value => {
+    if (!object(value) || !object(value.equipment) || Object.keys(value.equipment).length !== 2
+      || !Object.hasOwn(value.equipment, 'mage') || !Object.hasOwn(value.equipment, 'knight')
+      || !Array.isArray(value.unlocks) || !value.unlocks.every(identifier)) return value
+    return {
+      ...value, version: 4,
+      unlocks: value.unlocks.includes('class:archer') ? value.unlocks : [...value.unlocks, 'class:archer'],
+      equipment: { ...value.equipment, archer: emptyEquipment() },
+    }
+  },
 }
 function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
   try {

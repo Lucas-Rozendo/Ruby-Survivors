@@ -34,6 +34,7 @@ export const equipmentCatalog = {
   'ash-treads': { name: 'Botas da Cinza Fria', slot: 'boots', rarity: 'uncommon', attributes: { speed: .05, armor: .02 } },
   'garnet-loop': { name: 'Anel do Granizo Rubro', slot: 'ring', rarity: 'epic', attributes: { crit: .06, damage: .04 } },
   'iron-pendant': { name: 'Pingente da Última Hora', slot: 'amulet', rarity: 'rare', attributes: { health: 8, cadence: .08 } },
+  'veil-bow': { name: 'Arco da Folha Oca', slot: 'weapon', rarity: 'rare', classId: 'archer', attributes: { crit: .06, damage: .1 } },
 } satisfies Record<string, Item>
 export type EquipmentId = keyof typeof equipmentCatalog
 export const equipmentIds = Object.keys(equipmentCatalog) as EquipmentId[]

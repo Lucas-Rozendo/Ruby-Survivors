@@ -7,6 +7,12 @@ const palette: Record<string, string> = {
   G: '#bb9157', Y: '#f0ca83', R: '#a62949', F: '#f46b79', V: '#69417f', L: '#b19be0',
 }
 const sprites: Record<EquipmentId, string[]> = {
+  'veil-bow': [
+    '.........KKK..','.......KKGGK..','......KGGYK...','.....KGYKK....',
+    '....KGBK.K....','...KGBK..K....','...KGBK.K.....','...KBBKK......',
+    '...KGGK.......','....KGYK......','.....KGBK.....','......KGBK....',
+    '.......KKGK...','.........KK...',
+  ],
   'cinder-rod': [
     '..........KK..','.........KRFK.','........KFRFK.','.......KRRRK..',
     '.......KYGK...','......KGBK....','.....KGBK.....','....KGBK......',

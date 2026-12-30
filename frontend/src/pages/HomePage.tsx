@@ -2,7 +2,7 @@ import type { Session } from '../game/session'
 import { useRef } from 'react'
 import { ArenaArt } from '../components/ArenaArt'
 import { survivalConfig } from '../game/survival'
-import { classes, specialCost } from '../game/classes'
+import { classes, isCompetitiveClassId, specialCost } from '../game/classes'
 import type { ClassId } from '../game/classes'
 import { ClassPortrait } from '../components/ClassPortrait'
 import { specializations, specializationChoices, specializationLevel } from '../game/specializations'
@@ -21,6 +21,7 @@ type Props = {
 
 export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
+  const onlineClass = isCompetitiveClassId(classId)
 
   return (
     <>
@@ -34,11 +35,11 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
       </section>
       <form className="menu" onSubmit={(event) => {
         event.preventDefault()
-        if (player.trim()) play('competitive')
+        if (onlineClass && player.trim()) play('competitive')
       }}>
         <label className="field">
           Nome do sobrevivente (competitivo)
-          <input required maxLength={24} pattern={'.*\\S.*'} value={player}
+          <input required={onlineClass} disabled={!onlineClass} maxLength={24} pattern={'.*\\S.*'} value={player}
             onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
         </label>
         <fieldset className="class-picker">
@@ -54,10 +55,11 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
                       <ClassPortrait classId={id} />
                       <div><strong>{character.name}</strong><small>{character.weapon}</small></div>
                     </div>
-                    <small>{character.health} HP · {character.damage} de dano · {id === 'mage' ? 'Longo alcance' : 'Corpo a corpo'}</small>
+                    <small>{character.health} HP · {character.damage} de dano · {id === 'knight' ? 'Corpo a corpo' : id === 'archer' ? 'Precisão a distância' : 'Longo alcance'}</small>
                     <p>{character.description}</p>
                     <p><strong>{character.special}</strong><small>{character.specialDescription}</small></p>
                     <small>Aventura · Nível {specializationLevel}: {specializationChoices[id].map(key => specializations[key].name).join(' · ')}</small>
+                    {!isCompetitiveClassId(id) && <small>Exclusivo da Aventura</small>}
                   </div>
                 </label>
               )
@@ -70,7 +72,8 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           {offlineReady ? ' Jogo preparado para abrir sem conexão neste navegador.'
             : offlineReady === null ? ' A abertura sem conexão requer o build de produção com cache habilitado.'
             : ' Para abrir sem conexão, carregue o jogo primeiro e aguarde a preparação dos arquivos.'}</p>
-        <button type="submit">Jogar competitivo online</button>
+        <button type="submit" disabled={!onlineClass}>Jogar competitivo online</button>
+        {!onlineClass && <p className="arena-controls">O arqueiro é exclusivo da Aventura. Para disputar o ranking, selecione Mago ou Cavaleiro.</p>}
         {recover && <button type="button" onClick={recover}>Recuperar partida competitiva</button>}
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>

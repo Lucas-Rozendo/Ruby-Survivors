@@ -202,6 +202,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
                   <small className="upgrade-rank">
                     Dano {Math.round(stats.damage)} · Alcance {Math.round(stats.range)} · {(1 / stats.interval).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/s
                     {next.id === 'staff' && ` · ${stats.projectiles} proj.`}
+                    {next.id === 'bow' && ` · ${stats.extraHits + 1} alvos/flecha`}
                   </small>
                 </button>
               )

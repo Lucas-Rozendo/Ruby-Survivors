@@ -5,7 +5,7 @@ const { deflateSync } = require('node:zlib')
 
 const cell = 96
 const columns = 12
-const rows = 10
+const rows = 11
 const width = cell * columns
 const height = cell * rows
 const stride = width * 4 + 1
@@ -438,6 +438,143 @@ function hero(frame, knight) {
   }
 }
 
+// Marco 16.2: forest scout, short scarf, asymmetrical quiver and separate bow overlay.
+const scoutDeep = '#192b2b', scoutGreen = '#304740', scoutLight = '#4d6650', scoutEdge = '#7a8c65'
+const leatherDark = '#362b27', leather = '#604534', leatherLight = '#99704a'
+const scoutPoses = [
+  { x: 0, y: 0, feet: [-8, 83, 8, 83], scarf: 0, hand: [16, 55], draw: [-16, 54] },
+  { x: -1, y: 0, feet: [-14, 83, 11, 77], scarf: -4, hand: [16, 55], draw: [-19, 57] },
+  { x: 0, y: -2, feet: [-6, 83, 8, 79], scarf: -3, hand: [16, 54], draw: [-14, 50] },
+  { x: 1, y: 0, feet: [-11, 77, 14, 83], scarf: 3, hand: [16, 55], draw: [-12, 49] },
+  { x: 0, y: -1, feet: [-8, 79, 6, 83], scarf: 4, hand: [16, 54], draw: [-19, 56] },
+  { x: -2, y: 1, feet: [-13, 83, 10, 83], scarf: -4, hand: [15, 54], draw: [-4, 37] },
+  { x: 1, y: -1, feet: [-12, 83, 12, 81], scarf: -6, hand: [17, 54], draw: [-22, 37] },
+  { x: 1, y: 1, feet: [-10, 81, 12, 83], scarf: 3, hand: [16, 55], draw: [-20, 50] },
+  { x: 0, y: 1, feet: [-8, 83, 8, 83], scarf: 1, hand: [16, 55], draw: [-16, 54] },
+  { x: -3, y: 8, feet: [-12, 83, 13, 83], scarf: -5, hand: [15, 65], draw: [-21, 65] },
+  { x: -5, y: 18, feet: [-15, 83, 12, 83], scarf: -7, hand: [16, 74], draw: [-24, 72] },
+]
+
+function archer(frame) {
+  if (frame === 11) {
+    // Grounded final silhouette retains the quiver and the olive cap.
+    poly(heroInk, [18, 78], [23, 65], [41, 63], [51, 70], [72, 72], [81, 79], [72, 84], [22, 84])
+    poly(leatherDark, [22, 78], [25, 68], [41, 66], [48, 71], [64, 75], [73, 79], [70, 82], [24, 82])
+    poly(scoutGreen, [24, 71], [30, 65], [37, 67], [45, 75], [32, 79], [26, 77])
+    poly(scoutLight, [27, 70], [31, 67], [36, 68], [39, 73], [30, 75])
+    poly(heroInk, [40, 68], [44, 64], [65, 66], [66, 73], [57, 76], [44, 73])
+    poly(leather, [43, 68], [45, 66], [62, 68], [63, 72], [56, 73], [45, 71])
+    line(47, 67, 58, 69, leatherLight, 2)
+    line(58, 67, 74, 63, heroEdge)
+    line(58, 68, 76, 66, scoutEdge)
+    line(73, 64, 76, 63, scoutLight, 2)
+    return
+  }
+  const p = scoutPoses[frame], x = 48 + p.x, y = p.y
+  const by = b => frame >= 9 && b > 50 ? Math.round(y + 50 + (b - 50) * (33 - y) / 33) : y + b
+  const part = (c, ...pts) => poly(c, ...pts.map(([a, b]) => [x + a, by(b)]))
+  const seam = (a, b, c, d, color, w = 1) => line(x + a, by(b), x + c, by(d), color, w)
+  const flap = p.scarf
+  // Open-legged outline and trailing shoulder scarf. No robe touching the ankles.
+  part(heroInk, [-13, 29], [6, 29], [8, 44], [-2, 58], [-18 + flap, 68], [-18 + flap, 60], [-26 + flap, 62], [-19 + flap, 47])
+  part(scoutDeep, [-12, 32], [4, 31], [6, 43], [-3, 55], [-17 + flap, 65], [-17 + flap, 58], [-23 + flap, 60], [-17 + flap, 46])
+  part(scoutGreen, [-11, 34], [-3, 32], [-5, 45], [-9 + flap, 52], [-18 + flap, 59], [-16 + flap, 47])
+  seam(-15, 38, -17 + flap, 53, scoutLight)
+
+  // Back quiver and four arrow fletchings remain readable against both green and stone.
+  part(heroInk, [-22, 30], [-12, 26], [-6, 31], [1, 59], [-5, 66], [-13, 63], [-19, 47])
+  part(leatherDark, [-20, 31], [-12, 29], [-8, 32], [-1, 59], [-6, 63], [-11, 61])
+  part(leather, [-19, 31], [-15, 29], [-10, 32], [-4, 57], [-7, 60], [-13, 50])
+  for (let i = 0; i < 4; i++) {
+    const a = -25 + i * 4, b = 10 + [2, -1, 4, 0][i]
+    seam(a, b, -12 + i * 2, 34, heroInk, 3)
+    seam(a, b, -12 + i * 2, 34, leatherLight)
+    part(heroInk, [a - 3, b], [a + 1, b - 2], [a + 6, b + 10], [a + 2, b + 13], [a - 2, b + 6])
+    part(i % 2 ? scoutLight : heroSteel, [a - 2, b + 1], [a + 1, b], [a + 4, b + 9], [a + 2, b + 11], [a, b + 5])
+    seam(a, b + 1, a + 3, b + 8, scoutEdge)
+  }
+  part(leather, [-22, 30], [-13, 26], [-7, 29], [-7, 34], [-20, 37])
+  seam(-20, 31, -12, 28, leatherLight, 2)
+  seam(-20, 36, -10, 32, heroGold)
+  seam(-13, 53, -5, 50, leatherLight, 2)
+
+  // Independently planted feet and leather greaves; the trailing foot rises in passing poses.
+  for (const leg of [0, 1].sort((a, b) => p.feet[a * 2 + 1] - p.feet[b * 2 + 1])) {
+    const sign = leg ? 1 : -1, foot = 48 + p.feet[leg * 2], sole = p.feet[leg * 2 + 1]
+    const hip = x + sign * 7, hipY = Math.min(y + 53, sole - 24)
+    const knee = (hip + foot) >> 1, kneeY = Math.min(sole - 12, hipY + 14)
+    poly(heroInk, [hip - 6, hipY], [hip + 6, hipY - 1], [knee + 5, kneeY], [foot + 5, sole - 8], [foot + 9, sole - 4], [foot + 9, sole + 1], [foot - 6, sole + 1], [foot - 6, sole - 8], [knee - 6, kneeY])
+    poly(heroSlate, [hip - 5, hipY + 1], [hip + 5, hipY + 1], [knee + 4, kneeY], [foot + 4, sole - 8], [foot + 7, sole - 4], [foot + 7, sole - 1], [foot - 5, sole - 1], [foot - 5, sole - 8], [knee - 5, kneeY])
+    poly(sole === 83 ? heroIron : heroShade, [hip - 4, hipY + 1], [hip + 1, hipY + 2], [knee + 1, kneeY], [knee - 3, kneeY + 3], [hip - 5, hipY + 7])
+    poly(leatherDark, [knee - 4, kneeY + 2], [knee + 4, kneeY + 3], [foot + 3, sole - 7], [foot + 7, sole - 4], [foot + 7, sole - 1], [foot - 4, sole - 1], [foot - 4, sole - 9])
+    line(knee - 3, kneeY + 3, foot - 3, sole - 7, leather, 2)
+    line(foot - 3, sole - 7, foot + 3, sole - 7, leatherLight)
+    line(foot - 3, sole - 3, foot + 5, sole - 3, sole === 83 ? leatherLight : leather)
+  }
+
+  // Cross-strapped, fitted torso, short split tunic and compact pouches.
+  part(heroInk, [-13, 31], [-6, 27], [8, 28], [15, 34], [12, 45], [11, 52], [13, 64], [6, 67], [1, 59], [-4, 65], [-13, 63], [-10, 51], [-13, 44])
+  part(heroSlate, [-12, 32], [-5, 29], [7, 29], [13, 34], [10, 45], [9, 52], [11, 62], [6, 65], [1, 57], [-4, 63], [-11, 61], [-8, 51], [-11, 43])
+  part(heroIron, [-10, 33], [-4, 31], [4, 33], [3, 43], [-5, 48], [-10, 43])
+  part(scoutDeep, [-8, 53], [10, 54], [9, 60], [6, 64], [0, 56], [-5, 62], [-10, 61])
+  part(scoutLight, [-7, 54], [-3, 55], [-5, 60], [-9, 61])
+  seam(-5, 62, -9, 63, scoutEdge)
+  seam(4, 60, 7, 63, scoutEdge)
+  // Diagonal harness with a tiny riveted buckle and belt.
+  part(heroInk, [-12, 30], [-7, 29], [12, 47], [11, 53], [7, 49], [-12, 35])
+  part(leather, [-11, 32], [-7, 31], [11, 47], [10, 50], [7, 48], [-11, 34])
+  seam(-9, 32, 10, 48, leatherLight)
+  part(heroGold, [-4, 36], [0, 39], [-3, 44], [-7, 41])
+  part(leatherDark, [-4, 38], [-2, 40], [-3, 42], [-5, 40])
+  seam(-4, 37, -1, 40, heroAmber)
+  part(heroInk, [-11, 49], [11, 49], [11, 56], [-11, 56])
+  part(leather, [-10, 51], [10, 50], [9, 54], [-10, 54])
+  seam(-10, 51, 9, 50, leatherLight)
+  part(heroBronze, [-1, 49], [5, 49], [6, 54], [2, 57], [-1, 54])
+  part(heroGold, [0, 50], [4, 50], [4, 54], [2, 55], [0, 53])
+  seam(1, 51, 3, 52, heroAmber)
+  part(heroInk, [7, 52], [15, 52], [16, 60], [11, 63], [6, 58])
+  part(leather, [8, 53], [14, 53], [15, 59], [11, 61], [8, 58])
+  seam(8, 54, 14, 54, leatherLight, 2)
+  seam(11, 55, 11, 58, heroGold)
+  // Cowl sweeps over only one shoulder; green hood is wider and lower than mage's crest.
+  part(heroInk, [-17, 32], [-10, 24], [4, 25], [14, 30], [15, 35], [8, 40], [-6, 39], [-16, 36])
+  part(scoutGreen, [-15, 32], [-9, 26], [4, 27], [13, 31], [13, 34], [7, 38], [-6, 37], [-14, 35])
+  part(scoutLight, [-14, 32], [-9, 28], [-4, 31], [6, 33], [0, 35], [-6, 36], [-13, 34])
+  seam(-13, 32, -8, 30, scoutEdge)
+  seam(3, 36, 9, 34, scoutLight)
+  part(heroInk, [-13, 22], [-10, 15], [-3, 11], [5, 10], [12, 14], [15, 21], [15, 29], [8, 34], [-5, 33], [-12, 28])
+  part(scoutDeep, [-11, 22], [-9, 16], [-2, 13], [5, 12], [11, 15], [13, 21], [13, 28], [7, 32], [-5, 31], [-10, 27])
+  part(scoutGreen, [-10, 19], [-7, 15], [-2, 13], [5, 12], [11, 16], [12, 21], [3, 19], [-5, 24], [-8, 28], [-10, 25])
+  part(scoutLight, [-9, 18], [-5, 15], [4, 13], [3, 16], [-2, 19], [-5, 22], [-7, 25], [-9, 24])
+  seam(-6, 15, -1, 13, scoutEdge)
+  seam(8, 16, 11, 19, scoutLight)
+  part(heroInk, [-5, 24], [3, 20], [9, 21], [12, 25], [9, 29], [1, 31], [-5, 28])
+  part(heroSlate, [-4, 27], [1, 25], [7, 26], [10, 26], [8, 29], [1, 30])
+  seam(-3, 26, 1, 25, heroSteel)
+  seam(2, 23, 5, 23, '#bce1a8')
+  seam(8, 23, 9, 23, scoutEdge)
+  seam(-3, 30, 3, 31, scoutLight)
+
+  // Hands move distinctly through set, string draw, release and recover.
+  for (const key of ['draw', 'hand']) {
+    const lead = key === 'hand', [hx, hy] = p[key], ax = 48 + hx - x, ay = hy - y
+    const s = lead ? 12 : -12, sy = 36
+    const ex = ((s + ax) >> 1) + (lead ? 4 : -4), ey = (sy + ay) >> 1
+    part(heroInk, [s - 5, sy - 4], [s + 5, sy - 3], [ex + 5, ey], [ax + 4, ay - 4], [ax + 5, ay + 3], [ax - 3, ay + 5], [ex - 5, ey + 3], [s - 5, sy + 6])
+    part(heroSlate, [s - 4, sy - 2], [s + 4, sy - 1], [ex + 4, ey], [ax + 3, ay - 3], [ax + 4, ay + 2], [ax - 3, ay + 3], [ex - 4, ey + 2], [s - 4, sy + 4])
+    part(leatherDark, [ex - 4, ey - 1], [ex + 4, ey], [ax + 4, ay - 4], [ax - 2, ay - 4], [ex - 4, ey + 2])
+    seam(ex - 3, ey, ax - 3, ay - 3, leatherLight, 2)
+    seam(ax - 3, ay - 4, ax + 3, ay - 4, heroGold)
+    part(heroInk, [s - 6, sy - 5], [s + 3, sy - 6], [s + 6, sy - 2], [s + 5, sy + 2], [s - 6, sy + 3])
+    part(lead ? leather : scoutGreen, [s - 5, sy - 4], [s + 2, sy - 5], [s + 4, sy - 2], [s + 4, sy + 1], [s - 5, sy + 2])
+    seam(s - 4, sy - 3, s + 2, sy - 4, lead ? leatherLight : scoutLight)
+    part(heroInk, [ax - 4, ay - 3], [ax + 4, ay - 3], [ax + 5, ay + 1], [ax + 2, ay + 5], [ax - 4, ay + 4])
+    part(leather, [ax - 3, ay - 2], [ax + 3, ay - 2], [ax + 4, ay + 1], [ax + 1, ay + 3], [ax - 3, ay + 2])
+    seam(ax - 2, ay - 2, ax + 2, ay - 2, leatherLight)
+  }
+}
+
 function slime(frame) {
   const height = [23, 28, 33, 26, 18, 24, 33, 21, 24, 17, 11, 6][frame]
   const y = 81 - height
@@ -478,7 +615,7 @@ const painters = [slime, bat, f => humanoid(f, 'guardian'), f => humanoid(f, 'cu
   f => hero(f, true), f => {
     const pose = golemPoses[f]
     if (pose) golem(pose.base, false, pose)
-  }]
+  }, archer]
 for (let row = 0; row < rows; row++) {
   oy = row * cell
   for (let f = 0; f < columns; f++) {

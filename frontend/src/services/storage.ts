@@ -1,4 +1,4 @@
-import { isClassId } from '../game/classes'
+import { isCompetitiveClassId } from '../game/classes'
 import { compatible, competitive } from '../game/session'
 import type { CompetitiveSession } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
@@ -15,13 +15,15 @@ export function readPendingResult(): PendingResult | null {
     if (!session?.id || !compatible(session) || !saved.status || typeof saved.player !== 'string') return null
     // Pre-11.3 receipts stored the game fields directly on the session.
     const { seed, classId, replay } = session.game ?? session
-    if (!isClassId(classId) || saved.status.classId !== classId || !replay) return null
+    if (!isCompetitiveClassId(classId) || saved.status.classId !== classId || !replay) return null
     return { ...saved, session: { ...competitive, id: session.id, game: { seed, classId, replay } } }
   } catch { return null }
 }
 
 export function savePendingResult(value: PendingResult | null) {
   try {
+    if (value && (!isCompetitiveClassId(value.session.game.classId)
+      || value.status.classId !== value.session.game.classId)) return
     if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value))
     else sessionStorage.removeItem(pendingKey)
   } catch { /* The current screen can still retry if storage is unavailable. */ }

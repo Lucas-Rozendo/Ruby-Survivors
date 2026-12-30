@@ -370,3 +370,19 @@ Na aventura, o nível 5 oferece três especializações da classe em ordem fixa,
 Os especiais de fogo/gelo consomem marcas por meio da reação já existente, sem novos ciclos, carga ou alteração dos limites. A Tempestade guarda sua especialização no lançamento; o Redemoinho captura dano e intervalo ao ativar. O replay mantém as escolhas em `choices`; simular aventura atual exige `reproduce(seed, replay, classe, undefined, loadout, true, true)` (loot e especializações são flags independentes para compatibilidade histórica). O ranking não habilita nenhuma delas. Escolhas, pausa e resultado revelam a especialização, sem alterar a persistência.
 
 Os sprites das duas classes foram redesenhados mantendo os 24 quadros, a âncora dos pés e a grade do atlas, sem modificar as oito outras linhas. Os selos e acentos de especial são desenhados no Canvas, separados da simulação. Executar `node backend/test/specializations.cjs` após o build; verifica seis especializações, 18 combinações de arma, reações, atributos, esquivas e seis aventuras completas reproduzíveis.
+
+## 19. Arqueiro - Marco 16.2
+
+Verdant Archer é exclusivo da aventura. `archerRules.ts` mantém os parâmetros fora do rules.json v16 compartilhado com Ruby. O menu, serviços, validação de recibos e motor rejeitam arqueiro no competitivo, preservando o protocolo e replays originais. O save v4 migra v1–v3 e acrescenta carregamento independente de sete espaços e desbloqueio inicial; conserva os itens, preferências, progresso e histórico anteriores. O Arco da Folha Oca é uma peça rara exclusiva de loot (+6 p.p. crítico, +10% dano manual); catálogo total de 15 itens, sem trocar os itens iniciais anteriores.
+
+Arco do Véu: 90 PV, 26 dano, 265 px de alcance, intervalo 0,68 s, preparação de 0,16 s e projétil de 440 px/s. Bônus crítico de 12 p.p. (17% inicial); cada flecha atinge dois inimigos distintos, mais um por rank de Ponta Perfurante, com a mesma rotina de colisão contínua, marca rubi e energia. Não há opções de projéteis múltiplos ou arco de espada. A mira fica travada na preparação; efeitos da esquiva e secundárias usam os sistemas existentes. As evoluções 10/20/30 aplicam os caminhos Força, Alcance ou Cadência ao mesmo arco.
+
+Salva do Eclipse usa a reserva e recarga do especial existente. Sete flechas em leque de 48°, velocidade 480 px/s, alcance 350 px e dano base 68 com resistência de elite/chefe. Os projéteis compartilham um conjunto de alvos para evitar dano duplicado, sem recarregar o próprio especial. O motor mantém o limite de 48 projéteis, reservando sete para o especial do arqueiro. O renderer desenha trajetória e efeitos sem consumir RNG.
+
+| Especialização | Contrapartida |
+| --- | --- |
+| Olho de Âmbar | +12 p.p. crítico, +10% alcance, −10% cadência; especial +20% dano e leque ×0,75. |
+| Fende-Véu | +2 perfurações, −10% dano manual; especial +20% alcance. |
+| Batedor do Ocaso | +18% cadência, +10% movimento, −15 ticks recarga de esquiva, −10% dano manual; leque ×1,25. |
+
+O atlas original ganha uma linha de 12 quadros (1152 × 1056); pés na âncora original e empunhadura separada. `node backend/test/archer.cjs` testa acertos e erros, crítico, limites de perfuração, salva, reação, evoluções, equipamento e isolamento; `node backend/test/specializations.cjs` reproduz uma aventura natural por especialização, incluindo as três novas.

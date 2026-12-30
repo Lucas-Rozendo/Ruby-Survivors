@@ -4,7 +4,7 @@ import type { ClassId } from './classes'
 
 const cell = 96
 const rows = {
-  slime: 0, bat: 1, guardian: 2, cultist: 3, elite: 4, miniboss: 5, golem: 6, mage: 7, knight: 8,
+  slime: 0, bat: 1, guardian: 2, cultist: 3, elite: 4, miniboss: 5, golem: 6, mage: 7, knight: 8, archer: 10,
 } satisfies Record<EnemyKind | ClassId, number>
 
 let sheet: Promise<HTMLImageElement> | undefined

@@ -38,6 +38,7 @@ samples.each do |sample|
   post(client, '/api/partidas', { player: 'Mago', classId: 'inválida' }, 422)
   if sample == samples.first
     meta = Matches::CONTRACT
+    post(client, '/api/partidas', meta.merge('player' => 'Arqueiro', 'classId' => 'archer'), 422)
     offline = meta.merge('mode' => 'adventure')
     post(client, '/api/partidas', offline.merge('player' => 'Teste', 'classId' => class_id), 422)
     post(client, '/api/partidas/local/finalizar', sample.merge(offline), 404)

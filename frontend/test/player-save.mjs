@@ -8,14 +8,18 @@ try {
   const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
   const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
-  const { readAudioSettings, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
+  const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
+  const { beginSession, finishSession } = await vite.ssrLoadModule('/src/services/matchFlow.ts')
+  const { openMatch, finalize } = await vite.ssrLoadModule('/src/services/matches.ts')
+  const { loadRanking } = await vite.ssrLoadModule('/src/services/ranking.ts')
+  const { competitive } = await vite.ssrLoadModule('/src/game/session.ts')
   const mem = new Map(), storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }
   globalThis.localStorage = storage
   assert.deepEqual(readPlayerSave().data, newPlayerSave())
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })
   assert(updatePlayerSave(data => { data.unlocks.push('future:test'); data.inventory.push({ itemId: 'future:test', quantity: 2 }) }))
-  assert.equal(JSON.parse(mem.get(saveKey)).version, 3)
+  assert.equal(JSON.parse(mem.get(saveKey)).version, 4)
   assert(saveAudioSettings({ volume: 75, muted: false }))
   const session = { mode: 'adventure', localId: 'a', game: { classId: 'mage' } }
   const status = { classId: 'mage', seconds: 30, kills: 9, level: 3, bossesDefeated: 1, health: 0 }
@@ -41,17 +45,17 @@ try {
   assert.equal(mem.get(saveKey), raw)
   // Migrate a real v1-shaped save (with a pre-existing inventory ID/quantity).
   const { equipment: _, ...old } = saved
-  mem.set(saveKey, JSON.stringify({ ...old, version: 1, inventory: [{ itemId: 'future:test', quantity: 2 },
+  mem.set(saveKey, JSON.stringify({ ...old, version: 1, unlocks: old.unlocks.filter(id => id !== 'class:archer'), inventory: [{ itemId: 'future:test', quantity: 2 },
     { itemId: 'cinder-rod', quantity: 3 }] }))
   const migration = readPlayerSave()
   assert.equal(migration.state, 'ready')
   assert.deepEqual(migration.data.history, saved.history)
   assert.deepEqual(migration.data.progress, saved.progress)
   assert.deepEqual(migration.data.settings, saved.settings)
-  assert.deepEqual(migration.data.unlocks, saved.unlocks)
+  assert.deepEqual(migration.data.unlocks, [...old.unlocks.filter(id => id !== 'class:archer'), 'class:archer'])
   assert.equal(migration.data.inventory.find(i => i.itemId === 'cinder-rod').quantity, 3)
   assert.equal(migration.data.inventory.length, starterIds.length + 1)
-  assert.deepEqual(migration.data.equipment, { mage: emptyEquipment(), knight: emptyEquipment() })
+  assert.deepEqual(migration.data.equipment, { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment() })
   assert(setEquipment('mage', 'weapon', 'cinder-rod'))
   assert(setEquipment('knight', 'weapon', 'oath-blade'))
   assert(setEquipment('mage', 'ring1', 'ember-band'))
@@ -70,8 +74,11 @@ try {
   assert(saveAudioSettings({ volume: 33, muted: false }))
   assert.equal(readPlayerSave().data.equipment.mage.relic, 'crimson-anchor')
   const previous = readPlayerSave().data
-  mem.set(saveKey, JSON.stringify({ ...previous, version: 2 }))
-  assert.deepEqual(readPlayerSave().data, previous)
+  const { archer: _oldArcher, ...previousEquipment } = previous.equipment
+  for (const version of [2, 3]) {
+    mem.set(saveKey, JSON.stringify({ ...previous, version, unlocks: previous.unlocks.filter(id => id !== 'class:archer'), equipment: previousEquipment }))
+    assert.deepEqual(readPlayerSave().data, { ...previous, unlocks: [...previous.unlocks.filter(id => id !== 'class:archer'), 'class:archer'] })
+  }
   assert(!setEquipment('mage', 'weapon', 'violet-spire'))
   const earnedSession = { ...session, localId: 'earned' }
   const secured = { ...status, ended: true, loot: [{ itemId: 'violet-spire', quantity: 1 }, { itemId: 'cinder-rod', quantity: 2 }] }
@@ -89,6 +96,27 @@ try {
   assert.deepEqual(readPlayerSave().data.history.at(-1).loot, secured.loot)
   assert(setEquipment('mage', 'weapon', 'violet-spire'))
   assert(!setEquipment('knight', 'weapon', 'violet-spire'))
+  assert(!setEquipment('archer', 'weapon', 'violet-spire'))
+  const archerSession = { mode: 'adventure', localId: 'archer-loot', game: { classId: 'archer' } }
+  const archerStatus = { ...status, classId: 'archer', loot: [{ itemId: 'veil-bow', quantity: 1 }] }
+  assert(!setEquipment('archer', 'weapon', 'veil-bow'))
+  assert(recordMatch(archerSession, archerStatus, null))
+  const archerReceipt = mem.get(saveKey)
+  assert(recordMatch(archerSession, archerStatus, null))
+  assert.equal(archerReceipt, mem.get(saveKey))
+  assert(setEquipment('archer', 'weapon', 'veil-bow'))
+  assert(!setEquipment('mage', 'weapon', 'veil-bow'))
+  assert(setEquipment('archer', 'armor', 'slate-mail'))
+  assert.equal(readPlayerSave().data.equipment.mage.armor, null)
+  assert.equal(readPlayerSave().data.equipment.knight.armor, null)
+  assert.equal(readPlayerSave().data.equipment.archer.weapon, 'veil-bow')
+  assert.equal(readPlayerSave().data.history.at(-1).classId, 'archer')
+  const archerPlay = await beginSession('adventure', '', 'archer')
+  assert.equal(archerPlay.game.classId, 'archer')
+  assert.equal(archerPlay.game.equipment.weapon, 'veil-bow')
+  assert(Object.isFrozen(archerPlay.game.equipment))
+  assert(!recordMatch({ ...online, game: { classId: 'archer' } }, archerStatus, 100))
+  assert.deepEqual(readPlayerSave().data.history.at(-1).loot, archerStatus.loot)
   assert(recordMatch({ ...online, id: 'cannot-grant' }, { ...status, loot: [{ itemId: 'crypt-edge', quantity: 1 }] }, 50))
   assert(!readPlayerSave().data.inventory.some(i => i.itemId === 'crypt-edge'))
   for (const loot of [[{ itemId: 'unknown', quantity: 1 }], [{ itemId: 'violet-spire', quantity: 999 }], [{ itemId: 'violet-spire', quantity: -1 }]]) {
@@ -108,13 +136,34 @@ try {
     assert.equal(mem.get(invalidSaveKey), corrupt)
     assert.equal(readPlayerSave().state, 'ready')
   }
-  const future = JSON.stringify({ version: 4, future: 'preserve' })
+  const future = JSON.stringify({ version: 5, future: 'preserve' })
   mem.set(saveKey, future)
   assert.equal(readPlayerSave().state, 'future')
   assert(!saveAudioSettings({ volume: 10, muted: true }))
   assert(!recordMatch(session, status, null))
   assert(!setEquipment('mage', 'weapon', 'cinder-rod'))
   assert.equal(mem.get(saveKey), future)
+  // An adventure-only class must not make a single competitive network request or replace a valid receipt.
+  globalThis.sessionStorage = { ...storage, removeItem: k => mem.delete(k) }
+  const pendingKey = 'ruby-survivors-pending-result'
+  const legitimatePending = { session: { ...competitive, ...online, game: { classId: 'mage', seed: 10, replay: { ticks: 60, commands: [], choices: [] } } }, status, player: 'P' }
+  savePendingResult(legitimatePending)
+  assert.equal(readPendingResult().session.game.classId, 'mage')
+  const injectedPending = { ...legitimatePending, session: { ...legitimatePending.session, game: { ...legitimatePending.session.game, classId: 'archer' } }, status: archerStatus }
+  const pendingRaw = mem.get(pendingKey)
+  savePendingResult(injectedPending)
+  assert.equal(mem.get(pendingKey), pendingRaw)
+  mem.set(pendingKey, JSON.stringify(injectedPending))
+  assert.equal(readPendingResult(), null)
+  mem.set(pendingKey, pendingRaw)
+  globalThis.fetch = async () => { assert.fail('archer must not contact competitive server') }
+  await assert.rejects(beginSession('competitive', 'P', 'archer'), /aventura/)
+  await assert.rejects(openMatch('P', 'archer', 'test'), /aventura/)
+  await assert.rejects(finalize(injectedPending.session, archerStatus, assert.fail), /incompatível/)
+  await assert.rejects(finishSession(injectedPending.session, archerStatus, 'P', assert.fail), /incompatível/)
+  assert.equal(mem.get(pendingKey), pendingRaw)
+  globalThis.fetch = async () => Response.json({ results: [{ classId: 'mage' }, { classId: 'archer' }, { classId: 'knight' }] })
+  assert.deepEqual((await loadRanking()).map(row => row.classId), ['mage', 'knight'])
   mem.set(saveKey, raw)
   globalThis.localStorage = { ...storage, setItem() { throw Error('quota') } }
   assert(!recordMatch({ ...session, localId: 'quota' }, status, null))
@@ -126,5 +175,5 @@ try {
   assert.equal(readPlayerSave().state, 'unavailable')
   assert.deepEqual(readAudioSettings(), { volume: 50, muted: false })
   assert(!saveAudioSettings({ volume: 99, muted: false }))
-  console.log('OK: save v3, prior migration, ownership, slots, class, duplicate rings, loot receipts/retry, competitive isolation, corruption and future schema.')
+  console.log('OK: save v4, v1–v3 migrations, archer independent equipment and loot, competitive isolation, corruption and future schema.')
 } finally { await vite.close() }

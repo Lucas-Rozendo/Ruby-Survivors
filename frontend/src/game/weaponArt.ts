@@ -12,6 +12,27 @@ function fill(ctx: CanvasRenderingContext2D, color: string, ...points: number[])
 
 export function drawWeapon(ctx: CanvasRenderingContext2D, id: WeaponId, charged = false) {
   if (id === 'sword') { drawKnightSword(ctx); return }
+  if (id === 'bow') {
+    // Recurved ash limbs, copper tips and a taut string.
+    fill(ctx, '#16171d', -8,-22, -3,-20, 1,-14, 4,-6, 4,6, 1,14, -3,20, -8,22,
+      -5,15, -2,9, 0,0, -2,-9, -5,-15)
+    fill(ctx, '#62483a', -7,-20, -3,-18, 0,-13, 3,-5, 3,5, 0,13, -3,18, -7,20,
+      -4,14, -1,8, 1,0, -1,-8, -4,-14)
+    fill(ctx, '#ae9a69', -6,-20, -2,-17, 1,-10, 2,-5, 1,-1, -1,-9, -4,-15)
+    fill(ctx, '#9e8056', -6,20, -2,17, 1,10, 2,5, 1,1, -1,9, -4,15)
+    ctx.fillStyle = '#e7c78d'
+    ctx.fillRect(-7,-21,3,3); ctx.fillRect(-7,18,3,3)
+    ctx.fillStyle = '#343b36'; ctx.fillRect(0,-5,4,10)
+    ctx.fillStyle = '#a0a98a'; ctx.fillRect(0,-4,1,8)
+    ctx.strokeStyle = '#d7ccaa'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(-6,-19); ctx.lineTo(charged ? -16 : -6,0); ctx.lineTo(-6,19); ctx.stroke()
+    if (charged) {
+      ctx.fillStyle = '#bb9f6f'; ctx.fillRect(-16,-1,26,2)
+      fill(ctx, '#c9ddd0', 8,-3, 12,0, 8,3)
+      ctx.fillStyle = '#91ad98'; ctx.fillRect(-17,-3,4,2); ctx.fillRect(-17,1,4,2)
+    }
+    return
+  }
   const spear = id === 'spear'
   const axe = id === 'axe'
   const staff = id === 'staff'
@@ -74,6 +95,21 @@ export function drawWeapon(ctx: CanvasRenderingContext2D, id: WeaponId, charged 
       ctx.fillRect(center + size + 1, 4, 2, 1)
     }
   }
+}
+
+export function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, accent = '#9bcbaa', empowered = false) {
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y))
+  ctx.rotate(angle)
+  if (empowered) {
+    ctx.fillStyle = accent + '55'; ctx.fillRect(-25,-3,24,6)
+  }
+  ctx.fillStyle = '#221d24'; ctx.fillRect(-17,-1,18,3)
+  ctx.fillStyle = '#b2a17e'; ctx.fillRect(-15,-1,15,1)
+  fill(ctx, accent, -18,-4, -12,-2, -10,0, -12,2, -18,4, -15,0)
+  fill(ctx, '#182323', -1,-4, 6,0, -1,4, 1,0)
+  fill(ctx, '#d5e5cc', 0,-2, 5,0, 0,2)
+  ctx.restore()
 }
 
 export function drawEnergyLine(ctx: CanvasRenderingContext2D, x: number, y: number,

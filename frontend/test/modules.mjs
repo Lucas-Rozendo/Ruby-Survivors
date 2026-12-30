@@ -103,6 +103,11 @@ try {
   }
   const onlineFetch = globalThis.fetch
   globalThis.fetch = async () => { calls.push('unexpected'); throw Error('offline') }
+  await assert.rejects(beginSession('competitive', 'Arqueiro', 'archer'), /somente na aventura/)
+  const archerAdventure = await beginSession('adventure', '', 'archer')
+  assert.equal(archerAdventure.game.classId, 'archer')
+  assert.equal(archerAdventure.game.equipment.weapon, null)
+  assert.equal(calls.length, 0)
   assert(setEquipment('knight', 'weapon', 'oath-blade'))
   assert(setEquipment('mage', 'armor', 'slate-mail'))
   const local = await beginSession('adventure', '', 'knight')

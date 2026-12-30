@@ -1,6 +1,7 @@
 import { equipmentIds, equipmentItem, isEquipmentId, rarityOrder } from './equipment'
 import type { EquipmentId, Rarity } from './equipment'
 import type { ClassId } from './classes'
+import { classes } from './classes'
 import type { Vector } from './movement'
 import type { EnemyKind } from './survival'
 import { createRandom } from './random'
@@ -18,7 +19,7 @@ export function createEquipmentLoot(seed: number) {
     rewards: [] as EquipmentReward[], count: 0, eliteRewards: 0 }
 }
 export type EquipmentLoot = ReturnType<typeof createEquipmentLoot>
-const pools = Object.fromEntries((['mage', 'knight'] as const).map(hero => [hero,
+const pools = Object.fromEntries((Object.keys(classes) as ClassId[]).map(hero => [hero,
   Object.fromEntries(rarityOrder.map(rarity => [rarity, equipmentIds.filter(id => {
     const item = equipmentItem(id)
     return item.rarity === rarity && (!item.classId || item.classId === hero)

@@ -9,7 +9,8 @@ import { drawActor, enemyArtSize } from './actorArt'
 import { equippedStats } from './combat'
 import { orbitPositions } from './abilities'
 import { weaponGrip, weaponTip } from './weapons'
-import { drawEnergyLine, drawWeapon } from './weaponArt'
+import { drawArrow, drawEnergyLine, drawWeapon } from './weaponArt'
+import { archerCombat } from './archerRules'
 import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
 import { specializations, specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
@@ -38,6 +39,9 @@ const specBadges: Record<SpecializationId, readonly string[]> = {
   sentinel: ['11111', '10001', '01110', '00100'],
   breaker: ['11111', '01110', '00100', '00100'],
   crimsonstep: ['01010', '10101', '01010', '10101'],
+  amberEye: ['01110', '10101', '10101', '01110'],
+  veilpiercer: ['11100', '00111', '11100', '00111'],
+  duskScout: ['10001', '01010', '00100', '01010'],
 }
 const sparks = Array.from({ length: 12 }, (_, i) => {
   const angle = Math.PI / 9 + i * Math.PI / 6
@@ -81,7 +85,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
     const { width: viewWidth, height: viewHeight } = canvas
     const specialAge = survival.elapsed - combat.lastSpecialAt
-    const feedback = rules.combat.feedback[combat.weapon.id]
+    const feedback = combat.weapon.id === 'bow' ? archerCombat.feedback : rules.combat.feedback[combat.weapon.id]
     const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
       survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45))
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
@@ -304,6 +308,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const spin = knight && specialAge < rules.classes.knight.specialLock
     const storm = combat.effects.find(fx => fx.kind === 'storm')
+    const volley = combat.effects.find(fx => fx.kind === 'volley')
+    const archer = classId === 'archer'
     const cast = combat.lastCast?.weapon === weapon ? combat.lastCast : null
     const castAge = cast ? survival.elapsed - cast.at : Infinity
     const attackInterval = stats.interval / agilityScale(buffActive(survival.buffs.agility, survival.elapsed))
@@ -312,7 +318,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const recoil = recoilAge < feedback.recoilSeconds
       ? feedback.recoil * Math.sin(Math.PI * recoilAge / feedback.recoilSeconds) : 0
     // Hold the weapon at the direction of the confirmed cast through its recoil.
-    const weaponAngle = !knight && cast && castAge < feedback.recoilSeconds && !storm ? aimAngle(cast.aim) : angle
+    const weaponAngle = archer && swing && !swing.struck ? aimAngle(swing.aim) : archer && volley ? (volley.angle ?? angle)
+      : !knight && cast && castAge < feedback.recoilSeconds && !storm ? aimAngle(cast.aim) : angle
     const mageFrame = storm || rayOn ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const dodge = survival.dodge
@@ -338,7 +345,8 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
-    drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : mageFrame, 0, 0, 55)
+    const archerFrame = volley ? (specialAge < .13 ? 6 : 7) : swing && !swing.struck ? 5 : mageFrame
+    drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : archer ? archerFrame : mageFrame, 0, 0, 55)
     ctx.restore()
     ctx.save()
     const spinInterval = combat.whirlwind?.pulseInterval ?? rules.classes.knight.specialPulseInterval * specializationModifiers(combat.specialization).pulseInterval
@@ -358,7 +366,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       // Keep the beam attached to the tip even during the recoil.
       ctx.translate(-recoil, 0)
     }
-    drawWeapon(ctx, weapon, Boolean(storm) || rayOn || castAge < .11)
+    drawWeapon(ctx, weapon, archer ? Boolean(swing && !swing.struck) : Boolean(storm) || rayOn || castAge < .11)
     if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward + recoil,
       stats.width, 1 - ready, true)
     if (!knight && !storm && castAge < .075) {
@@ -373,6 +381,11 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       const shotX = shot.x + (shot.muzzle?.x ?? 0) * launch
       const shotY = shot.y + (shot.muzzle?.y ?? 0) * launch
       if (!visible(shotX, shotY, shot.burst ? 31 : 17)) continue
+      if (shot.arrow) {
+        drawArrow(ctx, shotX - cameraX, shotY - cameraY, Math.atan2(shot.vy, shot.vx),
+          shot.stormSpecialization ? specializations[shot.stormSpecialization].color : '#9bcbaa', Boolean(shot.burst))
+        continue
+      }
       if (shot.burst) {
         drawStormShard(ctx, shot.x - cameraX, shot.y - cameraY, Math.atan2(shot.vy, shot.vx), shot.life,
           shot.stormSpecialization ? specializations[shot.stormSpecialization].color : undefined)
@@ -445,6 +458,13 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         }
         if (fx.kind === 'storm') {
           drawStormSeal(ctx, px, py, fx.radius, progress, spec?.color)
+          continue
+        }
+        if (fx.kind === 'volley') {
+          const a = fx.angle ?? 0, spread = fx.arc ?? 0, r = fx.radius * (.3 + .7 * progress)
+          ctx.strokeStyle = spec?.color ?? '#a8d5b3'
+          ctx.lineWidth = 2
+          ctx.beginPath(); ctx.arc(px, py, r, a - spread / 2, a + spread / 2); ctx.stroke()
           continue
         }
         if (fx.kind === 'thrust' && fx.angle !== undefined) {

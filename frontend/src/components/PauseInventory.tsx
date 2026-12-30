@@ -53,7 +53,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
   const secondary = secondarySlots(build)
   const relic = relicSlot(build)
   const specialRank = status.skillRanks.specialAttunement + 1
-  const { damage, range, attacksPerSecond, projectiles, blast, regen, speed, crit, multiplier, reduction } = inventoryStats(status)
+  const { damage, range, attacksPerSecond, projectiles, extraHits, blast, regen, speed, crit, multiplier, reduction } = inventoryStats(status)
   const attrs = [
     ['Vida', `${status.health} / ${status.maxHealth} PV`],
     ['Dano normal', `${fmt(damage)} por acerto`],
@@ -64,6 +64,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     ['Velocidade de ataque', fmt(attacksPerSecond) + (weapon.id === 'ray' ? ' pulsos/s' : ' ataques/s')],
   ]
   if (weapon.id === 'staff') attrs.push(['Projéteis por disparo', fmt(projectiles)])
+  if (weapon.id === 'bow') attrs.push(['Alvos por flecha', fmt(extraHits + 1)])
   if (reduction > 0) attrs.push(['Redução de dano', percent(reduction)])
   if (blast) attrs.push(['Raio da explosão', fmt(blast) + ' px'])
   return <>
