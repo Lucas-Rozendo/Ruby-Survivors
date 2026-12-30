@@ -107,6 +107,20 @@ try {
   assert.equal(resize, undefined)
   console.log('OK: camera, aim, shake, keyboard, touch, pause, resize, timing, audio, recording.')
 
+  // Adventure records the flow version and clears buffered commands on a pause/resume tick.
+  const flowReplay = { commands: [], choices: [], ticks: 0 }
+  let flowInput = { aim: 0, firing: false, special: false, dodge: true }
+  const flowArena = startArena(canvas, {}, {}, () => ({ x: 1, y: 0 }), () => flowInput,
+    noop, 2, 'mage', flowReplay, audio, noop, () => true, undefined, true, true)
+  frame(0); frame(55)
+  assert.equal(flowReplay.flowVersion, 1)
+  assert.equal(flowReplay.commands[0][6], 1)
+  flowArena.setManualPause(true)
+  flowInput = { aim: 0, firing: false, special: false, dodge: false }
+  flowArena.setManualPause(false); frame(1000); frame(1020)
+  assert.equal(flowReplay.commands.at(-1)[7], 1)
+  flowArena.dispose()
+
   // Drive the real scheduler with irregular frames and resolve upgrades through its public API.
   const sample = JSON.parse(readFileSync('../backend/test/fixtures-v16.json')).find(s => s.result.seconds === 480)
   const recorded = { commands: [], choices: [], ticks: 0 }
@@ -150,6 +164,15 @@ try {
       specialAngle: 0 }, 0.5, true)
   })
   const { createMatch, advance, choose } = await load('match')
+  const flowing = createMatch(185,'knight',undefined,true,true,'classic',false,false,false,true)
+  flowing.combat.weapon.id = 'axe'
+  advance(flowing,{x:1,y:1},0,false,false,true)
+  const flowState=JSON.stringify(flowing)
+  const trail=[{...flowing.survival.map.start,tick:flowing.tick,facing:1}]
+  renderer.render(flowing,{previous:flowing.position,aim:0,walking:true,facing:1,animationTime:0,specialAngle:0,
+    poseTime:flowing.survival.elapsed,trail,trailTick:flowing.tick},.5,true)
+  assert.equal(JSON.stringify(flowing),flowState)
+  console.log('OK: adventure flow, pause reset, trail and visual pose without simulation mutation.')
   const { specializationChoices, specializationLevel } = await load('specializations')
   const { offerLevel, xpForLevel } = await load('progression')
   for (const [classId, ids] of Object.entries(specializationChoices)) for (const id of ids) {

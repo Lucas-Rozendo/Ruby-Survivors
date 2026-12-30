@@ -76,6 +76,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     hitCount: 0,
     criticalHits: 0,
     lastImpactAt: -Infinity,
+    lastStrongImpactAt: -Infinity,
     lastCast: null as { aim: number; at: number; weapon: WeaponId } | null,
     ranks: emptyUpgradeRanks(),
     resonance: createResonance(),
@@ -133,6 +134,8 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
   combat.hitCount++
   if (critical) combat.criticalHits++
   combat.lastImpactAt = survival.elapsed
+  if (critical || (source === 'manual' && (combat.weapon.id === 'axe' || combat.weapon.id === 'cataclysm'))
+    || (source === 'special' && targetGroup(enemy) !== 'common')) combat.lastStrongImpactAt = survival.elapsed
   enemy.health -= power
   if (enemy.health > 0) {
     effect(combat, enemy, 'hit', 0.42, { damage: power, critical, powered: !charge,

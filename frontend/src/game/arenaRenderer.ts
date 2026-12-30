@@ -43,6 +43,7 @@ type Scene = ReadView<Pick<Match, 'position' | 'combat' | 'survival'>>
 type Animation = Readonly<{
   previous: Vector; facing: number; aim: number; walking: boolean; animationTime: number
   specialAngle: number
+  poseTime?: number; trailTick?: number; trail?: readonly { x: number; y: number; tick: number; facing: number }[]
 }>
 
 const step = 1 / rules.hz
@@ -112,8 +113,9 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const { width: viewWidth, height: viewHeight } = canvas
     const specialAge = survival.elapsed - combat.lastSpecialAt
     const feedback = combat.weapon.id === 'bow' ? archerCombat.feedback : combat.weapon.id === 'shadowStaff' ? necromancerCombat.feedback : rules.combat.feedback[combat.weapon.id]
+    const strong = animation.poseTime !== undefined && survival.elapsed - combat.lastStrongImpactAt < .10
     const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
-      survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45), map)
+      survival.elapsed - (strong ? combat.lastStrongImpactAt : combat.lastImpactAt), strong ? 3 : Math.min(3, feedback.recoil * .45), map)
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
     if(survival.exploration)drawCemeteryEvents(ctx,map,survival.exploration,cameraX,cameraY)
@@ -362,19 +364,22 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     }
     const stepFrame = Math.floor(animationTime * 10) % 4
     const swing = combat.swing
-    const swingAge = swing ? survival.elapsed - swing.started : 0
+    // Hitstop holds the hero's impact pose only: camera, input, enemies and warnings run normally.
+    const poseTime = animation.poseTime ?? survival.elapsed
+    const swingAge = swing ? Math.max(0, poseTime - swing.started) : 0
     const strikeProgress = swing
       ? Math.max(0, Math.min(1, (swingAge - stats.windup) / stats.sweep)) : 0
-    const knightFrame = swing ? !swing.struck ? 5 : strikeProgress < 1 ? 6 : 7
+    const showSwing = swing && (animation.poseTime === undefined || !swing.struck || swingAge < stats.windup + stats.sweep + .1) ? swing : null
+    const knightFrame = showSwing ? !showSwing.struck ? 5 : strikeProgress < 1 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const spin = knight && specialAge < rules.classes.knight.specialLock
     const storm = combat.effects.find(fx => fx.kind === 'storm')
     const volley = combat.effects.find(fx => fx.kind === 'volley')
     const archer = classId === 'archer'
     const cast = combat.lastCast?.weapon === weapon ? combat.lastCast : null
-    const castAge = cast ? survival.elapsed - cast.at : Infinity
+    const castAge = cast ? Math.max(0, poseTime - cast.at) : Infinity
     const attackInterval = stats.interval / agilityScale(buffActive(survival.buffs.agility, survival.elapsed))
-    const rayOn = weapon === 'ray' && !storm && castAge < Math.min(.12, attackInterval)
+    const rayOn = weapon === 'ray' && !storm && cast && survival.elapsed - cast.at < Math.min(.12, attackInterval)
     const recoilAge = knight ? (swing?.struck ? Math.max(0, swingAge - stats.windup) : Infinity) : castAge
     const recoil = recoilAge < feedback.recoilSeconds
       ? feedback.recoil * Math.sin(Math.PI * recoilAge / feedback.recoilSeconds) : 0
@@ -384,8 +389,16 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const mageFrame = storm || rayOn || (classId === 'necromancer' && specialAge < .35) ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const dodge = survival.dodge
+    if (animation.trail) for (const point of animation.trail) {
+      ctx.save()
+      ctx.globalAlpha = .32 * Math.max(0, 1 - ((animation.trailTick ?? point.tick) - point.tick) / 10)
+      ctx.translate(Math.round(point.x - cameraX), Math.round(point.y - cameraY))
+      ctx.scale(point.facing, 1)
+      drawActor(ctx, actors, classId, 2, 0, 0, 55)
+      ctx.restore()
+    }
     if (dodge.active) {
-      for (let i = 3; i >= 1; i--) {
+      for (let i = animation.trail ? 0 : 3; i >= 1; i--) {
         ctx.save()
         ctx.globalAlpha = (4 - i) * .12
         ctx.translate(Math.round(screenX - dodge.x * i * 7), Math.round(screenY - dodge.y * i * 7))
@@ -427,7 +440,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       // Keep the beam attached to the tip even during the recoil.
       ctx.translate(-recoil, 0)
     }
-    drawWeapon(ctx, weapon, archer ? Boolean(swing && !swing.struck) : Boolean(storm) || rayOn || castAge < .11)
+    drawWeapon(ctx, weapon, archer ? Boolean(swing && !swing.struck) : Boolean(storm) || Boolean(rayOn) || castAge < .11)
     if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward + recoil,
       stats.width, 1 - ready, true)
     if (!knight && !storm && castAge < .075) {

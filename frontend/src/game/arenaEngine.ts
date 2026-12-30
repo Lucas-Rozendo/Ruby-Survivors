@@ -14,6 +14,7 @@ import type { Choice } from './progression'
 import type { GameAudio } from './audio'
 import type { ClassId } from './classes'
 import type { EquipmentLoadout } from './equipment'
+import { clearFlow } from './combatFlow'
 
 import type { MapId } from './maps'
 const step = 1 / rules.hz
@@ -25,12 +26,13 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic') {
   const regionalBoss=specializationsEnabled&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs')
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss)
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled)
   const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId
   if(specializationsEnabled){replay.tacticsVersion=1;replay.golemVersion=1}
   if(regionalBoss)replay.regionalBossVersion=1
+  if(match.flow)replay.flowVersion=1
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 
@@ -40,6 +42,9 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let aim = 0
   let walking = false
   let animationTime = 0
+  let inputReset = false
+  let lastStrongImpact = -Infinity, poseFreezeUntil = -Infinity, frozenPoseAt = -Infinity, frozenAnimationTime = 0
+  const trail: { x: number; y: number; tick: number; facing: number }[] = []
   let offset = { x: 0, y: 0 }
   let renderedPlayer: { x: number; y: number } | undefined
   let specialAngle = 0
@@ -54,7 +59,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
 
   function render(blend: number) {
     const rendered = renderer.render(match, {
-      previous, facing, aim, walking, animationTime, specialAngle,
+      previous, facing, aim, walking, animationTime: match.tick < poseFreezeUntil ? frozenAnimationTime : animationTime, specialAngle,
+      ...(match.flow ? { trail, trailTick: match.tick, poseTime: match.tick < poseFreezeUntil ? frozenPoseAt : survival.elapsed } : {}),
     }, blend, shakeEnabled())
     offset = rendered
     renderedPlayer = rendered.player
@@ -76,17 +82,32 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     const attack = readAttack(renderedPlayer ?? screenPlayer(position, canvas.width, canvas.height, offset,survival.map), canvas.width, canvas.height)
     aim = attack.aim
     previous = position
-    recordCommand(replay, match.tick + 1, input, attack)
-    advance(match, input, aim, attack.firing, attack.special, attack.dodge)
+    const reset = inputReset
+    inputReset = false
+    const specialAim = attack.special ? aim : match.flow?.special?.aim ?? aim
+    recordCommand(replay, match.tick + 1, input, { ...attack, reset })
+    advance(match, input, aim, attack.firing, attack.special, attack.dodge, reset)
     const { usedSpecial } = playChanges(audio, before, match)
-    if (usedSpecial) specialAngle = aimAngle(aim)
+    if (usedSpecial) specialAngle = aimAngle(specialAim)
     replay.ticks = match.tick
     position = match.position
     const aimX = Math.cos(aimAngle(combat.swing?.aim ?? aim))
     if (Math.abs(aimX) > 0.05) facing = Math.sign(aimX)
     const moving = position.x !== previous.x || position.y !== previous.y
-    animationTime = moving === walking ? animationTime + step : 0
+    animationTime = match.flow ? animationTime + step * (moving ? Math.max(.4, Math.hypot(position.x - previous.x, position.y - previous.y) / 2) : 1)
+      : moving === walking ? animationTime + step : 0
     walking = moving
+    if (match.flow) {
+      if (survival.dodge.active && match.tick % 2 === 0 && moving) {
+        trail.push({ ...previous, tick: match.tick, facing: Math.abs(survival.dodge.x) > .05 ? Math.sign(survival.dodge.x) : facing })
+        if (trail.length > 5) trail.shift()
+      }
+      while (trail.length && match.tick - trail[0].tick > 9) trail.shift()
+      if (combat.lastStrongImpactAt !== lastStrongImpact) {
+        lastStrongImpact = combat.lastStrongImpactAt
+        if (match.tick >= poseFreezeUntil + 6) { frozenPoseAt = survival.elapsed; frozenAnimationTime = animationTime; poseFreezeUntil = match.tick + 3 }
+      }
+    }
   }
 
   function select(id: Choice, level = combat.level) {
@@ -160,6 +181,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function pause() {
     if (pausedAt !== null || disposed || survival.ended) return
     pausedAt = performance.now()
+    if (match.flow) { clearFlow(match.flow); inputReset = true; trail.length = 0 }
     stopLoop()
     audio.stop()
     reported = matchStatus(combat, survival)
