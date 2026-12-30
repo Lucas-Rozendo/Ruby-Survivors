@@ -4,9 +4,15 @@ import type { EquipmentId } from './equipment'
 // The palette follows the art direction: slate, bronze, ivory, ruby and violet.
 const palette: Record<string, string> = {
   K: '#17101d', S: '#485263', M: '#8292a0', H: '#e4dbca', B: '#654132',
-  G: '#bb9157', Y: '#f0ca83', R: '#a62949', F: '#f46b79', V: '#69417f', L: '#b19be0',
+  G: '#bb9157', Y: '#f0ca83', R: '#a62949', F: '#f46b79', V: '#69417f', L: '#b19be0', N: '#8ab394', P: '#d3e4b8',
 }
 const sprites: Record<EquipmentId, string[]> = {
+  'ossuary-crook': [
+    '.........KKKK.','........KNPPK.','.......KNPMPK.','.......KNPPPK.',
+    '.......KKNKK.','......KLVK....','.....KLVK.....','....KLVK......',
+    '...KLVK.......','..KLVK........','.KLVK.........','KLVK..........',
+    'KVK...........','.K............',
+  ],
   'veil-bow': [
     '.........KKK..','.......KKGGK..','......KGGYK...','.....KGYKK....',
     '....KGBK.K....','...KGBK..K....','...KGBK.K.....','...KBBKK......',

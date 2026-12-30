@@ -9,9 +9,9 @@ const zero = { x: 0, y: 0 }
 const common = { kind: 'slime', x: 20, y: 20 }
 const elite = { ...common, kind: 'elite' }
 assert.equal(starterInventory().length, starterIds.length)
-assert.equal(equipmentIds.length, 15)
+assert.equal(equipmentIds.length, 16)
 assert(!starterInventory().some(i => i.itemId === 'violet-spire'))
-for (const hero of ['mage', 'knight', 'archer']) {
+for (const hero of ['mage', 'knight', 'archer', 'necromancer']) {
   const loot = createEquipmentLoot(152)
   // Chance boundary, rarity ranges, dimensions and expiry.
   loot.random = () => equipmentLootRules.chance

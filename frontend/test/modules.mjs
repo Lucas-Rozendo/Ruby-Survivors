@@ -15,7 +15,7 @@ try {
   const { readPlayerSave, setEquipment } = await load('services/playerSave')
   const rules = JSON.parse(readFileSync('src/game/rules.json'))
   const { createMatch, choose } = await load('game/match')
-  const { inventoryStats, matchStatus } = await load('game/matchStatus')
+  const { inventoryStats, matchStatus, hudChanged } = await load('game/matchStatus')
   const { equippedStats } = await load('game/combat')
   const { furyScale, agilityScale } = await load('game/rareDrops')
   for (const [classId, weapons] of Object.entries(rules.weaponsByClass)) {
@@ -85,7 +85,22 @@ try {
     const selected = renderToStaticMarkup(createElement(PauseInventory, { status: matchStatus(combat, survival) }))
     assert(selected.includes(specializations[ids[1]].name) && selected.includes(specializations[ids[1]].special))
   }
-  console.log('OK: three specialization cards per class and selected specialization in pause.')
+  const necromancerBuild = createMatch(42, 'necromancer', undefined, true, true)
+  const originalNecromancerStatus = matchStatus(necromancerBuild.combat, necromancerBuild.survival)
+  assert.equal(originalNecromancerStatus.summonCount, 0)
+  assert.equal(originalNecromancerStatus.summonLimit, 4)
+  necromancerBuild.combat.level = specializationLevel - 1
+  necromancerBuild.combat.xp = xpForLevel(necromancerBuild.combat.level)
+  offerLevel(necromancerBuild.combat, necromancerBuild.position)
+  assert(choose(necromancerBuild, 'bonewarden'))
+  const specialized = matchStatus(necromancerBuild.combat, necromancerBuild.survival)
+  assert.equal(specialized.summonLimit, 6)
+  assert(hudChanged(originalNecromancerStatus, necromancerBuild.combat, necromancerBuild.survival))
+  const { raiseFromHit } = await load('game/necromancy')
+  raiseFromHit(necromancerBuild.combat.necromancy, necromancerBuild.position, 0, necromancerBuild.combat.specialization)
+  assert.equal(matchStatus(necromancerBuild.combat, necromancerBuild.survival).summonCount, 1)
+  assert(hudChanged(specialized, necromancerBuild.combat, necromancerBuild.survival))
+  console.log('OK: three specialization cards per class; selected specialization and summons in pause, HUD count/cap refresh.')
   const memory = new Map()
   globalThis.localStorage = globalThis.sessionStorage = {
     getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k),
@@ -107,6 +122,10 @@ try {
   const archerAdventure = await beginSession('adventure', '', 'archer')
   assert.equal(archerAdventure.game.classId, 'archer')
   assert.equal(archerAdventure.game.equipment.weapon, null)
+  await assert.rejects(beginSession('competitive', 'Necromante', 'necromancer'), /somente na aventura/)
+  const necromancerAdventure = await beginSession('adventure', '', 'necromancer')
+  assert.equal(necromancerAdventure.game.classId, 'necromancer')
+  assert.equal(necromancerAdventure.game.equipment.weapon, null)
   assert.equal(calls.length, 0)
   assert(setEquipment('knight', 'weapon', 'oath-blade'))
   assert(setEquipment('mage', 'armor', 'slate-mail'))

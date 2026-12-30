@@ -115,9 +115,6 @@ input { min-width: 0; padding: .65rem .8rem; color: #fff1eb; background: #0e0d17
 .class-card strong { color: #ffd8a5; }
 .class-card small { display: block; color: var(--muted); }
 .menu button:disabled, .menu input:disabled { opacity: .55; cursor: not-allowed; }
-@media (min-width: 720px) {
-  .class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 480px) {
   .hero canvas { object-position: 100% center; }
   .class-grid { grid-template-columns: 1fr; }

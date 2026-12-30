@@ -19,7 +19,7 @@ try {
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })
   assert(updatePlayerSave(data => { data.unlocks.push('future:test'); data.inventory.push({ itemId: 'future:test', quantity: 2 }) }))
-  assert.equal(JSON.parse(mem.get(saveKey)).version, 4)
+  assert.equal(JSON.parse(mem.get(saveKey)).version, 5)
   assert(saveAudioSettings({ volume: 75, muted: false }))
   const session = { mode: 'adventure', localId: 'a', game: { classId: 'mage' } }
   const status = { classId: 'mage', seconds: 30, kills: 9, level: 3, bossesDefeated: 1, health: 0 }
@@ -45,17 +45,17 @@ try {
   assert.equal(mem.get(saveKey), raw)
   // Migrate a real v1-shaped save (with a pre-existing inventory ID/quantity).
   const { equipment: _, ...old } = saved
-  mem.set(saveKey, JSON.stringify({ ...old, version: 1, unlocks: old.unlocks.filter(id => id !== 'class:archer'), inventory: [{ itemId: 'future:test', quantity: 2 },
+  mem.set(saveKey, JSON.stringify({ ...old, version: 1, unlocks: old.unlocks.filter(id => id !== 'class:archer' && id !== 'class:necromancer'), inventory: [{ itemId: 'future:test', quantity: 2 },
     { itemId: 'cinder-rod', quantity: 3 }] }))
   const migration = readPlayerSave()
   assert.equal(migration.state, 'ready')
   assert.deepEqual(migration.data.history, saved.history)
   assert.deepEqual(migration.data.progress, saved.progress)
   assert.deepEqual(migration.data.settings, saved.settings)
-  assert.deepEqual(migration.data.unlocks, [...old.unlocks.filter(id => id !== 'class:archer'), 'class:archer'])
+  assert.deepEqual(migration.data.unlocks, [...old.unlocks.filter(id => id !== 'class:archer' && id !== 'class:necromancer'), 'class:archer', 'class:necromancer'])
   assert.equal(migration.data.inventory.find(i => i.itemId === 'cinder-rod').quantity, 3)
   assert.equal(migration.data.inventory.length, starterIds.length + 1)
-  assert.deepEqual(migration.data.equipment, { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment() })
+  assert.deepEqual(migration.data.equipment, { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment(), necromancer: emptyEquipment() })
   assert(setEquipment('mage', 'weapon', 'cinder-rod'))
   assert(setEquipment('knight', 'weapon', 'oath-blade'))
   assert(setEquipment('mage', 'ring1', 'ember-band'))
@@ -74,10 +74,10 @@ try {
   assert(saveAudioSettings({ volume: 33, muted: false }))
   assert.equal(readPlayerSave().data.equipment.mage.relic, 'crimson-anchor')
   const previous = readPlayerSave().data
-  const { archer: _oldArcher, ...previousEquipment } = previous.equipment
+  const { archer: _oldArcher, necromancer: _oldNecromancer, ...previousEquipment } = previous.equipment
   for (const version of [2, 3]) {
-    mem.set(saveKey, JSON.stringify({ ...previous, version, unlocks: previous.unlocks.filter(id => id !== 'class:archer'), equipment: previousEquipment }))
-    assert.deepEqual(readPlayerSave().data, { ...previous, unlocks: [...previous.unlocks.filter(id => id !== 'class:archer'), 'class:archer'] })
+    mem.set(saveKey, JSON.stringify({ ...previous, version, unlocks: previous.unlocks.filter(id => id !== 'class:archer' && id !== 'class:necromancer'), equipment: previousEquipment }))
+    assert.deepEqual(readPlayerSave().data, { ...previous, unlocks: [...previous.unlocks.filter(id => id !== 'class:archer' && id !== 'class:necromancer'), 'class:archer', 'class:necromancer'] })
   }
   assert(!setEquipment('mage', 'weapon', 'violet-spire'))
   const earnedSession = { ...session, localId: 'earned' }
@@ -117,6 +117,30 @@ try {
   assert(Object.isFrozen(archerPlay.game.equipment))
   assert(!recordMatch({ ...online, game: { classId: 'archer' } }, archerStatus, 100))
   assert.deepEqual(readPlayerSave().data.history.at(-1).loot, archerStatus.loot)
+  // Real v4 save: preserve Archer loadout, loot history and unrelated fields.
+  const v5 = readPlayerSave().data
+  const { necromancer: _necromancer, ...v4Equipment } = v5.equipment
+  mem.set(saveKey, JSON.stringify({ ...v5, version: 4, unlocks: v5.unlocks.filter(id => id !== 'class:necromancer'), equipment: v4Equipment }))
+  assert.deepEqual(readPlayerSave().data, v5)
+  assert(setEquipment('necromancer', 'armor', 'slate-mail'))
+  assert(!setEquipment('necromancer', 'weapon', 'veil-bow'))
+  assert(!setEquipment('necromancer', 'weapon', 'cinder-rod'))
+  assert.deepEqual(readPlayerSave().data.equipment.archer, v5.equipment.archer)
+  assert.deepEqual(readPlayerSave().data.equipment.mage, v5.equipment.mage)
+  const necromancerPlay = await beginSession('adventure', '', 'necromancer')
+  assert.equal(necromancerPlay.game.classId, 'necromancer')
+  assert.equal(necromancerPlay.game.equipment.armor, 'slate-mail')
+  assert(Object.isFrozen(necromancerPlay.game.equipment))
+  const necromancerStatus = { ...status, classId: 'necromancer' }
+  assert(!setEquipment('necromancer', 'weapon', 'ossuary-crook'))
+  assert(recordMatch(necromancerPlay, { ...necromancerStatus, loot: [{ itemId: 'ossuary-crook', quantity: 1 }] }, null))
+  assert(setEquipment('necromancer', 'weapon', 'ossuary-crook'))
+  assert(!setEquipment('mage', 'weapon', 'ossuary-crook'))
+  assert(!setEquipment('archer', 'weapon', 'ossuary-crook'))
+  assert.equal((await beginSession('adventure', '', 'necromancer')).game.equipment.weapon, 'ossuary-crook')
+  assert.equal(readPlayerSave().data.history.at(-1).classId, 'necromancer')
+  assert(!recordMatch({ ...online, game: { classId: 'necromancer' } }, necromancerStatus, 100))
+
   assert(recordMatch({ ...online, id: 'cannot-grant' }, { ...status, loot: [{ itemId: 'crypt-edge', quantity: 1 }] }, 50))
   assert(!readPlayerSave().data.inventory.some(i => i.itemId === 'crypt-edge'))
   for (const loot of [[{ itemId: 'unknown', quantity: 1 }], [{ itemId: 'violet-spire', quantity: 999 }], [{ itemId: 'violet-spire', quantity: -1 }]]) {
@@ -136,7 +160,7 @@ try {
     assert.equal(mem.get(invalidSaveKey), corrupt)
     assert.equal(readPlayerSave().state, 'ready')
   }
-  const future = JSON.stringify({ version: 5, future: 'preserve' })
+  const future = JSON.stringify({ version: 6, future: 'preserve' })
   mem.set(saveKey, future)
   assert.equal(readPlayerSave().state, 'future')
   assert(!saveAudioSettings({ volume: 10, muted: true }))
@@ -162,7 +186,18 @@ try {
   await assert.rejects(finalize(injectedPending.session, archerStatus, assert.fail), /incompatível/)
   await assert.rejects(finishSession(injectedPending.session, archerStatus, 'P', assert.fail), /incompatível/)
   assert.equal(mem.get(pendingKey), pendingRaw)
-  globalThis.fetch = async () => Response.json({ results: [{ classId: 'mage' }, { classId: 'archer' }, { classId: 'knight' }] })
+  await assert.rejects(beginSession('competitive', 'P', 'necromancer'), /aventura/)
+  await assert.rejects(openMatch('P', 'necromancer', 'test'), /aventura/)
+  const necromancerPending = { ...injectedPending, session: { ...injectedPending.session, game: { ...injectedPending.session.game, classId: 'necromancer' } }, status: necromancerStatus }
+  savePendingResult(necromancerPending)
+  assert.equal(mem.get(pendingKey), pendingRaw)
+  mem.set(pendingKey, JSON.stringify(necromancerPending))
+  assert.equal(readPendingResult(), null)
+  mem.set(pendingKey, pendingRaw)
+  await assert.rejects(finalize(necromancerPending.session, necromancerStatus, assert.fail), /incompatível/)
+  await assert.rejects(finishSession(necromancerPending.session, necromancerStatus, 'P', assert.fail), /incompatível/)
+  assert.equal(mem.get(pendingKey), pendingRaw)
+  globalThis.fetch = async () => Response.json({ results: [{ classId: 'mage' }, { classId: 'archer' }, { classId: 'necromancer' }, { classId: 'knight' }] })
   assert.deepEqual((await loadRanking()).map(row => row.classId), ['mage', 'knight'])
   mem.set(saveKey, raw)
   globalThis.localStorage = { ...storage, setItem() { throw Error('quota') } }
@@ -175,5 +210,5 @@ try {
   assert.equal(readPlayerSave().state, 'unavailable')
   assert.deepEqual(readAudioSettings(), { volume: 50, muted: false })
   assert(!saveAudioSettings({ volume: 99, muted: false }))
-  console.log('OK: save v4, v1–v3 migrations, archer independent equipment and loot, competitive isolation, corruption and future schema.')
+  console.log('OK: save v5, v1–v4 migrations, independent equipment/loot for adventure classes, competitive isolation, corruption and future schema.')
 } finally { await vite.close() }

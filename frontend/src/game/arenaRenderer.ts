@@ -11,6 +11,7 @@ import { orbitPositions } from './abilities'
 import { weaponGrip, weaponTip } from './weapons'
 import { drawArrow, drawEnergyLine, drawWeapon } from './weaponArt'
 import { archerCombat } from './archerRules'
+import { necromancerCombat } from './necromancerRules'
 import { drawStormSeal, drawStormShard, drawWhirlwind } from './specialArt'
 import { specializations, specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
@@ -42,6 +43,9 @@ const specBadges: Record<SpecializationId, readonly string[]> = {
   amberEye: ['01110', '10101', '10101', '01110'],
   veilpiercer: ['11100', '00111', '11100', '00111'],
   duskScout: ['10001', '01010', '00100', '01010'],
+  bonewarden: ['10101','11111','00100','01110'],
+  soulreaper: ['00100','01110','11111','01010'],
+  gravebinder: ['10001','10101','11111','00100'],
 }
 const sparks = Array.from({ length: 12 }, (_, i) => {
   const angle = Math.PI / 9 + i * Math.PI / 6
@@ -85,7 +89,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const y = Math.round(previous.y + (position.y - previous.y) * blend)
     const { width: viewWidth, height: viewHeight } = canvas
     const specialAge = survival.elapsed - combat.lastSpecialAt
-    const feedback = combat.weapon.id === 'bow' ? archerCombat.feedback : rules.combat.feedback[combat.weapon.id]
+    const feedback = combat.weapon.id === 'bow' ? archerCombat.feedback : combat.weapon.id === 'shadowStaff' ? necromancerCombat.feedback : rules.combat.feedback[combat.weapon.id]
     const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
       survival.elapsed - combat.lastImpactAt, Math.min(3, feedback.recoil * .45))
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
@@ -257,6 +261,10 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         drawBoulder(ctx, 31, -4 - 50 * lift, .62 + .38 * lift, .28 * lift)
       }
       ctx.restore()
+      if ((enemy.shadowUntil ?? 0) > survival.elapsed) {
+        ctx.fillStyle = '#91c4a3'
+        ctx.fillRect(enemyX-6,enemyY+2,4,2); ctx.fillRect(enemyX+2,enemyY+2,4,2)
+      }
       if (enemy.rubyUntil) drawMark(ctx, enemyX, enemyY - size * .85, enemy.rubyUntil - Math.round(time * rules.hz))
       if (enemy.castAt !== undefined) {
         const remaining = enemy.castAt - survival.elapsed
@@ -264,6 +272,18 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
     }
 
+    for (const unit of combat.necromancy?.summons ?? []) {
+      if (!visible(unit.x, unit.y, 42)) continue
+      const px = Math.round(unit.x-cameraX), py = Math.round(unit.y-cameraY)
+      shadow(px, py, 36)
+      ctx.strokeStyle = '#aad8a4'; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.ellipse(px, py+1, 12, 4, 0, 0, Math.PI*2); ctx.stroke()
+      ctx.save(); ctx.translate(px,py); ctx.scale(unit.facing,1)
+      const age = survival.elapsed-unit.lastAttack
+      const frame = age < .12 ? 6 : age < .25 ? 7 : 1 + Math.floor(animationTime*8+unit.id)%4
+      drawActor(ctx, actors, 'summon', frame, 0,0,40)
+      ctx.restore()
+    }
     const screenX = x - cameraX
     const screenY = y - cameraY
     const angle = aimAngle(aim)
@@ -320,7 +340,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     // Hold the weapon at the direction of the confirmed cast through its recoil.
     const weaponAngle = archer && swing && !swing.struck ? aimAngle(swing.aim) : archer && volley ? (volley.angle ?? angle)
       : !knight && cast && castAge < feedback.recoilSeconds && !storm ? aimAngle(cast.aim) : angle
-    const mageFrame = storm || rayOn ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
+    const mageFrame = storm || rayOn || (classId === 'necromancer' && specialAge < .35) ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const dodge = survival.dodge
     if (dodge.active) {
@@ -391,7 +411,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
           shot.stormSpecialization ? specializations[shot.stormSpecialization].color : undefined)
         continue
       }
-      ctx.strokeStyle = shot.blast ? '#ff824cbb' : '#ed477588'
+      ctx.strokeStyle = combat.classId === 'necromancer' ? '#8dbb9399' : shot.blast ? '#ff824cbb' : '#ed477588'
       ctx.lineWidth = shot.blast ? 6 : 3
       ctx.beginPath()
       const trail = Math.min(flight, .035)
@@ -400,7 +420,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         shot.y - cameraY - shot.vy * trail + (shot.muzzle?.y ?? 0) * tail)
       ctx.lineTo(shotX - cameraX, shotY - cameraY)
       ctx.stroke()
-      crystal(shotX, shotY, shot.blast ? 9 : 5, shot.blast ? '#ff896f' : '#f7548d')
+      crystal(shotX, shotY, shot.blast ? 9 : 5, combat.classId === 'necromancer' ? '#b8e8b3' : shot.blast ? '#ff896f' : '#f7548d')
     }
     if (rock) drawThrownBoulder(ctx, rock, survival.elapsed, cameraX, cameraY)
     for (const shot of survival.hostileShots) crystal(shot.x, shot.y, 5, '#cba1ff')
@@ -458,6 +478,14 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         }
         if (fx.kind === 'storm') {
           drawStormSeal(ctx, px, py, fx.radius, progress, spec?.color)
+          continue
+        }
+        if (fx.kind === 'shadowCommand') {
+          const r = fx.radius * (.35+.65*progress)
+          ctx.strokeStyle = '#d1b2eb'; ctx.lineWidth = 2
+          ctx.beginPath(); ctx.arc(px,py,r,0,Math.PI*2); ctx.stroke()
+          ctx.fillStyle = '#a5d9ad'
+          for (const [dx,dy] of sparks) ctx.fillRect(px+dx*r,py+dy*r,3,4)
           continue
         }
         if (fx.kind === 'volley') {

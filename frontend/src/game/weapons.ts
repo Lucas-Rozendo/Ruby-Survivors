@@ -4,10 +4,10 @@ import type { ClassId } from './classes'
 import { archerCombat } from './archerRules'
 
 export const maxArcDegrees = 275
-export const weaponTip = { sword: 29, axe: 31, spear: 39, staff: 22, ray: 30, cataclysm: 31, bow: 12 }
+export const weaponTip = { sword: 29, axe: 31, spear: 39, staff: 22, ray: 30, cataclysm: 31, bow: 12, shadowStaff: 25 }
 export const weaponGrip = { forward: 9, height: 16 }
 
-export type WeaponId = keyof typeof rules.weapons | 'bow'
+export type WeaponId = keyof typeof rules.weapons | 'bow' | 'shadowStaff'
 export type WeaponPath = keyof typeof rules.weaponEvolution.paths
 export type WeaponChoice = WeaponId | WeaponPath
 export type Weapon = { id: WeaponId; tier: number; paths: Record<WeaponPath, number> }
@@ -23,6 +23,7 @@ type WeaponRule = {
 
 export const weapons: Record<WeaponId, WeaponRule> = {
   ...(rules.weapons as Record<keyof typeof rules.weapons, WeaponRule>),
+  shadowStaff: { name: 'Cetro do Ossário', description: 'Projétil sombrio manual que marca e desperta sentinelas.', conversions: {} },
   bow: { name: 'Arco do Véu', description: 'Disparo preciso com preparação curta e perfuração de um alvo adicional.',
     conversions: {}, speed: archerCombat.speed, windup: archerCombat.windup, swingDuration: archerCombat.sweep },
 }
@@ -35,7 +36,7 @@ export const weaponPaths = rules.weaponEvolution.paths
 const choices: Record<ClassId, readonly WeaponId[]> = {
   mage: rules.weaponsByClass.mage as WeaponId[],
   knight: rules.weaponsByClass.knight as WeaponId[],
-  archer: ['bow'],
+  archer: ['bow'], necromancer: ['shadowStaff'],
 }
 const weaponPathIds = Object.keys(weaponPaths) as WeaponPath[]
 export const isWeapon = (id: string): id is WeaponId => Object.hasOwn(weapons, id)
@@ -43,7 +44,7 @@ export const isWeaponPath = (id: string): id is WeaponPath => Object.hasOwn(weap
 
 export function weaponOffers(classId: ClassId, level: number): readonly WeaponChoice[] | undefined {
   const levels = rules.progression.weaponEvolutionLevels
-  if (level === levels[0] && classId !== 'archer') return choices[classId]
+  if (level === levels[0] && choices[classId].length > 1) return choices[classId]
   if (levels.includes(level)) return weaponPathIds
 }
 

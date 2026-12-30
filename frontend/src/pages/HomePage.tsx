@@ -55,7 +55,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
                       <ClassPortrait classId={id} />
                       <div><strong>{character.name}</strong><small>{character.weapon}</small></div>
                     </div>
-                    <small>{character.health} HP · {character.damage} de dano · {id === 'knight' ? 'Corpo a corpo' : id === 'archer' ? 'Precisão a distância' : 'Longo alcance'}</small>
+                    <small>{character.health} HP · {character.damage} de dano · {id === 'knight' ? 'Corpo a corpo' : id === 'archer' ? 'Precisão a distância' : id === 'necromancer' ? 'Invocações e controle' : 'Longo alcance'}</small>
                     <p>{character.description}</p>
                     <p><strong>{character.special}</strong><small>{character.specialDescription}</small></p>
                     <small>Aventura · Nível {specializationLevel}: {specializationChoices[id].map(key => specializations[key].name).join(' · ')}</small>
@@ -73,7 +73,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
             : offlineReady === null ? ' A abertura sem conexão requer o build de produção com cache habilitado.'
             : ' Para abrir sem conexão, carregue o jogo primeiro e aguarde a preparação dos arquivos.'}</p>
         <button type="submit" disabled={!onlineClass}>Jogar competitivo online</button>
-        {!onlineClass && <p className="arena-controls">O arqueiro é exclusivo da Aventura. Para disputar o ranking, selecione Mago ou Cavaleiro.</p>}
+        {!onlineClass && <p className="arena-controls">{classes[classId].name} é exclusivo da Aventura. Para disputar o ranking, selecione Mago ou Cavaleiro.</p>}
         {recover && <button type="button" onClick={recover}>Recuperar partida competitiva</button>}
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
@@ -86,6 +86,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
         <p>Pressione Shift ou toque em Esquiva para escapar na direção do movimento. Parado, segue a mira. Aguarde a recarga.</p>
         <p>No computador, mire com o mouse e segure o botão esquerdo para atacar. No celular, use o joystick direito para mirar e atacar, ou toque em Atacar para usar a última mira.</p>
         <p>Abates comuns carregam 1 de {specialCost} pontos de energia. Elites e chefões carregam mais. Com a barra cheia, pressione Espaço ou toque em Especial. Abates do próprio especial não devolvem carga.</p>
+        <p>O Necromante ergue criaturas aliadas temporárias ao acertar com o cetro. Use o Especial para renovar as invocações e ordenar um ataque à região da mira.</p>
         <p>Aproxime-se dos cristais para ganhar XP e escolher melhorias.</p>
         <p>Na aventura, aproxime-se dos ícones de equipamentos para recolhê-los. Elites sempre entregam uma recompensa rara ou superior. Os espólios são guardados ao concluir a partida, mesmo em derrota.</p>
         <p>Evite o contato com os inimigos e sobreviva por até {survivalConfig.duration / 60} minutos.</p>

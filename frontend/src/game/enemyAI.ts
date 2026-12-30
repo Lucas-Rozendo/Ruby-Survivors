@@ -3,6 +3,7 @@ import type { Vector } from './movement'
 import type { Bounds, Enemy, Survival } from './survival'
 import { updateGolem } from './golem'
 
+import { necromancerCombat } from './necromancerRules'
 const { attacks, survival: survivalConfig } = rules
 type Hurt = (state: Survival, damage: number) => void
 
@@ -55,7 +56,7 @@ export function updateEnemies(state: Survival, player: Vector, bounds: Bounds, d
       : attack(state, enemy, player, dx, dy, distance, dt, hurt)
     if (casting || distance === 0) continue
     const speed = enemy.rageAt === undefined ? enemy.speed : enemy.speed * attacks.golem.rageSpeed
-    const progress = Math.min(1, speed * dt / distance)
+    const progress = Math.min(1, speed * ((enemy.shadowUntil ?? 0) > state.elapsed ? necromancerCombat.slowScale : 1) * dt / distance)
     enemy.x += dx * progress
     enemy.y += dy * progress
   }

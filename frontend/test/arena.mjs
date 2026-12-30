@@ -165,7 +165,7 @@ try {
       specialAngle: 0 }, .5, false)
     assert.equal(JSON.stringify(m), before)
   }
-  console.log('OK: all nine specialized heroes render without modifying simulation.')
+  console.log('OK: all twelve specialized heroes render without modifying simulation.')
 } finally {
   await vite.close()
 }

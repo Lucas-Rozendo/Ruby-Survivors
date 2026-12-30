@@ -15,6 +15,7 @@ import { equipmentItem, equipmentSlots, itemDetails, rarities, slotNames } from 
 import { EquipmentIcon } from './EquipmentIcon'
 import { EquipmentRewards } from './EquipmentRewards'
 import { specializations, specializationModifiers, specializationLevel } from '../game/specializations'
+import { necromancerCombat } from '../game/necromancerRules'
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const fmt = (value: number) => number.format(value)
@@ -63,6 +64,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     ['Alcance', `${fmt(range)} px`],
     ['Velocidade de ataque', fmt(attacksPerSecond) + (weapon.id === 'ray' ? ' pulsos/s' : ' ataques/s')],
   ]
+  if (status.summonCount !== undefined) attrs.push(['Invocações ativas', `${status.summonCount} / ${status.summonLimit}`])
   if (weapon.id === 'staff') attrs.push(['Projéteis por disparo', fmt(projectiles)])
   if (weapon.id === 'bow') attrs.push(['Alvos por flecha', fmt(extraHits + 1)])
   if (reduction > 0) attrs.push(['Redução de dano', percent(reduction)])
@@ -85,6 +87,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
     {(status.specialization === 'pyroclast' || status.specialization === 'frostweaver') && <p>
       {spec?.special} também consome marcas para reagir quando a recarga elemental permite, sem devolver energia.
     </p>}
+    {status.summonCount !== undefined && <p>O cetro ergue criaturas ao acertar (intervalo de {fmt(necromancerCombat.summonCooldown)} s). Elas duram {necromancerCombat.lifetime} s e retardam inimigos comuns. O especial renova as invocações e direciona o ataque por {necromancerCombat.commandSeconds} s.</p>}
     <ul className="pause-items skill-slots">
       {Array.from({ length: rules.skillSlots.secondary }, (_, index) => {
         const id = secondary[index]

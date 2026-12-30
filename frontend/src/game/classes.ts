@@ -1,7 +1,8 @@
 import rules from './rules.json'
 import { archerRule } from './archerRules'
 
-export const classes = { ...rules.classes, archer: archerRule }
+import { necromancerRule } from './necromancerRules'
+export const classes = { ...rules.classes, archer: archerRule, necromancer: necromancerRule }
 export type ClassId = keyof typeof classes
 export type CompetitiveClassId = keyof typeof rules.classes
 export const specialCost = rules.combat.specialCost

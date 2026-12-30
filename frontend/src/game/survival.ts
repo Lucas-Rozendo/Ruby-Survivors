@@ -24,6 +24,7 @@ type Area = Vector & { remaining: number; radius: number; damage: number }
 export type Enemy = Vector & {
   kind: EnemyKind; health: number; maxHealth: number; speed: number; damage: number; power: number
   rubyUntil?: number
+  shadowUntil?: number
   phase: number; facing: number; attackAt?: number; castAt?: number; area?: Area
   golemCast?: GolemCast; lastGolemAttack?: GolemAttack; rageAt?: number
 }

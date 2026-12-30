@@ -23,6 +23,9 @@ export function ClassPortrait({ classId }: { classId: ClassId }) {
       } else if (classId === 'archer') {
         ctx.rotate(-Math.PI / 8)
         drawWeapon(ctx, 'bow', true)
+      } else if (classId === 'necromancer') {
+        ctx.rotate(-Math.PI / 2.5)
+        drawWeapon(ctx, 'shadowStaff', true)
       } else {
         ctx.rotate(-Math.PI / 2.5)
         ctx.fillStyle = '#a37952'

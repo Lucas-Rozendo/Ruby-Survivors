@@ -5,7 +5,8 @@ import type { ClassId } from './classes'
 const cell = 96
 const rows = {
   slime: 0, bat: 1, guardian: 2, cultist: 3, elite: 4, miniboss: 5, golem: 6, mage: 7, knight: 8, archer: 10,
-} satisfies Record<EnemyKind | ClassId, number>
+  necromancer: 11, summon: 12,
+} satisfies Record<EnemyKind | ClassId | 'summon', number>
 
 let sheet: Promise<HTMLImageElement> | undefined
 export function loadActors() {

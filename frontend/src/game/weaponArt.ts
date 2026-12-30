@@ -12,6 +12,18 @@ function fill(ctx: CanvasRenderingContext2D, color: string, ...points: number[])
 
 export function drawWeapon(ctx: CanvasRenderingContext2D, id: WeaponId, charged = false) {
   if (id === 'sword') { drawKnightSword(ctx); return }
+  if (id === 'shadowStaff') {
+    ctx.fillStyle = '#1a1721'; ctx.fillRect(-13,-3,35,6)
+    ctx.fillStyle = '#625966'; ctx.fillRect(-12,-1,33,3)
+    ctx.fillStyle = '#afb79a'; ctx.fillRect(-11,-1,30,1)
+    ctx.fillStyle = '#47334f'; ctx.fillRect(-7,-2,8,5)
+    fill(ctx,'#262332', 14,-5, 17,-9, 23,-9, 27,-4, 27,4, 23,9, 17,9, 14,5)
+    fill(ctx,'#9bb487', 17,-5, 22,-6, 25,-3, 25,3, 22,6, 17,5)
+    ctx.fillStyle = charged ? '#e5ffd1' : '#c7e6aa'; ctx.fillRect(19,-5,5,9)
+    ctx.fillStyle = '#33473b'; ctx.fillRect(22,-3,2,2); ctx.fillRect(22,1,2,2)
+    ctx.fillStyle = '#a58abe'; ctx.fillRect(15,-8,2,3); ctx.fillRect(15,5,2,3)
+    return
+  }
   if (id === 'bow') {
     // Recurved ash limbs, copper tips and a taut string.
     fill(ctx, '#16171d', -8,-22, -3,-20, 1,-14, 4,-6, 4,6, 1,14, -3,20, -8,22,

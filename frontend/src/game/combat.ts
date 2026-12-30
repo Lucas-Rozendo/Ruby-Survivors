@@ -26,6 +26,8 @@ import { createEquipmentLoot } from './equipmentLoot'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
 import { archerCombat } from './archerRules'
+import { necromancerCombat } from './necromancerRules'
+import { createNecromancy, raiseFromHit, commandSummons, updateSummons, slowEnemy } from './necromancy'
 
 // Keep the v13 test and validator entry points stable.
 export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './progression'
@@ -48,10 +50,11 @@ export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
 export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false) {
-  if (classId === 'archer' && !specializationsEnabled) throw Error('archer requires adventure mode')
+  if ((classId === 'archer' || classId === 'necromancer') && !specializationsEnabled) throw Error('class requires adventure mode')
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
+    necromancy: classId === 'necromancer' ? createNecromancy() : undefined,
     specializationsEnabled,
     specialization: null as SpecializationId | null,
     equipment,
@@ -105,7 +108,10 @@ export function effectiveCriticalChance(classId: ClassId, rank: number, gearCrit
 function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true, source: 'manual' | 'special' | 'reaction' | Element = charge ? 'manual' : 'special') {
   const { enemies } = survival
   const enemy = enemies[index]
-  if (source === 'manual') prime(enemy, survival.elapsed)
+  if (source === 'manual') {
+    prime(enemy, survival.elapsed)
+    if (combat.necromancy) raiseFromHit(combat.necromancy, enemy, survival.elapsed, combat.specialization)
+  }
   else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
   const critical = source !== 'reaction' && combat.critRandom() < effectiveCriticalChance(combat.classId, combat.ranks.crit, combat.equipment.bonuses.crit, combat.specialization)
@@ -317,6 +323,22 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       if (spec.ward) survival.wards = Math.max(survival.wards, 1)
       combat.whirlwind = { started: elapsed, next: 0, power: specialPower, angle: aimAngle(aim),
         ...(combat.specialization ? { pulseInterval: classes.knight.specialPulseInterval * spec.pulseInterval, rangeScale: spec.specialRange } : {}) }
+    } else if (combat.necromancy) {
+      const angle = aimAngle(aim)
+      const center = { x: Math.max(rules.arena.minX, Math.min(rules.arena.maxX, player.x + Math.cos(angle)*necromancerCombat.commandDistance)),
+        y: Math.max(rules.arena.minY, Math.min(rules.arena.maxY, player.y + Math.sin(angle)*necromancerCombat.commandDistance)) }
+      commandSummons(combat.necromancy, center, elapsed, combat.specialization)
+      const radius = classRule.specialRange * spec.specialRange
+      let remaining = necromancerCombat.commandTargets
+      for (let i = enemies.length-1; i >= 0 && remaining > 0; i--) {
+        const enemy = enemies[i]
+        if ((enemy.x-center.x)**2 + (enemy.y-center.y)**2 > radius**2) continue
+        remaining--
+        slowEnemy(enemy, elapsed, combat.specialization)
+        const group = targetGroup(enemy)
+        hit(combat, survival, i, specialPower * (group === 'common' ? 1 : specialResistance[group]), false)
+      }
+      effect(combat, center, 'shadowCommand', .55, { radius })
     } else {
       const archer = combat.classId === 'archer'
       const config = archer ? classes.archer : classes.mage
@@ -405,6 +427,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     }
   }
 
+  if (combat.necromancy) updateSummons(combat.necromancy, survival, player, dt, power / spec.damage, combat.specialization,
+    (index, damage) => hit(combat, survival, index, damage, true, 'physical'))
   updateAutomaticSkills(combat, survival, player)
   resolveReactions(combat.resonance, survival, player, classRule.damage * powerScale, combat,
     (index, damage) => hit(combat, survival, index, damage, false, 'reaction'), spec)

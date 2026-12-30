@@ -121,7 +121,7 @@ function run(classId, id, seed) {
       const d = Math.hypot(drop.x - p.x, drop.y - p.y)
       if (d < 110) { crystal = drop; lootDistance = d; break }
     }
-    const safe = classId === 'archer' ? 80 : classId === 'mage' ? 65 : 44
+    const safe = classId === 'archer' ? 80 : (classId === 'mage' || classId === 'necromancer') ? 65 : 44
     const target = distance < safe ? null : crystal && lootDistance < 155 ? crystal : enemy
     let dx = target ? target.x - p.x : enemy ? p.x - enemy.x : arena.startX - p.x
     let dy = target ? target.y - p.y : enemy ? p.y - enemy.y : arena.startY - p.y
@@ -133,7 +133,7 @@ function run(classId, id, seed) {
     const input = { x: Math.abs(dx) > 5 ? Math.sign(dx) : 0, y: Math.abs(dy) > 5 ? Math.sign(dy) : 0 }
     const aim = enemy ? aimFromVector(enemy.x - p.x, enemy.y - p.y, 0) : 0
     const firing = Boolean(enemy)
-    const special = c.specialCharge === combat.specialCost && distance < (classId === 'archer' ? 220 : 100) && !c.whirlwind && s.elapsed >= c.lastSpecialAt + classes[classId].specialLock
+    const special = c.specialCharge === combat.specialCost && distance < (classId === 'archer' ? 220 : classId === 'necromancer' ? 175 : 100) && !c.whirlwind && s.elapsed >= c.lastSpecialAt + classes[classId].specialLock
     const dodge = distance < 27 && s.dodge.cooldown <= 1
     recordCommand(replay, m.tick + 1, input, { aim, firing, special, dodge })
     advance(m, input, aim, firing, special, dodge)
@@ -157,4 +157,4 @@ function run(classId, id, seed) {
   console.log(id, 'ticks', replay.ticks, 'level', actual.level)
 }
 for (const [classId, ids] of Object.entries(specializationChoices)) for (const id of ids) run(classId, id, 2)
-console.log('OK: original six specializations, all 18 old weapon combinations, effects, progression, movement and nine adventure replays.')
+console.log('OK: original six specializations, all 18 old weapon combinations, effects, progression, movement and twelve adventure replays.')

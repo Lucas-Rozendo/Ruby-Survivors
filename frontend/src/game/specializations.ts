@@ -68,12 +68,28 @@ export const specializations = {
     description: '+18% cadência, +10% movimento e −0,25 s na recarga da esquiva; −10% dano manual. Salva 25% mais aberta.',
     special: 'Salva do Ocaso', modifiers: { cadence: 1.18, movement: 1.1, dodgeCooldown: -15, damage: .9, specialArc: 1.25 },
   },
+  bonewarden: {
+    name: 'Guardião do Ossário', role: 'Invocações · Quantidade', icon: 'armor', color: '#c6d9a4',
+    description: 'Até seis sentinelas; ataques das criaturas −15%, dano manual −10%. Cortejo renova todo o grupo.',
+    special: 'Legião do Ossário', modifiers: { damage: .9 },
+  },
+  soulreaper: {
+    name: 'Ceifador de Almas', role: 'Sombras · Dano', icon: 'power', color: '#d1a2ea',
+    description: '+40% dano das sentinelas e +15% dano manual e especial; −15% cadência.',
+    special: 'Cortejo das Almas', modifiers: { damage: 1.15, cadence: .85, specialDamage: 1.15 },
+  },
+  gravebinder: {
+    name: 'Carcereiro do Véu', role: 'Controle · Debilitação', icon: 'runicShard', color: '#83d4b1',
+    description: 'Dobra a duração da lentidão em inimigos comuns, +20% raio do especial, −10% dano manual.',
+    special: 'Círculo do Silêncio', modifiers: { specialRange: 1.2, damage: .9 },
+  },
 } as const satisfies Record<string, Definition>
 export type SpecializationId = keyof typeof specializations
 export const specializationChoices: Record<ClassId, readonly SpecializationId[]> = {
   mage: ['pyroclast', 'frostweaver', 'arcanist'],
   knight: ['sentinel', 'breaker', 'crimsonstep'],
   archer: ['amberEye', 'veilpiercer', 'duskScout'],
+  necromancer: ['bonewarden', 'soulreaper', 'gravebinder'],
 }
 export const isSpecialization = (id: string): id is SpecializationId => Object.hasOwn(specializations, id)
 const modifiers = Object.fromEntries(Object.entries(specializations).map(([id, data]) =>

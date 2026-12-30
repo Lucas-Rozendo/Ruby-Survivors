@@ -5,7 +5,7 @@ const { deflateSync } = require('node:zlib')
 
 const cell = 96
 const columns = 12
-const rows = 11
+const rows = 13
 const width = cell * columns
 const height = cell * rows
 const stride = width * 4 + 1
@@ -610,12 +610,13 @@ function bat(frame) {
   line(45, y + 12, 51, y + 12, ink, 2)
 }
 
+const { necromancer, summon } = require('./necromancer-sprites.cjs')({ poly, line, pixel })
 const painters = [slime, bat, f => humanoid(f, 'guardian'), f => humanoid(f, 'cultist'),
   f => humanoid(f, 'elite'), f => golem(f, true), f => golem(f, false), f => hero(f, false),
   f => hero(f, true), f => {
     const pose = golemPoses[f]
     if (pose) golem(pose.base, false, pose)
-  }, archer]
+  }, archer, necromancer, summon]
 for (let row = 0; row < rows; row++) {
   oy = row * cell
   for (let f = 0; f < columns; f++) {

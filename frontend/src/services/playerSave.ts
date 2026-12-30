@@ -10,7 +10,7 @@ import type { EquipmentReward } from '../game/equipmentLoot'
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 4
+export const saveVersion = 5
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
@@ -33,8 +33,8 @@ export function newPlayerSave(): PlayerSave {
   return {
     version: saveVersion,
     progress: { matches: 0, victories: 0, seconds: 0, kills: 0, bosses: 0, bestLevel: 0 },
-    unlocks: ['class:mage', 'class:knight', 'class:archer'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
-    equipment: { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment() },
+    unlocks: ['class:mage', 'class:knight', 'class:archer', 'class:necromancer'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
+    equipment: { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment(), necromancer: emptyEquipment() },
   }
 }
 
@@ -62,10 +62,11 @@ function validSave(v: unknown): v is PlayerSave {
     && new Set(v.history.map(r => r.id)).size === v.history.length
     && Array.isArray(v.inventory) && v.inventory.every(i => object(i) && identifier(i.itemId) && count(i.quantity) && i.quantity > 0)
     && new Set(v.inventory.map(i => i.itemId)).size === v.inventory.length
-    && object(v.equipment) && Object.keys(v.equipment).length === 3
+    && object(v.equipment) && Object.keys(v.equipment).length === 4
     && validEquipment(v.equipment.mage, 'mage', v.inventory)
     && validEquipment(v.equipment.knight, 'knight', v.inventory)
     && validEquipment(v.equipment.archer, 'archer', v.inventory)
+    && validEquipment(v.equipment.necromancer, 'necromancer', v.inventory)
 }
 
 // Each future schema version must add a migration from its predecessor here,
@@ -86,6 +87,17 @@ const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
       ...value, version: 4,
       unlocks: value.unlocks.includes('class:archer') ? value.unlocks : [...value.unlocks, 'class:archer'],
       equipment: { ...value.equipment, archer: emptyEquipment() },
+    }
+  },
+  4: value => {
+    if (!object(value) || !object(value.equipment) || Object.keys(value.equipment).length !== 3
+      || !Object.hasOwn(value.equipment, 'mage') || !Object.hasOwn(value.equipment, 'knight')
+      || !Object.hasOwn(value.equipment, 'archer')
+      || !Array.isArray(value.unlocks) || !value.unlocks.every(identifier)) return value
+    return {
+      ...value, version: 5,
+      unlocks: value.unlocks.includes('class:necromancer') ? value.unlocks : [...value.unlocks, 'class:necromancer'],
+      equipment: { ...value.equipment, necromancer: emptyEquipment() },
     }
   },
 }
