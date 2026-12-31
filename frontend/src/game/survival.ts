@@ -43,6 +43,9 @@ export type Enemy = Vector & {
   kind: EnemyKind; health: number; maxHealth: number; speed: number; damage: number; power: number
   rubyUntil?: number
   shadowUntil?: number
+  combo?: import('./combos').ComboTarget
+  comboFrozenUntil?: number
+  comboVulnerableUntil?: number
   phase: number; facing: number; attackAt?: number; castAt?: number; area?: Area
   golemCast?: GolemCast; lastGolemAttack?: GolemAttack; rageAt?: number
   tactics?: EnemyTactics

@@ -7,6 +7,7 @@ const cues = {
   sword: { from: 260, to: 118, seconds: 0.14, strength: 0.34, gap: 0.14 },
   impact: { from: 165, to: 80, seconds: 0.085, strength: 0.29, gap: 0.09 },
   critical: { from: 780, to: 185, seconds: 0.15, strength: 0.42, gap: 0.16 },
+  combo: { from: 310, to: 980, seconds: .19, strength: .42, gap: .24 },
   dodge: { from: 290, to: 590, seconds: 0.12, strength: 0.30, gap: 0.12 },
   storm: { from: 275, to: 1140, seconds: 0.42, strength: 0.57, gap: 0.42 },
   whirlwind: { from: 242, to: 67, seconds: 0.46, strength: 0.6, gap: 0.46 },

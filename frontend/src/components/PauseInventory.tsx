@@ -79,7 +79,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
       <WeaponIcon id={weapon.id} />
     </div>
     {spec ? <p><strong style={{ color: spec.color }}>{spec.name}</strong> · {spec.description}</p>
-      : status.specialization === null && <p>Especialização disponível no nível {specializationLevel}.</p>}
+      : status.specialization === null && <p>{status.treeModifiers?'Núcleo principal não equipado. Selecione-o na árvore entre aventuras.':`Especialização disponível no nível ${specializationLevel}.`}</p>}
     {Object.entries(weapon.paths).some(([, rank]) => rank > 0) && <p>{Object.entries(weaponPaths)
       .filter(([id]) => weapon.paths[id as keyof typeof weapon.paths] > 0)
       .map(([id, path]) => `${path.name} ×${weapon.paths[id as keyof typeof weapon.paths]}`).join(' · ')}</p>}
@@ -114,7 +114,7 @@ export function PauseInventory({ status }: { status: MatchStatus }) {
           ? `+${fmt(status.skillRanks.ironSigil * skills.ironSigil.bonus * 100)} p.p. de redução de dano` : 'Adquira ao subir de nível.'}</small></div></li>
       <li><UpgradeIcon id="specialAttunement" /><div><small>Especial · Manual</small>
         <strong>{spec?.special ?? classes[classId].special} · Nível {specialRank}</strong>
-        <small>{fmt(specialDamageScale(status.skillRanks) * specializationModifiers(status.specialization).specialDamage * 100)}% do dano especial original · {rules.combat.specialCost} de energia</small></div></li>
+        <small>{fmt(specialDamageScale(status.skillRanks) * (status.treeModifiers??specializationModifiers(status.specialization)).specialDamage * 100)}% do dano especial original · {rules.combat.specialCost} de energia</small></div></li>
     </ul>
     <h3>Atributos atuais</h3>
     <dl className="pause-stats">{attrs.map(([label, value]) =>

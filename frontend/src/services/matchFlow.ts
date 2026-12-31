@@ -7,8 +7,8 @@ import type { MapId } from '../game/maps'
 import type { Session } from '../game/session'
 import { openMatch, finalize } from './matches'
 import { playerToken, savePendingResult } from './storage'
-import { readPlayerSave, recordMatch } from './playerSave'
-import { defaultActives, validActiveLoadout } from '../game/activeSkills'
+import { readPlayerSave, recordMatch, characterBuild } from './playerSave'
+import { validTalentKit } from '../game/talents'
 import type { ActiveLoadout } from '../game/activeSkills'
 
 export async function beginSession(mode: Session['mode'], player: string, classId: ClassId, mapId: MapId = 'classic', activeLoadout?:ActiveLoadout): Promise<Session> {
@@ -17,13 +17,16 @@ export async function beginSession(mode: Session['mode'], player: string, classI
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const localId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('')
-    const equipment = Object.freeze({ ...readPlayerSave().data.equipment[classId] })
+    const data=readPlayerSave().data
+    const equipment = Object.freeze({ ...data.equipment[classId] })
+    const build=characterBuild(data,classId)
+    const talents=Object.freeze({...build,nodes:Object.freeze([...build.nodes])})
     const game = gameSetup(seed, classId)
-    const chosen = activeLoadout ?? defaultActives(classId)
-    if (!validActiveLoadout(classId,chosen)) throw Error('Habilidades incompatíveis.')
+    const chosen = activeLoadout ?? data.talents[classId].kit
+    if (!validTalentKit(classId,talents,chosen)) throw Error('Habilidades incompatíveis ou bloqueadas.')
     const kit = Object.freeze([...chosen]) as ActiveLoadout
     if (mapId !== 'classic') game.replay.mapId = mapId
-    return { mode, localId, game: { ...game, equipment, activeLoadout:kit, ...(mapId !== 'classic' ? { mapId } : {}) } }
+    return { mode, localId, game: { ...game, equipment, activeLoadout:kit,talents, ...(mapId !== 'classic' ? { mapId } : {}) } }
   }
   if (mapId !== 'classic') throw Error('Este mapa está disponível somente na aventura.')
   if (!isCompetitiveClassId(classId)) throw Error('Esta classe está disponível somente na aventura.')

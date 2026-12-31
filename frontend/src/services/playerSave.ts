@@ -9,11 +9,14 @@ import { emptyEquipment, starterInventory, validEquipment } from '../game/equipm
 import type { EquipmentId, EquipmentLoadout, EquipmentSlot } from '../game/equipment'
 import { validRewards, cemeteryChestRewards } from '../game/equipmentLoot'
 import type { EquipmentReward } from '../game/equipmentLoot'
+import { emptyTalents, validTalentSnapshot, validTalentKit } from '../game/talents'
+import type { CharacterTalents, TalentBuild, TalentSnapshot } from '../game/talents'
+import { defaultActives } from '../game/activeSkills'
 
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 5
+export const saveVersion = 6
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
@@ -30,6 +33,32 @@ export type PlayerSave = {
   history: MatchRecord[]
   inventory: { itemId: string; quantity: number }[]
   equipment: Record<ClassId, EquipmentLoadout>
+  talents: Record<ClassId, CharacterTalents>
+}
+const emptyTrees = () => ({mage:emptyTalents('mage'),knight:emptyTalents('knight'),archer:emptyTalents('archer'),necromancer:emptyTalents('necromancer')})
+
+// Derive permanent progression from the existing unique adventure receipts, including older saves.
+export function characterProgress(data: Pick<PlayerSave,'history'>, hero: ClassId) {
+  const xp=data.history.filter(r=>r.mode==='adventure'&&r.classId===hero).reduce((sum,r)=>Math.min(2900,sum+Math.min(2900,r.kills*5+Math.floor(r.seconds/12)+r.bosses*80+(r.survived?100:0))),0)
+  return {xp,level:1+Math.floor(xp/100)}
+}
+export function characterBuild(data: PlayerSave, hero: ClassId): TalentSnapshot {
+  const {nodes,core}=data.talents[hero]
+  return {level:characterProgress(data,hero).level,nodes:[...nodes],core}
+}
+export function updateTalents(hero: ClassId, build: TalentBuild) {
+  return updatePlayerSave(data=>{
+    const snapshot={...build,level:characterProgress(data,hero).level}
+    if(!validTalentSnapshot(hero,snapshot)) throw Error('Talentos inválidos')
+    const kit=data.talents[hero].kit
+    data.talents[hero]={nodes:[...build.nodes],core:build.core,kit:validTalentKit(hero,build,kit)?kit:defaultActives(hero)}
+  })
+}
+export function equipTalentKit(hero: ClassId, kit: CharacterTalents['kit']) {
+  return updatePlayerSave(data=>{
+    if(!validTalentKit(hero,data.talents[hero],kit)) throw Error('Habilidade bloqueada')
+    data.talents[hero]={...data.talents[hero],kit:[...kit] as CharacterTalents['kit']}
+  })
 }
 
 const defaultAudio = (): AudioSettings => ({ volume: 50, muted: false })
@@ -39,6 +68,7 @@ export function newPlayerSave(): PlayerSave {
     progress: { matches: 0, victories: 0, seconds: 0, kills: 0, bosses: 0, bestLevel: 0 },
     unlocks: ['class:mage', 'class:knight', 'class:archer', 'class:necromancer'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
     equipment: { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment(), necromancer: emptyEquipment() },
+    talents: emptyTrees(),
   }
 }
 
@@ -72,6 +102,12 @@ function validSave(v: unknown): v is PlayerSave {
     && validEquipment(v.equipment.knight, 'knight', v.inventory)
     && validEquipment(v.equipment.archer, 'archer', v.inventory)
     && validEquipment(v.equipment.necromancer, 'necromancer', v.inventory)
+    && object(v.talents) && Object.keys(v.talents).length===4
+    && (['mage','knight','archer','necromancer'] as const).every(hero=>{
+      const tree=(v.talents as Record<string,unknown>)[hero]
+      return object(tree)&&validTalentSnapshot(hero,{...tree,level:characterProgress({history:v.history as MatchRecord[]},hero).level})
+        &&validTalentKit(hero,tree as CharacterTalents,tree.kit)
+    })
 }
 
 // Each future schema version must add a migration from its predecessor here,
@@ -105,6 +141,7 @@ const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
       equipment: { ...value.equipment, necromancer: emptyEquipment() },
     }
   },
+  5: value => object(value) ? {...value,version:6,talents:emptyTrees()} : value,
 }
 function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
   try {

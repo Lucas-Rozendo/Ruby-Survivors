@@ -24,20 +24,22 @@ import { updateCatacombEvents } from './catacombExploration'
 import { attackMotion, clearFlow, createFlow, queueFlow, responsiveMotion } from './combatFlow'
 import { validActiveLoadout } from './activeSkills'
 import type { ActiveLoadout } from './activeSkills'
+import { validTalentSnapshot, validTalentKit } from './talents'
+import type { TalentSnapshot } from './talents'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1, reset?: 0 | 1, active?: number]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout }
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout; comboVersion?:1; talentVersion?:1; talents?:TalentSnapshot }
 const dt = 1 / rules.hz
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout, combosEnabled=false,talents?:TalentSnapshot) {
   if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
   const map = getMap(mapId)
   if (activeLoadout && !flowEnabled) throw Error('Active skills require combat flow')
-  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout)
+  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout, combosEnabled,talents)
   const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced,specializationsEnabled&&regionalBoss&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs'))
-  survival.damageReduction = combat.equipment.bonuses.armor
+  survival.damageReduction = combat.equipment.bonuses.armor + (combat.treeModifiers?.armor??0)
   return { tick: 0, survival, combat,
     position: { ...map.start }, flow: specializationsEnabled && flowEnabled ? createFlow() : undefined }
 }
@@ -50,7 +52,7 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   const motion = flow ? attackMotion(m.combat, m.survival.elapsed, m.combat.swing ? equippedStats(m.combat).windup : 0) : undefined
   if (flow) queueFlow(flow, m.tick, aim, firing, special, dodge, m.combat.actives ? active : 0)
   const gear = m.combat.equipment.bonuses
-  const spec = specializationModifiers(m.combat.specialization)
+  const spec = m.combat.treeModifiers??specializationModifiers(m.combat.specialization)
   const oldUses = m.survival.dodge.uses
   const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, flow?.dodge?.aim ?? aim,
     flow ? Boolean(flow.dodge && motion?.dodgeAllowed) : dodge,
@@ -70,6 +72,11 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
     : move(m.position, flow ? responsiveMotion(flow, input, motion!.movement) : input, movementSpeed(m.combat.ranks.boots, movementAgility(m)) * (1 + gear.speed) * spec.movement * dt, min, max)
   m.position = m.survival.map.obstacles.length ? moveBody(m.survival.map,m.position,wanted,rules.survival.radius) : wanted
   updateSurvival(m.survival, m.position, undefined, bounds, dt)
+  if (m.combat.combos && m.survival.dodge.uses !== oldUses) {
+    m.combat.combos.lastDodgeAt = m.survival.elapsed
+    m.combat.combos.chargeX = m.survival.dodge.x
+    m.combat.combos.chargeY = m.survival.dodge.y
+  }
   if (gear.dodgeEcho && m.survival.dodge.uses !== oldUses) primeDodgeEcho(m.survival, m.position)
   const oldSwing = m.combat.swing, oldCast = m.combat.lastCast, oldSpecial = m.combat.specialUses
   const useSpecial = flow ? !dodging && Boolean(flow.special) && !motion?.preparing && motion?.dodgeAllowed
@@ -126,8 +133,12 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   if (replay.activeVersion !== undefined || replay.activeLoadout !== undefined) {
     if (replay.activeVersion !== 1 || replay.flowVersion !== 1 || !specializationsEnabled || !validActiveLoadout(classId,replay.activeLoadout)) throw Error('Invalid active version/loadout')
   }
+  if (replay.comboVersion !== undefined && (replay.comboVersion !== 1 || replay.activeVersion !== 1 || !specializationsEnabled)) throw Error('Invalid combo version')
+  if(replay.talentVersion!==undefined||replay.talents!==undefined) {
+    if(replay.talentVersion!==1||replay.activeVersion!==1||!specializationsEnabled||!validTalentSnapshot(classId,replay.talents)||!validTalentKit(classId,replay.talents,replay.activeLoadout)) throw Error('Invalid talent version/build')
+  }
   if(replay.regionalBossVersion!==undefined&&(replay.regionalBossVersion!==1||!specializationsEnabled||!['condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'].includes(replay.mapId??mapId??'classic')))throw Error('Invalid regional boss version')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout)
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout,replay.comboVersion===1,replay.talents)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {

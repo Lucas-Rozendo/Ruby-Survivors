@@ -17,6 +17,7 @@ import type { EquipmentReward } from './equipmentLoot'
 import type { SkillRanks } from './skills'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
+import type { Modifiers } from './specializations'
 import { summonLimit } from './necromancy'
 import { explorationHint } from './cemeteryExploration'
 import { forestHint } from './forestExploration'
@@ -54,6 +55,7 @@ export type MatchStatus = SurvivalStatus & {
   summonCount?: number
   summonLimit?: number
   specialization?: SpecializationId | null
+  treeModifiers?: Readonly<Modifiers>
   explorationHint?: string
 }
 
@@ -93,22 +95,23 @@ export function matchStatus(combat: Progress, survival: Survival,
     ...(survival.catacomb ? { explorationHint: catacombHint(survival.catacomb,survival.elapsed) } : {}),
     ...(combat.necromancy ? { summonCount: combat.necromancy.summons.length, summonLimit: summonLimit(combat.specialization) } : {}),
     ...(combat.specializationsEnabled ? { specialization: combat.specialization } : {}),
+    ...(combat.treeModifiers ? {treeModifiers:combat.treeModifiers}:{}),
     ...(combat.equipmentLoot ? { loot: combat.equipmentLoot.rewards.map(item => ({ ...item })),
       lootCount: combat.equipmentLoot.count, eliteRewards: combat.equipmentLoot.eliteRewards } : {}),
   }
 }
 
-export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs, equipment, specialization }: MatchStatus) {
+export function inventoryStats({ weapon, classId, upgradeRanks: ranks, skillRanks, maxHealth, buffs, equipment, specialization,treeModifiers }: MatchStatus) {
   const gear = equipmentSnapshot(classId, equipment)
-  const spec = specializationModifiers(specialization)
-  const stats = equippedStats({ weapon, classId, ranks, equipment: gear, specialization })
+  const spec = treeModifiers??specializationModifiers(specialization)
+  const stats = equippedStats({ weapon, classId, ranks, equipment: gear, specialization,treeModifiers })
   return {
     ...stats,
     damage: stats.damage * furyScale(buffs.fury > 0),
     attacksPerSecond: agilityScale(buffs.agility > 0) / stats.interval,
     speed: movementSpeed(ranks.boots, buffs.agility > 0) * (1 + gear.bonuses.speed) * spec.movement,
     regen: regeneration(maxHealth, ranks.regen),
-    crit: effectiveCriticalChance(classId, ranks.crit, gear.bonuses.crit, specialization),
+    crit: effectiveCriticalChance(classId, ranks.crit, gear.bonuses.crit, specialization,treeModifiers),
     multiplier: criticalDamage(ranks.critPower),
     reduction: 1 - (1 - armorReduction(ranks.armor) - relicArmor(skillRanks) - gear.bonuses.armor - spec.armor) * protectionScale(buffs.protection > 0),
   }

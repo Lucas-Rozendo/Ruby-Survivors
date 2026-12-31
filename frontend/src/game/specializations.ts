@@ -3,7 +3,7 @@ import type { Element } from './resonance'
 
 // Adventure-only modifiers. Neutral defaults keep the competitive v16 rules unchanged.
 export const specializationLevel = 5
-type Modifiers = {
+export type Modifiers = {
   damage: number; cadence: number; range: number; windup: number; movement: number
   health: number; armor: number; dodgeCooldown: number; dodgeSpeed: number
   specialDamage: number; specialRange: number; pulseInterval: number; ward: boolean
@@ -94,4 +94,11 @@ export const specializationChoices: Record<ClassId, readonly SpecializationId[]>
 export const isSpecialization = (id: string): id is SpecializationId => Object.hasOwn(specializations, id)
 const modifiers = Object.fromEntries(Object.entries(specializations).map(([id, data]) =>
   [id, { ...neutral, ...data.modifiers }])) as Record<SpecializationId, Readonly<Modifiers>>
-export const specializationModifiers = (id?: SpecializationId | null): Readonly<Modifiers> => id ? modifiers[id] : neutral
+export function specializationModifiers(id?: SpecializationId | null, talents?: Partial<Modifiers>): Readonly<Modifiers> {
+  const base=id ? modifiers[id] : neutral
+  if(!talents) return base
+  return {...base,damage:base.damage*(talents.damage??1),cadence:base.cadence*(talents.cadence??1),range:base.range*(talents.range??1),
+    movement:base.movement*(talents.movement??1),health:base.health+(talents.health??0),armor:base.armor+(talents.armor??0),
+    crit:base.crit+(talents.crit??0),pierce:base.pierce+(talents.pierce??0),dodgeCooldown:base.dodgeCooldown+(talents.dodgeCooldown??0),
+    specialDamage:base.specialDamage*(talents.specialDamage??1),specialRange:base.specialRange*(talents.specialRange??1)}
+}

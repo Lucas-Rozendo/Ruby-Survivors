@@ -16,6 +16,7 @@ import type { ClassId } from './classes'
 import type { EquipmentLoadout } from './equipment'
 import { clearFlow } from './combatFlow'
 import type { ActiveLoadout } from './activeSkills'
+import type { TalentSnapshot } from './talents'
 
 import type { MapId } from './maps'
 const step = 1 / rules.hz
@@ -25,9 +26,9 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     aim: number; firing: boolean; special: boolean; dodge?: boolean; active?: number
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout) {
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout,talents?:TalentSnapshot) {
   const regionalBoss=specializationsEnabled&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs')
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout)
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout,Boolean(activeLoadout),talents)
   const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId
@@ -35,6 +36,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   if(regionalBoss)replay.regionalBossVersion=1
   if(match.flow)replay.flowVersion=1
   if(match.combat.actives) { replay.activeVersion=1; replay.activeLoadout=match.combat.actives.slots }
+  if(match.combat.combos) replay.comboVersion=1
+  if(talents){replay.talentVersion=1;replay.talents=talents}
   const { survival, combat } = match
   let reported = matchStatus(combat, survival)
 

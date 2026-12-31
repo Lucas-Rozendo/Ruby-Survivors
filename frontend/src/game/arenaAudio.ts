@@ -9,6 +9,7 @@ export function soundState({ combat, survival }: Match) {
     hits: combat.hitCount, criticals: combat.criticalHits, dodgeUses: survival.dodge.uses,
     lastCast: combat.lastCast, reactions: combat.resonance.activations, equipmentCollected: combat.equipmentLoot?.count ?? 0,
     activeReadyAt: combat.actives?.readyAt.slice(),
+    combos: combat.combos?.completed ?? 0,
   }
 }
 
@@ -31,6 +32,7 @@ export function playChanges(audio: Pick<GameAudio, 'play'>, before: ReturnType<t
   if (combat.kills - kills >= 3) audio.play('shatter')
   else if (combat.kills > kills) audio.play('kill')
   if (combat.resonance.activations > before.reactions && combat.resonance.last) audio.play(combat.resonance.last)
+  if ((combat.combos?.completed ?? 0) > before.combos) audio.play('combo')
   if (combat.criticalHits > before.criticals) audio.play('critical')
   else if (combat.hitCount > before.hits && combat.kills === kills) audio.play('impact')
   if (!usedSpecial && knight && !struck && combat.swing?.struck) audio.play('sword')

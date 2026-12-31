@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true } })
 try {
-  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment } =
+  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, updateTalents, equipTalentKit } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
   const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
   const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
@@ -19,7 +19,7 @@ try {
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })
   assert(updatePlayerSave(data => { data.unlocks.push('future:test'); data.inventory.push({ itemId: 'future:test', quantity: 2 }) }))
-  assert.equal(JSON.parse(mem.get(saveKey)).version, 5)
+  assert.equal(JSON.parse(mem.get(saveKey)).version, 6)
   assert(saveAudioSettings({ volume: 75, muted: false }))
   const session = { mode: 'adventure', localId: 'a', game: { classId: 'mage' } }
   const status = { classId: 'mage', seconds: 30, kills: 9, level: 3, bossesDefeated: 1, health: 0 }
@@ -160,7 +160,7 @@ try {
     assert.equal(mem.get(invalidSaveKey), corrupt)
     assert.equal(readPlayerSave().state, 'ready')
   }
-  const future = JSON.stringify({ version: 6, future: 'preserve' })
+  const future = JSON.stringify({ version: 7, future: 'preserve' })
   mem.set(saveKey, future)
   assert.equal(readPlayerSave().state, 'future')
   assert(!saveAudioSettings({ volume: 10, muted: true }))
@@ -220,5 +220,31 @@ try {
   assert.equal(readPlayerSave().state, 'unavailable')
   assert.deepEqual(readAudioSettings(), { volume: 50, muted: false })
   assert(!saveAudioSettings({ volume: 99, muted: false }))
-  console.log('OK: save v5, v1–v4 migrations, independent equipment/loot for adventure classes, competitive isolation, corruption and future schema.')
+  globalThis.localStorage=storage
+  const legacyV5={...saved,version:5};delete legacyV5.talents
+  mem.set(saveKey,JSON.stringify(legacyV5))
+  assert.deepEqual(readPlayerSave().data.history,saved.history)
+  assert.deepEqual(readPlayerSave().data.equipment,saved.equipment)
+  assert.equal(characterProgress(readPlayerSave().data,'knight').level,1)
+  assert(!updateTalents('knight',{nodes:['sentinel:1'],core:null}))
+  assert(!equipTalentKit('mage',['rubyLance','ashSeal']))
+  const earned={...session,localId:'tree-xp'}
+  assert(recordMatch(earned,{...status,kills:400,bossesDefeated:0},null))
+  const xp=characterProgress(readPlayerSave().data,'mage')
+  assert(xp.level>=15)
+  assert(recordMatch(earned,{...status,kills:400,bossesDefeated:0},null))
+  assert.deepEqual(characterProgress(readPlayerSave().data,'mage'),xp)
+  assert(!updateTalents('mage',{nodes:['arcanist:2'],core:null}))
+  assert(!updateTalents('mage',{nodes:['sentinel:1'],core:null}))
+  const build={nodes:['arcanist:1','arcanist:2','pyroclast:1'],core:'arcanist'}
+  assert(updateTalents('mage',build));assert(equipTalentKit('mage',['rubyLance','ashSeal']))
+  const expedition=await beginSession('adventure','','mage')
+  assert.deepEqual(expedition.game.activeLoadout,['rubyLance','ashSeal'])
+  assert.deepEqual(expedition.game.talents,{...build,level:xp.level})
+  assert(Object.isFrozen(expedition.game.talents.nodes))
+  assert(updateTalents('mage',{nodes:[],core:null}))
+  assert.deepEqual(readPlayerSave().data.talents.mage.kit,['runicShard','ashSeal'])
+  assert.deepEqual(expedition.game.talents.nodes,build.nodes)
+  assert(!recordMatch({...online,id:'tree-injected',game:{...online.game,talents:expedition.game.talents}},status,100))
+  console.log('OK: save v6, v1-v5 migrations, unique adventure XP, talent prerequisites, respec, frozen kit and competitive isolation.')
 } finally { await vite.close() }

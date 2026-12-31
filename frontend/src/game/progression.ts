@@ -62,7 +62,7 @@ export function offerLevel(combat: Progress, player: Vector) {
   combat.xp -= needed
   combat.level++
   const evolution = weaponOffers(combat.classId, combat.level)
-  combat.offers = combat.specializationsEnabled && combat.level === specializationLevel && !combat.specialization
+  combat.offers = combat.specializationsEnabled && !combat.treeModifiers && combat.level === specializationLevel && !combat.specialization
     ? [...specializationChoices[combat.classId]] : evolution ? [...evolution] : drawUpgrades(combat)
   effect(combat, player, 'level', 0.65)
 }
@@ -70,7 +70,7 @@ export function offerLevel(combat: Progress, player: Vector) {
 export function chooseUpgrade(combat: Progress, survival: Survival, player: Vector, id: Choice) {
   if (survival.ended || !combat.offers.includes(id)) return false
   if (isSpecialization(id)) {
-    if (!combat.specializationsEnabled || combat.specialization || combat.level !== specializationLevel
+    if (!combat.specializationsEnabled || combat.treeModifiers || combat.specialization || combat.level !== specializationLevel
       || !specializationChoices[combat.classId].includes(id)) return false
     combat.specialization = id
     const spec = specializationModifiers(id)
@@ -102,7 +102,7 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     survival.health += bonus
   } else if (id === 'armor' || id === 'ironSigil') {
     survival.damageReduction = armorReduction(combat.ranks.armor) + relicArmor(combat.skillRanks) + combat.equipment.bonuses.armor
-      + specializationModifiers(combat.specialization).armor
+      + (combat.treeModifiers??specializationModifiers(combat.specialization)).armor
   } else if (id === 'mend') {
     const amount = Math.round(combat.maxHealth * reserves.mend.bonus)
     const restored = Math.min(amount, combat.maxHealth - survival.health)

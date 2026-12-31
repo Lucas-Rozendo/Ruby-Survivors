@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { beginSession, finishSession } from './services/matchFlow'
 import { readPendingResult, readAudioSettings, saveAudioSettings } from './services/storage'
-import { readPlayerSave, updatePlayerSave } from './services/playerSave'
+import { readPlayerSave, updatePlayerSave, characterBuild, equipTalentKit, updateTalents } from './services/playerSave'
 import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
 import { EquipmentPage } from './pages/EquipmentPage'
@@ -10,8 +10,6 @@ import type { MatchStatus } from './game/matchStatus'
 import { createGameAudio } from './game/audio'
 import type { ClassId } from './game/classes'
 import type { MapId } from './game/maps'
-import { defaultActives } from './game/activeSkills'
-import type { ActiveLoadout } from './game/activeSkills'
 
 const loadMatchPage = () => import('./pages/MatchPage')
 const MatchPage = lazy(() => loadMatchPage().then(page => ({ default: page.MatchPage })))
@@ -26,8 +24,8 @@ export function App() {
   const [player, setPlayer] = useState(saved?.player ?? '')
   const [classId, setClassId] = useState<ClassId>(saved?.session.game.classId ?? 'mage')
   const [mapId, setMapId] = useState<MapId>('classic')
-  const [activeKits, setActiveKits] = useState<Partial<Record<ClassId,ActiveLoadout>>>({})
-  const activeKit = activeKits[classId] ?? defaultActives(classId)
+  const [characterSave,setCharacterSave]=useState(()=>readPlayerSave().data)
+  const activeKit=characterSave.talents[classId].kit
   const [result, setResult] = useState<MatchStatus | null>(saved?.status ?? null)
   const [session, setSession] = useState<Session | null>(saved?.session ?? null)
   const [score, setScore] = useState<number | null>(null)
@@ -76,7 +74,7 @@ export function App() {
     setPending(true)
     setError('')
     try {
-      const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId, mode === 'adventure' ? selectedMap : 'classic', mode === 'adventure' ? activeKit : undefined)])
+      const [, next] = await Promise.all([loadMatchPage(), beginSession(mode, player, classId, mode === 'adventure' ? selectedMap : 'classic')])
       setSession(next)
       setScore(null)
       setLootSaved(null)
@@ -111,7 +109,7 @@ export function App() {
     }
     finally { busy.current = false; setPending(false); setQueueAhead(null); if (online) setHasRecovery(Boolean(readPendingResult())) }
   }, [session, player])
-  const home = () => { setError(''); setScreen('home') }
+  const home = () => { setError(''); setCharacterSave(readPlayerSave().data); setScreen('home') }
   function recover() {
     const receipt = readPendingResult()
     if (!receipt) { setHasRecovery(false); return }
@@ -140,7 +138,8 @@ export function App() {
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
         classId={classId} setClassId={setClassId} mapId={mapId} setMapId={setMapId}
-        activeKit={activeKit} setActiveKit={kit => setActiveKits(previous => ({ ...previous,[classId]:kit }))}
+        activeKit={activeKit} setActiveKit={kit => {if(equipTalentKit(classId,kit))setCharacterSave(readPlayerSave().data);else setSaveWarning('Não foi possível equipar a habilidade.')}}
+        build={characterBuild(characterSave,classId)} setBuild={build=>{if(updateTalents(classId,build))setCharacterSave(readPlayerSave().data);else setSaveWarning('Não foi possível alterar os talentos.')}}
         play={play} offlineReady={offlineReady} recover={hasRecovery ? recover : undefined} ranking={() => setScreen('ranking')}
         equipment={() => { setShowAllEquipment(false); setScreen('equipment') }} />}
       {screen === 'equipment' && <EquipmentPage classId={classId} home={home} initialAll={showAllEquipment} />}

@@ -260,7 +260,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       const pace = enemy.kind === 'bat' ? 13 : enemy.rageAt !== undefined ? 7 : isBoss(enemy.kind) ? 5 : 9
       const time = survival.elapsed
       const walkingFrame = 1 + Math.floor((time + enemy.phase) * pace) % 4
-      let frame = walkingFrame
+      let frame = (enemy.comboFrozenUntil ?? 0) > time ? 0 : walkingFrame
       const cast = enemy.golemCast
       const charge = cast ? Math.min(1, (time - cast.startedAt) / (cast.strikeAt - cast.startedAt)) : 0
       if (cast) {
@@ -309,6 +309,22 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.fillRect(enemyX-6,enemyY+2,4,2); ctx.fillRect(enemyX+2,enemyY+2,4,2)
       }
       if (enemy.rubyUntil) drawMark(ctx, enemyX, enemyY - size * .85, enemy.rubyUntil - Math.round(time * rules.hz))
+      if (enemy.combo && enemy.combo.until > time) {
+        const stage = enemy.combo.stage, remaining = Math.min(1, (enemy.combo.until - time) / 2.5)
+        ctx.fillStyle = stage === 2 ? ((enemy.comboVulnerableUntil ?? 0) > time ? '#f8bc68' : '#e6e0d4') : '#a9e4f5'
+        ctx.fillRect(enemyX - 8, enemyY + size * .43, 16 * remaining, 2)
+        ctx.fillRect(enemyX - 5, enemyY + size * .43 + 4, 4, 3)
+        if (stage === 2) ctx.fillRect(enemyX + 1, enemyY + size * .43 + 4, 4, 3)
+      }
+      if ((enemy.comboFrozenUntil ?? 0) > time) {
+        ctx.strokeStyle = '#c4efff'; ctx.lineWidth = 2; ctx.beginPath()
+        for (const side of [-1, 1]) {
+          ctx.moveTo(enemyX + side * size * .45, enemyY + size * .30)
+          ctx.lineTo(enemyX + side * size * .25, enemyY - size * .16)
+          ctx.lineTo(enemyX + side * size * .10, enemyY + size * .30)
+        }
+        ctx.stroke()
+      }
       if (enemy.castAt !== undefined) {
         const remaining = enemy.castAt - survival.elapsed
         crystal(enemy.x, enemy.y - 20, remaining < 0.15 ? 5 : 3, '#fbd3ff')
@@ -500,6 +516,18 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
       if (fx.radius !== undefined) {
         const px = fx.x - cameraX, py = fx.y - cameraY
+        if (fx.kind === 'combo') {
+          const radius = 9 + fx.radius * progress
+          ctx.strokeStyle = '#ffd38a'; ctx.lineWidth = 3 - progress * 2
+          ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.stroke()
+          ctx.strokeStyle = '#fff2cb'; ctx.beginPath()
+          for (let i = 0; i < 6; i++) {
+            const angle = i * Math.PI / 3, dx = Math.cos(angle), dy = Math.sin(angle)
+            ctx.moveTo(px + dx * radius * .7, py + dy * radius * .7)
+            ctx.lineTo(px + dx * (radius + 9), py + dy * (radius + 9))
+          }
+          ctx.stroke(); continue
+        }
         if (fx.kind === 'fire' || fx.kind === 'ice' || fx.kind === 'physical') {
           drawReaction(ctx, fx.kind, px, py, fx.radius, progress)
           continue

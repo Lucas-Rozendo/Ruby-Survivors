@@ -72,6 +72,13 @@ try {
   const activeStatus=matchStatus(activeMatch.combat,activeMatch.survival)
   const activeBar=renderToStaticMarkup(createElement(GameArena,{game:{seed:12,classId:'mage',activeLoadout:kit,replay:{ticks:0,commands:[],choices:[]}},player:'',onStatus:()=>{},...activeStatus,specialReady:false,manualPause:false,adventureLoot:true}))
   assert(activeBar.includes('Barra de habilidades')&&activeBar.includes('Estilhaço Rúnico')&&activeBar.includes('Selo de Cinzas')&&activeBar.includes('Recarga'))
+  const {HomePage}=await vite.ssrLoadModule('/src/pages/HomePage.tsx')
+  const noop=()=>{}
+  const homeProps={player:'',setPlayer:noop,play:noop,offlineReady:null,ranking:noop,equipment:noop,classId:'mage',setClassId:noop,mapId:'classic',setMapId:noop,activeKit:kit,setActiveKit:noop,setBuild:noop}
+  const lockedTree=renderToStaticMarkup(createElement(HomePage,{...homeProps,build:{level:1,nodes:[],core:null}}))
+  const unlockedTree=renderToStaticMarkup(createElement(HomePage,{...homeProps,build:{level:5,nodes:['arcanist:1','arcanist:2'],core:'arcanist'}}))
+  assert(lockedTree.includes('Árvore de habilidades')&&lockedTree.includes('Piromancia')&&!lockedTree.includes('<option value="rubyLance"'))
+  assert(unlockedTree.includes('<option value="rubyLance"')&&unlockedTree.includes('Núcleo escolhido'))
   for (const [classId, ids] of Object.entries(specializationChoices)) {
     const adventure = createMatch(161, classId, undefined, true, true)
     const { combat, survival } = adventure
@@ -128,8 +135,9 @@ try {
   const archerAdventure = await beginSession('adventure', '', 'archer')
   assert.equal(archerAdventure.game.classId, 'archer')
   assert.deepEqual(archerAdventure.game.activeLoadout,defaultActives('archer'))
-  const custom=await beginSession('adventure','','mage','classic',['rubyLance','ashSeal'])
-  assert.deepEqual(custom.game.activeLoadout,['rubyLance','ashSeal']);assert(Object.isFrozen(custom.game.activeLoadout))
+  const custom=await beginSession('adventure','','mage','classic',['ashSeal','runicShard'])
+  assert.deepEqual(custom.game.activeLoadout,['ashSeal','runicShard']);assert(Object.isFrozen(custom.game.activeLoadout))
+  await assert.rejects(beginSession('adventure','','mage','classic',['rubyLance','ashSeal']),/bloqueadas/)
   await assert.rejects(beginSession('adventure','','mage','classic',['ironSweep','ashSeal']),/incompatíveis/)
   assert.equal(archerAdventure.game.equipment.weapon, null)
   await assert.rejects(beginSession('competitive', 'Necromante', 'necromancer'), /somente na aventura/)

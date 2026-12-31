@@ -25,6 +25,9 @@ import type { EquipmentLoadout } from './equipment'
 import { createEquipmentLoot } from './equipmentLoot'
 import { specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
+import type { Modifiers } from './specializations'
+import { talentBonuses, talentAttacks, validTalentSnapshot, validTalentKit } from './talents'
+import type { TalentSnapshot } from './talents'
 import { archerCombat } from './archerRules'
 import { moveBody, wallFraction } from './mapCollision'
 import { necromancerCombat } from './necromancerRules'
@@ -42,6 +45,8 @@ export { drawUpgrades, emptyUpgradeRanks, upgradeLimit, xpForLevel } from './pro
 export { matchStatus } from './matchStatus'
 import { activeSkills, createActives } from './activeSkills'
 import type { ActiveLoadout } from './activeSkills'
+import { comboHit, createCombos } from './combos'
+import type { ComboCue } from './combos'
 
 type Shot = Vector & {
   vx: number; vy: number; life: number; remaining: number; damage: number
@@ -50,6 +55,7 @@ type Shot = Vector & {
   burst?: WeakSet<Enemy>; stormHits?: WeakSet<Enemy>; pierced?: WeakSet<Enemy>; extraHits?: number
   stormSpecialization?: SpecializationId
   arrow?: boolean
+  castAt?: number
 }
 type Crystal = Vector & { xp: number }
 export type Progress = ReturnType<typeof createCombat>
@@ -59,16 +65,22 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout, combosEnabled = false, talents?: TalentSnapshot) {
   if ((classId === 'archer' || classId === 'necromancer') && !specializationsEnabled) throw Error('class requires adventure mode')
   if (activeLoadout && !specializationsEnabled) throw Error('Active skills require adventure mode')
+  if (combosEnabled && !activeLoadout) throw Error('Combos require active skills')
+  if(talents&&(!specializationsEnabled||!validTalentSnapshot(classId,talents)||!validTalentKit(classId,talents,activeLoadout))) throw Error('Invalid talent build')
+  const treeModifiers=talents?Object.freeze(specializationModifiers(talents.core,talentBonuses(classId,talents))):undefined
   const equipment = equipmentSnapshot(classId, loadout)
   return {
     classId,
     actives: createActives(classId, activeLoadout),
+    combos: combosEnabled ? createCombos() : undefined,
     necromancy: classId === 'necromancer' ? createNecromancy() : undefined,
     specializationsEnabled,
-    specialization: null as SpecializationId | null,
+    specialization: (talents?.core??null) as SpecializationId | null,
+    treeModifiers,
+    treeAttacks:talents?talentAttacks(classId,talents):undefined,
     equipment,
     equipmentLoot: adventureLoot ? createEquipmentLoot(seed) : undefined,
     weapon: startingWeapon(classId),
@@ -109,25 +121,37 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     whirlwind: null as { started: number; next: number; power: number; angle: number; pulseInterval?: number; rangeScale?: number } | null,
     healing: 0,
     nextLeechAt: 0,
-    maxHealth: Number(classes[classId].health) + equipment.bonuses.health,
+    maxHealth: Number(classes[classId].health) + equipment.bonuses.health + (treeModifiers?.health??0),
   }
 }
 
-export function effectiveCriticalChance(classId: ClassId, rank: number, gearCrit: number, specialization?: SpecializationId | null) {
+export function effectiveCriticalChance(classId: ClassId, rank: number, gearCrit: number, specialization?: SpecializationId | null, treeModifiers?: Readonly<Modifiers>) {
   return Math.min(1, criticalChance(rank) + gearCrit + (classId === 'archer' ? archerCombat.critBonus : 0)
-    + specializationModifiers(specialization).crit)
+    + (treeModifiers??specializationModifiers(specialization)).crit)
 }
 
-function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true, source: 'manual' | 'special' | 'reaction' | Element = charge ? 'manual' : 'special') {
+function hit(combat: Progress, survival: Survival, index: number, power: number, charge = true, source: 'manual' | 'special' | 'reaction' | Element = charge ? 'manual' : 'special', cue?: ComboCue, castAt?: number) {
   const { enemies } = survival
   const enemy = enemies[index]
+  const serial = combat.necromancy?.serial
   if (source === 'manual') {
     prime(enemy, survival.elapsed)
     if (combat.necromancy) raiseFromHit(combat.necromancy, enemy, survival.elapsed, combat.specialization,survival.map)
   }
-  else if (source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
+  if (combat.combos) {
+    const manualCue = combat.weapon.id === 'axe' || combat.weapon.id === 'cataclysm' ? 'heavy' : 'light'
+    const result = comboHit(combat.combos, combat.classId, enemy, survival.elapsed, cue ?? (source === 'manual' ? manualCue : undefined),
+      (enemy.rubyUntil ?? 0) > Math.round(survival.elapsed * rules.hz), serial !== combat.necromancy?.serial, castAt)
+    power *= result.scale
+    if (combat.classId === 'necromancer' && result.stage === 1) slowEnemy(enemy, survival.elapsed, combat.specialization)
+    if (result.finish) {
+      effect(combat, enemy, 'combo', .46, { radius: 38 })
+      combat.lastStrongImpactAt = survival.elapsed
+    }
+  }
+  if (source !== 'manual' && source !== 'special' && source !== 'reaction') trigger(combat.resonance, enemy, source, survival.elapsed)
   power *= furyScale(buffActive(survival.buffs.fury, survival.elapsed))
-  const critical = source !== 'reaction' && combat.critRandom() < effectiveCriticalChance(combat.classId, combat.ranks.crit, combat.equipment.bonuses.crit, combat.specialization)
+  const critical = source !== 'reaction' && combat.critRandom() < effectiveCriticalChance(combat.classId, combat.ranks.crit, combat.equipment.bonuses.crit, combat.specialization,combat.treeModifiers)
   if (critical) power *= criticalDamage(combat.ranks.critPower)
   if(survival.tactical)power*=protectedDamageScale(survival,enemy)
   if(enemy.golemEncounter){power*=golemDamageScale(enemy,survival.elapsed);enemy.golemEncounter.hurtAt=survival.elapsed}
@@ -175,7 +199,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
 }
 
 function strikeArea(combat: Progress, player: Vector, survival: Survival, radius: number, power: number,
-  angle?: number, arc = 0, charge = angle !== undefined, element?: Element) {
+  angle?: number, arc = 0, charge = angle !== undefined, element?: Element, cue?: ComboCue, castAt?: number) {
   const { enemies } = survival
   const ux = angle === undefined ? 0 : Math.cos(angle)
   const uy = angle === undefined ? 0 : Math.sin(angle)
@@ -186,12 +210,12 @@ function strikeArea(combat: Progress, player: Vector, survival: Survival, radius
     const distance = dx * dx + dy * dy
     if (distance > radius * radius || (angle !== undefined && dx * ux + dy * uy < Math.sqrt(distance) * threshold)) continue
     if ((angle !== undefined || element) && survival.map.obstacles.length && wallFraction(survival.map,player,enemies[index])<1) continue
-    hit(combat, survival, index, power, charge, element ?? (charge ? 'manual' : 'fire'))
+    hit(combat, survival, index, power, charge, element ?? (charge ? 'manual' : 'fire'), cue, castAt)
   }
 }
 
 function strikeLine(combat: Progress, player: Vector, survival: Survival, range: number,
-  width: number, power: number, angle: number, element?: Element) {
+  width: number, power: number, angle: number, element?: Element, cue?: ComboCue) {
   const ux = Math.cos(angle), uy = Math.sin(angle)
   const { enemies } = survival
   for (let index = enemies.length - 1; index >= 0; index--) {
@@ -200,7 +224,7 @@ function strikeLine(combat: Progress, player: Vector, survival: Survival, range:
     const along = x * ux + y * uy
     if (along < 0 || along > range || Math.abs(x * uy - y * ux) > width + enemiesConfig[enemy.kind].radius) continue
     if (survival.map.obstacles.length && wallFraction(survival.map,player,enemy)<1) continue
-    hit(combat, survival, index, power, !element, element ?? 'manual')
+    hit(combat, survival, index, power, !element, element ?? 'manual', cue)
   }
 }
 
@@ -209,23 +233,24 @@ export function castActive(combat: Progress, survival: Survival, player: Vector,
   const state = combat.actives
   if (!state || survival.ended || survival.dodge.active || combat.offers.length || survival.elapsed + 1e-8 < state.readyAt[slot]) return false
   const id = state.slots[slot], skill = activeSkills[id], angle = aimAngle(aim)
+  const cue = id === 'rubyThrust' && combat.combos && Math.cos(angle)*combat.combos.chargeX + Math.sin(angle)*combat.combos.chargeY < .5 ? undefined : id
   const rank = id === 'runicShard' || id === 'ashSeal' ? combat.skillRanks[id] : 0
-  const power = equippedStats(combat).damage * skill.power * (1 + rank * .12)
+  const power = equippedStats(combat).damage * skill.power * (1 + rank * .12) * (combat.treeAttacks?.actives[id]??1)
   const end = { x: player.x + Math.cos(angle) * skill.range, y: player.y + Math.sin(angle) * skill.range }
   if (skill.shape === 'line') {
     const range = skill.range * wallFraction(survival.map, player, end)
     if (range < 8) return false
-    strikeLine(combat, player, survival, range, skill.width, power, angle, skill.element)
+    strikeLine(combat, player, survival, range, skill.width, power, angle, skill.element, cue)
     effect(combat, player, 'runicShard', .28, { radius: range, angle, activeElement:skill.element })
   } else if (skill.shape === 'arc') {
     const arc = skill.width * Math.PI / 180
-    strikeArea(combat, player, survival, skill.range, power, angle, arc, false, skill.element)
+    strikeArea(combat, player, survival, skill.range, power, angle, arc, false, skill.element, cue)
     effect(combat, player, 'slash', .32, { radius: skill.range, angle, arc })
   } else {
     const fraction = wallFraction(survival.map,player,end)
     const center = moveBody(survival.map, player, {x:player.x+(end.x-player.x)*fraction,y:player.y+(end.y-player.y)*fraction},0)
     if (skill.range > 0 && Math.hypot(center.x-player.x,center.y-player.y) < 8) return false
-    strikeArea(combat, center, survival, skill.width, power, undefined, 0, false, skill.element)
+    strikeArea(combat, center, survival, skill.width, power, undefined, 0, false, skill.element, cue)
     effect(combat, center, skill.element === 'fire' ? 'ashSeal' : 'physical', .35, { radius: skill.width })
   }
   state.readyAt[slot] = survival.elapsed + skill.cooldown
@@ -258,18 +283,18 @@ function updateAutomaticSkills(combat: Progress, survival: Survival, player: Vec
   }
 }
 
-export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks' | 'equipment'> & { specialization?: SpecializationId | null }) {
+export function equippedStats(combat: Pick<Progress, 'weapon' | 'classId' | 'ranks' | 'equipment'> & { specialization?: SpecializationId | null; treeModifiers?: Readonly<Modifiers> }) {
   const stats = weaponStats(combat.weapon, combat.classId, combat.ranks)
   const { damage, cadence } = combat.equipment.bonuses
-  const spec = specializationModifiers(combat.specialization)
+  const spec = combat.treeModifiers??specializationModifiers(combat.specialization)
   return { ...stats, damage: stats.damage * (1 + damage) * spec.damage,
     interval: stats.interval / (1 + cadence) / spec.cadence,
     range: stats.range * spec.range, windup: stats.windup * spec.windup,
     extraHits: stats.extraHits + spec.pierce }
 }
 
-function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number) {
-  strikeArea(combat, position, survival, radius, damage, undefined, 0, true)
+function explode(combat: Progress, survival: Survival, position: Vector, radius: number, damage: number, castAt?: number) {
+  strikeArea(combat, position, survival, radius, damage, undefined, 0, true, undefined, undefined, castAt)
   effect(combat, position, 'explosion', .32, { radius })
 }
 
@@ -350,6 +375,7 @@ function castProjectiles(combat: Progress, player: Vector, aim: number, elapsed:
       muzzle: origin.muzzle, flight: 0,
       life: weapon.tier || combat.specialization || arrow ? Math.max(shotLifetime, range / speed) : shotLifetime,
       remaining: distance, damage: power,
+      ...(combat.combos ? { castAt: elapsed } : {}),
       ...(blast ? { blast, speed } : extraHits ? { pierced: new WeakSet<Enemy>(), extraHits } : {}),
       ...(arrow ? { speed, arrow: true } : {}) })
   }
@@ -362,7 +388,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const { ranks, shots, effects } = combat
   const { enemies, elapsed } = survival
   const classRule = classes[combat.classId]
-  const spec = specializationModifiers(combat.specialization)
+  const spec = combat.treeModifiers??specializationModifiers(combat.specialization)
   const powerScale = 1 + ranks.power * upgrades.power.bonus
   const { weapon } = combat
   const stats = equippedStats(combat)
@@ -455,13 +481,13 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
       const target = struckEnemy(shot, travel, enemies)
       if (target < 0) break
       if (shot.blast) {
-        explode(combat, survival, enemies[target], shot.blast, shot.damage)
+        explode(combat, survival, enemies[target], shot.blast, shot.damage, shot.castAt)
         consumed = true
         break
       }
       const enemy = enemies[target]
       shot.pierced?.add(enemy)
-      hit(combat, survival, target, shot.damage)
+      hit(combat, survival, target, shot.damage, true, 'manual', undefined, shot.castAt)
       if (shot.extraHits) shot.extraHits--
       else consumed = true
     }
@@ -487,8 +513,8 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
     }
   }
 
-  if (combat.necromancy) updateSummons(combat.necromancy, survival, player, dt, power / spec.damage, combat.specialization,
-    (index, damage) => hit(combat, survival, index, damage, true, 'physical'))
+  if (combat.necromancy) updateSummons(combat.necromancy, survival, player, dt, power / spec.damage * (combat.treeAttacks?.summon??1), combat.specialization,
+    (index, damage) => hit(combat, survival, index, damage, true, 'physical', 'summon'))
   updateAutomaticSkills(combat, survival, player)
   resolveReactions(combat.resonance, survival, player, classRule.damage * powerScale, combat,
     (index, damage) => hit(combat, survival, index, damage, false, 'reaction'), spec)

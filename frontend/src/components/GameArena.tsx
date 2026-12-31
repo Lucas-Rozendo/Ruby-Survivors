@@ -11,11 +11,13 @@ import { UpgradeIcon } from './UpgradeIcon'
 import { formatWeaponConversion, WeaponIcon } from './WeaponIcon'
 import { evolveWeapon, isWeapon, isWeaponPath, weaponConversion, weaponPaths, weapons } from '../game/weapons'
 import { equippedStats } from '../game/combat'
-import { isSpecialization, specializations } from '../game/specializations'
+import { isSpecialization, specializations, specializationModifiers } from '../game/specializations'
+import { talentBonuses } from '../game/talents'
 import { equipmentSnapshot } from '../game/equipment'
 import { classes } from '../game/classes'
 import { isSkill, skills } from '../game/skills'
 import { activeSkills } from '../game/activeSkills'
+import { comboInstructions, comboNames } from '../game/combos'
 
 import type { GameSetup } from '../game/session'
 
@@ -85,7 +87,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout,game.talents)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -171,6 +173,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         <button ref={specialRef} type="button" disabled={!specialReady || manualPause || paused}><UpgradeIcon id="energy"/><strong>Especial</strong><small>Espaço · {specialCooldown>0?`${specialCooldown.toFixed(1)}s`:specialReady?'Pronto':'Energia'}</small></button>
         <button ref={dodgeRef} type="button" disabled={dodgeCooldown>0 || manualPause || paused}><UpgradeIcon id="boots"/><strong>Esquiva</strong><small>Shift · {dodgeCooldown>0?`${dodgeCooldown.toFixed(1)}s`:'Pronta'}</small></button>
       </div>}
+      {game.activeLoadout && !choosing && !failed && <p className="arena-controls"><span><strong>{comboNames[game.classId]}</strong>: {comboInstructions[game.classId]}. Acertos no mesmo alvo, até 2,5 s por etapa.</span></p>}
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
           <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. {game.activeLoadout && 'Q/E para habilidades. '}Shift para esquivar. Espaço para o especial.</span>
@@ -205,7 +208,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
             if (isWeapon(id) || isWeaponPath(id)) {
               const next = evolveWeapon(weapon, id)
               const stats = equippedStats({ weapon: next, classId: game.classId, ranks: upgradeRanks,
-                equipment: equipmentSnapshot(game.classId, game.equipment), specialization })
+                equipment: equipmentSnapshot(game.classId, game.equipment), specialization,
+                treeModifiers:game.talents?specializationModifiers(game.talents.core,talentBonuses(game.classId,game.talents)):undefined })
               const option = isWeapon(id) ? weapons[id] : weaponPaths[id]
               const conversions = isWeapon(id) ? Object.entries(weapons[id].conversions)
                 .flatMap(([key, conversion]) => {

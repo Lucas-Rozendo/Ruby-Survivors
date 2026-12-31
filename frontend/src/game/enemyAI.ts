@@ -55,6 +55,7 @@ function attack(state: Survival, enemy: Enemy, player: Vector, dx: number, dy: n
 export function updateEnemies(state: Survival, player: Vector, bounds: Bounds, dt: number, hurt: Hurt) {
   const enemies = state.enemies
   for (const enemy of enemies) {
+    if ((enemy.comboFrozenUntil ?? 0) > state.elapsed) continue
     const dx = player.x - enemy.x
     const dy = player.y - enemy.y
     const distance = Math.hypot(dx, dy)

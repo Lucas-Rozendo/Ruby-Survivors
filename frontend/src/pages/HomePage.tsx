@@ -7,9 +7,11 @@ import type { ClassId } from '../game/classes'
 import { ClassPortrait } from '../components/ClassPortrait'
 import { getMap, mapIds } from '../game/maps'
 import type { MapId } from '../game/maps'
-import { specializations, specializationChoices, specializationLevel } from '../game/specializations'
-import { activeSkills, activeChoices } from '../game/activeSkills'
+import { specializations } from '../game/specializations'
+import { activeSkills } from '../game/activeSkills'
 import type { ActiveLoadout, ActiveId } from '../game/activeSkills'
+import { talentBranches, spentPoints, validTalentSnapshot, unlockedActives } from '../game/talents'
+import type { TalentSnapshot,TalentBuild } from '../game/talents'
 
 type Props = {
   player: string
@@ -25,9 +27,11 @@ type Props = {
   setMapId: (id: MapId) => void
   activeKit: ActiveLoadout
   setActiveKit: (kit: ActiveLoadout) => void
+  build: TalentSnapshot
+  setBuild: (build: TalentBuild) => void
 }
 
-export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId, activeKit, setActiveKit }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId, activeKit, setActiveKit,build,setBuild }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
   const onlineClass = isCompetitiveClassId(classId)
 
@@ -66,7 +70,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
                     <small>{character.health} HP · {character.damage} de dano · {id === 'knight' ? 'Corpo a corpo' : id === 'archer' ? 'Precisão a distância' : id === 'necromancer' ? 'Invocações e controle' : 'Longo alcance'}</small>
                     <p>{character.description}</p>
                     <p><strong>{character.special}</strong><small>{character.specialDescription}</small></p>
-                    <small>Aventura · Nível {specializationLevel}: {specializationChoices[id].map(key => specializations[key].name).join(' · ')}</small>
+                    <small>Aventura · Ramos: {talentBranches[id].map(branch=>branch.name).join(' · ')}</small>
                     {!isCompetitiveClassId(id) && <small>Exclusivo da Aventura</small>}
                   </div>
                 </label>
@@ -75,6 +79,22 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           </div>
         </fieldset>
         <button type="button" onClick={equipment}>Equipamentos</button>
+        <details className="active-picker">
+          <summary>Árvore de habilidades · Nível {build.level} · {build.level-1-spentPoints(classId,build)} pontos livres</summary>
+          <p>Escolha um ramo; núcleo principal no nível 5, segundo ramo no nível 15. Redistribuição gratuita entre aventuras.</p>
+          {talentBranches[classId].map(branch=><fieldset key={branch.core}>
+            <legend>{branch.name}</legend>
+            {branch.nodes.map(node=>{
+              const acquired=build.nodes.includes(node.id)
+              const next={...build,nodes:[...build.nodes,node.id]}
+              return <div key={node.id} className="field"><strong>{node.name} · {node.cost} ponto(s)</strong><small>{node.description}{node.requires?' · Requer '+branch.nodes.find(n=>n.id===node.requires)?.name:''}</small>
+                <button type="button" disabled={acquired||!validTalentSnapshot(classId,next)} onClick={()=>setBuild(next)}>{acquired?'Desbloqueado':'Investir'}</button></div>
+            })}
+            <button type="button" disabled={build.core===branch.core||!validTalentSnapshot(classId,{...build,core:branch.core})} onClick={()=>setBuild({...build,core:branch.core})}>{build.core===branch.core?'Núcleo escolhido':`Núcleo: ${specializations[branch.core].name}`}</button>
+            <small>{specializations[branch.core].description}</small>
+          </fieldset>)}
+          <button type="button" disabled={!build.nodes.length} onClick={()=>setBuild({nodes:[],core:null})}>Redistribuir todos os pontos</button>
+        </details>
         <fieldset className="active-picker">
           <legend>Habilidades da aventura</legend>
           {([0,1] as const).map(slot => <label className="field" key={slot}>
@@ -84,7 +104,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
               next[slot] = event.currentTarget.value as ActiveId
               setActiveKit(next)
             }}>
-              {activeChoices[classId].map(id => <option key={id} value={id} disabled={id === activeKit[1-slot]}>{activeSkills[id].name} ({activeSkills[id].cooldown}s)</option>)}
+              {unlockedActives(classId,build).map(id => <option key={id} value={id} disabled={id === activeKit[1-slot]}>{activeSkills[id].name} ({activeSkills[id].cooldown}s)</option>)}
             </select>
             <small>{activeSkills[activeKit[slot]].description}</small>
           </label>)}

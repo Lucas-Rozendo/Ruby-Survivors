@@ -193,7 +193,7 @@ try {
   assert.equal(await evaluate('sessionStorage.getItem("ruby-survivors-pending-result")'), null)
   const save = () => evaluate('JSON.parse(localStorage.getItem("ruby-survivors.player-save"))')
   const resultSave = await save()
-  assert.equal(resultSave.version, 5)
+  assert.equal(resultSave.version, 6)
   assert.equal(resultSave.equipment.mage.weapon, 'cinder-rod')
   assert.equal(resultSave.equipment.mage.armor, 'slate-mail')
   assert.equal(resultSave.equipment.mage.relic, null)

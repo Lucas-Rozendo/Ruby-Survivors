@@ -181,6 +181,23 @@ try {
     poseTime:flowing.survival.elapsed,trail,trailTick:flowing.tick},.5,true)
   assert.equal(JSON.stringify(flowing),flowState)
   console.log('OK: adventure flow, pause reset, trail and visual pose without simulation mutation.')
+  const { defaultActives } = await load('activeSkills')
+  const { soundState, playChanges } = await load('arenaAudio')
+  const combo = createMatch(185,'mage',undefined,true,true,'classic',false,false,false,true,defaultActives('mage'),true)
+  const t = { x:combo.position.x+72,y:combo.position.y,kind:'slime',health:10000,maxHealth:10000,phase:0,facing:1,speed:0,damage:0,power:1 }
+  combo.survival.enemies.push(t)
+  const { castActive } = await load('combat')
+  const renderCombo = () => {
+    const snapshot=JSON.stringify(combo)
+    renderer.render(combo,{previous:combo.position,aim:0,walking:false,facing:1,animationTime:combo.survival.elapsed,specialAngle:0},.5,true)
+    assert.equal(JSON.stringify(combo),snapshot)
+  }
+  assert(castActive(combo.combat,combo.survival,combo.position,0,0));renderCombo()
+  for(let i=0;i<60&&t.combo?.stage!==2;i++) advance(combo,{x:0,y:0},0,true)
+  assert.equal(t.combo?.stage,2);renderCombo()
+  const beforeCombo=soundState(combo);assert(castActive(combo.combat,combo.survival,combo.position,1,0));renderCombo()
+  const sounds=[];playChanges({play:cue=>sounds.push(cue)},beforeCombo,combo);assert(sounds.includes('combo'))
+  console.log('OK: combo freeze, vulnerability, finisher visuals and sound without simulation mutation.')
   const { specializationChoices, specializationLevel } = await load('specializations')
   const { offerLevel, xpForLevel } = await load('progression')
   for (const [classId, ids] of Object.entries(specializationChoices)) for (const id of ids) {
