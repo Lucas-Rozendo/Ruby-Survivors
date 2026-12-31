@@ -3,7 +3,8 @@ import type { ClassId } from './classes'
 import rules from './rules.json'
 import { equippedStats, effectiveCriticalChance } from './combat'
 import type { Progress } from './combat'
-import { armorReduction, criticalDamage, isUpgrade, regeneration, xpForLevel } from './progression'
+import { armorReduction, criticalDamage, isUpgrade, regeneration, nextLevelXp } from './progression'
+import { expeditionInterval, expeditionThresholds } from './hybridProgression'
 import type { Acquired, Choice, Upgrade } from './progression'
 import { agilityScale, buffSeconds, furyScale, movementSpeed, protectionScale, timedBuffs } from './rareDrops'
 import type { BuffTimers } from './rareDrops'
@@ -57,6 +58,7 @@ export type MatchStatus = SurvivalStatus & {
   specialization?: SpecializationId | null
   treeModifiers?: Readonly<Modifiers>
   explorationHint?: string
+  hybrid?: {objectives:string[];elites:number;offers:number;secondsToNext:number}
 }
 
 export function activeBoss(survival: Survival) {
@@ -75,7 +77,9 @@ export function matchStatus(combat: Progress, survival: Survival,
   return {
     health: survival.health, maxHealth: combat.maxHealth, ended: survival.ended,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
-    xp: combat.xp, xpNeeded: xpForLevel(combat.level),
+    xp: combat.xp, xpNeeded: nextLevelXp(combat),
+    ...(combat.hybrid?{hybrid:{objectives:[...combat.hybrid.objectives],elites:combat.hybrid.elites,offers:combat.level-1,
+      secondsToNext:combat.level>expeditionThresholds.length?0:Math.max(0,Math.ceil((combat.hybrid.lastOfferTick+expeditionInterval)/rules.hz-survival.elapsed))}}:{}),
     offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : isSkill(id) ? combat.skillRanks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,

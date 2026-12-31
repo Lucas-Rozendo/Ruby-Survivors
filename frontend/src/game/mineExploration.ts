@@ -7,6 +7,7 @@ import type { Progress } from './combat'
 import { heal } from './loot'
 import { effect } from './effects'
 import { wallFraction } from './mapCollision'
+import { claimObjective } from './hybridProgression'
 
 export const mineRules={ triggerRadius:108, blastRadius:86, warningTicks:Math.round(1.4*rules.hz), burstTicks:Math.round(.35*rules.hz), cooldownTicks:7*rules.hz, damage:20 } as const
 type Phase='ready'|'warning'|'burst'|'cooldown'
@@ -46,10 +47,11 @@ export function updateMineEvents(combat:Progress,survival:Survival,player:Vector
   if(!s||survival.ended||s.stabilized)return
   const reach=(id:string,r:number)=>{const p=minePoint(survival.map,id);return near(player,p,r)&&wallFraction(survival.map,player,p)===1}
   for(const [i,id] of ['western-core','eastern-core'].entries())if(!s.cores[i]&&reach(id,38)){
-    s.cores[i]=true;effect(combat,player,'collect',.7)
+    s.cores[i]=true;claimObjective(combat,id);effect(combat,player,'collect',.7)
   }
   if(s.cores.every(Boolean)&&reach('mine-forge',44)){
     s.stabilized=true;s.nearby=-1
+    claimObjective(combat,'mine-forge',8)
     heal(combat,survival,combat.maxHealth*.25)
     survival.buffs.protection=Math.max(survival.buffs.protection,survival.elapsed+15)
     effect(combat,player,'collect',.8)

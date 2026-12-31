@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { beginSession, finishSession } from './services/matchFlow'
 import { readPendingResult, readAudioSettings, saveAudioSettings } from './services/storage'
-import { readPlayerSave, updatePlayerSave, characterBuild, equipTalentKit, updateTalents } from './services/playerSave'
+import { readPlayerSave, updatePlayerSave, characterBuild, characterProgress, equipTalentKit, updateTalents, setWeaponPlan } from './services/playerSave'
 import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
 import { EquipmentPage } from './pages/EquipmentPage'
@@ -137,6 +137,8 @@ export function App() {
         : `${queueAhead} partidas à frente na fila.`}</p>}
       <fieldset disabled={pending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {screen === 'home' && <HomePage player={player} setPlayer={setPlayer}
+        permanentXp={characterProgress(characterSave,classId).xp} weaponPlan={characterSave.weaponPlans[classId]} profileUnlocks={characterSave.unlocks}
+        setWeaponPlan={plan=>{if(setWeaponPlan(classId,plan))setCharacterSave(readPlayerSave().data);else setSaveWarning('Não foi possível alterar a arma.')}}
         classId={classId} setClassId={setClassId} mapId={mapId} setMapId={setMapId}
         activeKit={activeKit} setActiveKit={kit => {if(equipTalentKit(classId,kit))setCharacterSave(readPlayerSave().data);else setSaveWarning('Não foi possível equipar a habilidade.')}}
         build={characterBuild(characterSave,classId)} setBuild={build=>{if(updateTalents(classId,build))setCharacterSave(readPlayerSave().data);else setSaveWarning('Não foi possível alterar os talentos.')}}

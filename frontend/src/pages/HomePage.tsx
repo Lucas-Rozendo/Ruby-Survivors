@@ -12,6 +12,8 @@ import { activeSkills } from '../game/activeSkills'
 import type { ActiveLoadout, ActiveId } from '../game/activeSkills'
 import { talentBranches, spentPoints, validTalentSnapshot, unlockedActives } from '../game/talents'
 import type { TalentSnapshot,TalentBuild } from '../game/talents'
+import { permanentWeaponLevels, weaponOffers, weapons, weaponPaths, isWeapon } from '../game/weapons'
+import type { WeaponChoice } from '../game/weapons'
 
 type Props = {
   player: string
@@ -29,9 +31,13 @@ type Props = {
   setActiveKit: (kit: ActiveLoadout) => void
   build: TalentSnapshot
   setBuild: (build: TalentBuild) => void
+  permanentXp?:number
+  weaponPlan?:readonly WeaponChoice[]
+  setWeaponPlan?:(plan:readonly WeaponChoice[])=>void
+  profileUnlocks?:readonly string[]
 }
 
-export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId, activeKit, setActiveKit,build,setBuild }: Props) {
+export function HomePage({ player, setPlayer, play, offlineReady, recover, ranking, equipment, classId, setClassId, mapId, setMapId, activeKit, setActiveKit,build,setBuild,permanentXp,weaponPlan,setWeaponPlan,profileUnlocks }: Props) {
   const guide = useRef<HTMLDialogElement>(null)
   const onlineClass = isCompetitiveClassId(classId)
 
@@ -79,6 +85,16 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           </div>
         </fieldset>
         <button type="button" onClick={equipment}>Equipamentos</button>
+        {permanentXp!==undefined&&<p>XP permanente: {permanentXp} / 2900 · Nível {build.level}</p>}
+        {weaponPlan&&setWeaponPlan&&<details className="active-picker">
+          <summary>Evolução permanente da arma (aventura)</summary>
+          {permanentWeaponLevels.map((level,i)=><label key={level} className="field">Nível {level}
+            <select value={weaponPlan[i]??''} disabled={build.level<level||i>weaponPlan.length}
+              onChange={event=>setWeaponPlan([...weaponPlan.slice(0,i),...(event.target.value?[event.target.value as WeaponChoice]:[])])}>
+              <option value="">Sem evolução</option>
+              {weaponOffers(classId,level)?.map(id=><option key={id} value={id}>{isWeapon(id)?weapons[id].name:weaponPaths[id].name}</option>)}
+            </select></label>)}
+        </details>}
         <details className="active-picker">
           <summary>Árvore de habilidades · Nível {build.level} · {build.level-1-spentPoints(classId,build)} pontos livres</summary>
           <p>Escolha um ramo; núcleo principal no nível 5, segundo ramo no nível 15. Redistribuição gratuita entre aventuras.</p>
@@ -112,9 +128,10 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
         <label className="field">
           Mapa da aventura
           <select className="map-select" value={mapId} onChange={event => setMapId(event.currentTarget.value as MapId)}>
-            {mapIds.map(id => <option key={id} value={id}>{getMap(id).name}</option>)}
+            {mapIds.map(id => <option key={id} value={id}>{getMap(id).name}{profileUnlocks?.includes(`region:${id}:mastered`)?' ✓ explorado':''}</option>)}
           </select>
           <small className="map-description">{getMap(mapId).description}</small>
+          {profileUnlocks&&mapId!=='classic'&&mapId!=='ruinedCloister'&&<small>Complete os objetivos da região para desbloquear uma recompensa compartilhada entre personagens.</small>}
         </label>
         <button className="primary" type="button" onClick={() => play('adventure')}>Jogar aventura offline</button>
         <p className="arena-controls">Partida local, sem ranking e sem necessidade de informar um nome.

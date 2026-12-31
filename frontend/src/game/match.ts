@@ -26,18 +26,20 @@ import { validActiveLoadout } from './activeSkills'
 import type { ActiveLoadout } from './activeSkills'
 import { validTalentSnapshot, validTalentKit } from './talents'
 import type { TalentSnapshot } from './talents'
+import { validWeaponPlan } from './weapons'
+import type { WeaponChoice } from './weapons'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1, reset?: 0 | 1, active?: number]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout; comboVersion?:1; talentVersion?:1; talents?:TalentSnapshot }
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout; comboVersion?:1; talentVersion?:1; talents?:TalentSnapshot; hybridVersion?:1; weaponPlan?:readonly WeaponChoice[] }
 const dt = 1 / rules.hz
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout, combosEnabled=false,talents?:TalentSnapshot) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout, combosEnabled=false,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
   if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
   const map = getMap(mapId)
   if (activeLoadout && !flowEnabled) throw Error('Active skills require combat flow')
-  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout, combosEnabled,talents)
+  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout, combosEnabled,talents,weaponPlan)
   const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced,specializationsEnabled&&regionalBoss&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs'))
   survival.damageReduction = combat.equipment.bonuses.armor + (combat.treeModifiers?.armor??0)
   return { tick: 0, survival, combat,
@@ -137,8 +139,11 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
   if(replay.talentVersion!==undefined||replay.talents!==undefined) {
     if(replay.talentVersion!==1||replay.activeVersion!==1||!specializationsEnabled||!validTalentSnapshot(classId,replay.talents)||!validTalentKit(classId,replay.talents,replay.activeLoadout)) throw Error('Invalid talent version/build')
   }
+  if(replay.hybridVersion!==undefined||replay.weaponPlan!==undefined){
+    if(replay.hybridVersion!==1||replay.talentVersion!==1||!specializationsEnabled||!replay.talents||!validWeaponPlan(classId,replay.talents.level,replay.weaponPlan))throw Error('Invalid hybrid version/build')
+  }
   if(replay.regionalBossVersion!==undefined&&(replay.regionalBossVersion!==1||!specializationsEnabled||!['condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'].includes(replay.mapId??mapId??'classic')))throw Error('Invalid regional boss version')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout,replay.comboVersion===1,replay.talents)
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout,replay.comboVersion===1,replay.talents,replay.weaponPlan)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {
@@ -178,5 +183,6 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
     bosses: m.combat.bossesDefeated, level: m.combat.level, position: m.position,
     ...(specializationsEnabled ? { specialization: m.combat.specialization } : {}),
     ...(m.survival.map.id !== 'classic' ? { mapId: m.survival.map.id } : {}),
+    ...(m.combat.hybrid?{objectives:[...m.combat.hybrid.objectives],elites:m.combat.hybrid.elites}:{}),
     ...(m.combat.equipmentLoot ? { loot: m.combat.equipmentLoot.rewards } : {}) }
 }

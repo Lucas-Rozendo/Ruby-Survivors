@@ -21,12 +21,13 @@ export async function beginSession(mode: Session['mode'], player: string, classI
     const equipment = Object.freeze({ ...data.equipment[classId] })
     const build=characterBuild(data,classId)
     const talents=Object.freeze({...build,nodes:Object.freeze([...build.nodes])})
+    const weaponPlan=Object.freeze([...data.weaponPlans[classId]])
     const game = gameSetup(seed, classId)
     const chosen = activeLoadout ?? data.talents[classId].kit
     if (!validTalentKit(classId,talents,chosen)) throw Error('Habilidades incompatíveis ou bloqueadas.')
     const kit = Object.freeze([...chosen]) as ActiveLoadout
     if (mapId !== 'classic') game.replay.mapId = mapId
-    return { mode, localId, game: { ...game, equipment, activeLoadout:kit,talents, ...(mapId !== 'classic' ? { mapId } : {}) } }
+    return { mode, localId, game: { ...game, equipment, activeLoadout:kit,talents,weaponPlan, ...(mapId !== 'classic' ? { mapId } : {}) } }
   }
   if (mapId !== 'classic') throw Error('Este mapa está disponível somente na aventura.')
   if (!isCompetitiveClassId(classId)) throw Error('Esta classe está disponível somente na aventura.')

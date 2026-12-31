@@ -10,6 +10,7 @@ import { EquipmentRewards } from '../components/EquipmentRewards'
 import { getMap } from '../game/maps'
 import type { MapId } from '../game/maps'
 import { specializations } from '../game/specializations'
+import { permanentXp, objectivesFor, masteredRegion } from '../game/hybridProgression'
 
 export function ResultPage({ player, mode, result, mapId, score, home, retry, ranking, equipment, lootSaved, retrySave }: { player: string; mode: Session['mode']; result: MatchStatus; mapId?: MapId; score: number | null; home: () => void; retry: () => void; ranking: () => void
   equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void }) {
@@ -22,11 +23,17 @@ export function ResultPage({ player, mode, result, mapId, score, home, retry, ra
       {mode === 'adventure' && <p>{getMap(mapId).name}</p>}
       {result.specialization && <p>{specializations[result.specialization].name}</p>}
       {mode === 'adventure' && <p>Resultado local da aventura. Esta partida não participa do ranking oficial.</p>}
+      {mode==='adventure'&&result.hybrid&&<p>
+        {permanentXp({seconds:result.seconds,kills:result.kills,bosses:result.bossesDefeated,survived:result.health>0,elites:result.hybrid.elites,objectives:result.hybrid.objectives,mapId})} XP permanente (até o limite do personagem).
+        {objectivesFor(mapId).length>0&&` Objetivos: ${result.hybrid.objectives.length}/${objectivesFor(mapId).length}.`}
+        {masteredRegion(mapId,result.hybrid.objectives)&&' Região explorada: recompensa de perfil na primeira conclusão.'}
+        {' '}{lootSaved===true?'Progresso salvo.':lootSaved===false?'Progresso ainda não salvo.':'Salvando progresso.'}
+      </p>}
       <dl className="result-score"><dt>Tempo de sobrevivência</dt><dd>{formatTime(result.seconds)}</dd></dl>
       {mode === 'competitive' && score !== null && <p>Pontuação oficial <strong>{score.toLocaleString('pt-BR')}</strong></p>}
       <dl className="stats">
         <div><dt>Vida restante</dt><dd>{result.health} HP</dd></div>
-        <div><dt>Nível</dt><dd>{result.level}</dd></div>
+        <div><dt>{result.hybrid?'Nível da expedição':'Nível'}</dt><dd>{result.level}</dd></div>
         <div><dt>Abates</dt><dd>{result.kills}</dd></div>
         <div><dt>Chefões derrotados</dt><dd>{result.bossesDefeated}</dd></div>
       </dl>

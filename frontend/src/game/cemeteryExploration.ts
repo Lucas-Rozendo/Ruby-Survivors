@@ -7,6 +7,7 @@ import { secure, cemeteryChestRewards } from './equipmentLoot'
 import { heal } from './loot'
 import { effect } from './effects'
 import { wallFraction } from './mapCollision'
+import { claimObjective } from './hybridProgression'
 
 export const vigilTicks = 5 * rules.hz
 export function createExploration(map: MapDefinition) {
@@ -24,6 +25,7 @@ export function updateExploration(combat: Progress, survival: Survival, player: 
   }
   if (!state.opened && near('grave-chest', 40)) {
     state.opened = true
+    claimObjective(combat,'grave-chest')
     secure(loot, cemeteryChestRewards[0])
     effect(combat, player, 'collect', .6)
   }
@@ -31,6 +33,7 @@ export function updateExploration(combat: Progress, survival: Survival, player: 
     state.vigil = near('memory-altar', 52) ? state.vigil + 1 : 0
     if (state.vigil >= vigilTicks) {
       state.altar = true
+      claimObjective(combat,'memory-altar',6)
       heal(combat, survival, combat.maxHealth * .3)
       survival.buffs.protection = Math.max(survival.buffs.protection, survival.elapsed+15)
       effect(combat, player, 'collect', .8)
@@ -38,11 +41,13 @@ export function updateExploration(combat: Progress, survival: Survival, player: 
   }
   if (state.altar && !state.secret && near('hidden-ossuary', 36)) {
     state.secret = true
+    claimObjective(combat,'hidden-ossuary',8)
     secure(loot, cemeteryChestRewards[1])
     effect(combat, player, 'collect', .8)
   }
   if (!state.blessing && near('mourning-altar', 36)) {
     state.blessing = true
+    claimObjective(combat,'mourning-altar')
     survival.buffs.fury = Math.max(survival.buffs.fury, survival.elapsed+15)
     effect(combat, player, 'collect', .8)
   }

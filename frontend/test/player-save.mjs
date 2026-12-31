@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true } })
 try {
-  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, updateTalents, equipTalentKit } =
+  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, updateTalents, equipTalentKit, setWeaponPlan } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
   const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
   const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
@@ -19,7 +19,7 @@ try {
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })
   assert(updatePlayerSave(data => { data.unlocks.push('future:test'); data.inventory.push({ itemId: 'future:test', quantity: 2 }) }))
-  assert.equal(JSON.parse(mem.get(saveKey)).version, 6)
+  assert.equal(JSON.parse(mem.get(saveKey)).version, 7)
   assert(saveAudioSettings({ volume: 75, muted: false }))
   const session = { mode: 'adventure', localId: 'a', game: { classId: 'mage' } }
   const status = { classId: 'mage', seconds: 30, kills: 9, level: 3, bossesDefeated: 1, health: 0 }
@@ -133,7 +133,7 @@ try {
   assert(Object.isFrozen(necromancerPlay.game.equipment))
   const necromancerStatus = { ...status, classId: 'necromancer' }
   assert(!setEquipment('necromancer', 'weapon', 'ossuary-crook'))
-  assert(recordMatch(necromancerPlay, { ...necromancerStatus, loot: [{ itemId: 'ossuary-crook', quantity: 1 }] }, null))
+  assert(recordMatch(necromancerPlay, { ...necromancerStatus, ended:true, hybrid:{objectives:[],elites:0}, loot: [{ itemId: 'ossuary-crook', quantity: 1 }] }, null))
   assert(setEquipment('necromancer', 'weapon', 'ossuary-crook'))
   assert(!setEquipment('mage', 'weapon', 'ossuary-crook'))
   assert(!setEquipment('archer', 'weapon', 'ossuary-crook'))
@@ -160,7 +160,7 @@ try {
     assert.equal(mem.get(invalidSaveKey), corrupt)
     assert.equal(readPlayerSave().state, 'ready')
   }
-  const future = JSON.stringify({ version: 7, future: 'preserve' })
+  const future = JSON.stringify({ version: 8, future: 'preserve' })
   mem.set(saveKey, future)
   assert.equal(readPlayerSave().state, 'future')
   assert(!saveAudioSettings({ volume: 10, muted: true }))
@@ -238,7 +238,15 @@ try {
   assert(!updateTalents('mage',{nodes:['sentinel:1'],core:null}))
   const build={nodes:['arcanist:1','arcanist:2','pyroclast:1'],core:'arcanist'}
   assert(updateTalents('mage',build));assert(equipTalentKit('mage',['rubyLance','ashSeal']))
+  const v6=readPlayerSave().data
+  mem.set(saveKey,JSON.stringify({...v6,version:6,weaponPlans:undefined}))
+  assert.deepEqual(readPlayerSave().data,v6)
+  assert(setWeaponPlan('mage',['ray']))
+  assert(!setWeaponPlan('knight',['axe']))
+  assert(!setWeaponPlan('mage',['axe']))
   const expedition=await beginSession('adventure','','mage')
+  assert.deepEqual(expedition.game.weaponPlan,['ray'])
+  assert(Object.isFrozen(expedition.game.weaponPlan))
   assert.deepEqual(expedition.game.activeLoadout,['rubyLance','ashSeal'])
   assert.deepEqual(expedition.game.talents,{...build,level:xp.level})
   assert(Object.isFrozen(expedition.game.talents.nodes))
@@ -246,5 +254,22 @@ try {
   assert.deepEqual(readPlayerSave().data.talents.mage.kit,['runicShard','ashSeal'])
   assert.deepEqual(expedition.game.talents.nodes,build.nodes)
   assert(!recordMatch({...online,id:'tree-injected',game:{...online.game,talents:expedition.game.talents}},status,100))
-  console.log('OK: save v6, v1-v5 migrations, unique adventure XP, talent prerequisites, respec, frozen kit and competitive isolation.')
+  const regional=await beginSession('adventure','','knight','abyssalMines')
+  const objectives=['western-core','eastern-core','mine-forge']
+  const outcome={...status,classId:'knight',ended:true,hybrid:{objectives,elites:1}}
+  assert(!recordMatch(regional,{...outcome,ended:false},null))
+  assert(!recordMatch(regional,{...outcome,hybrid:{objectives:['unknown'],elites:1}},null))
+  const beforeMastery=readPlayerSave().data
+  assert(recordMatch(regional,outcome,null));assert(recordMatch(regional,outcome,null))
+  const mastered=readPlayerSave().data
+  assert.equal(characterProgress(mastered,'knight').xp,267)
+  assert.deepEqual(characterProgress(mastered,'mage'),characterProgress(beforeMastery,'mage'))
+  assert(mastered.unlocks.includes('region:abyssalMines:mastered'))
+  const quantity=data=>data.inventory.find(i=>i.itemId==='husk-coat')?.quantity??0
+  assert.equal(quantity(mastered),quantity(beforeMastery)+1)
+  const another=await beginSession('adventure','','archer','abyssalMines')
+  assert(recordMatch(another,{...outcome,classId:'archer'},null))
+  assert.equal(quantity(readPlayerSave().data),quantity(mastered))
+  assert(!recordMatch({...online,id:'hybrid-injected',game:{...online.game,weaponPlan:[]}},status,100))
+  console.log('OK: save v7, v1-v6 migrations, unique adventure XP, talent prerequisites, respec, frozen kit and competitive isolation.')
 } finally { await vite.close() }

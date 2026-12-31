@@ -25,7 +25,7 @@ export function dropLoot(combat: Progress, survival: Survival, enemy: Enemy) {
   const boss = isBoss(enemy.kind)
   if (boss || enemy.kind === 'elite' || combat.dropRandom() < progression.commonDropChance) {
     if (combat.crystals.length >= crystalLimit) combat.crystals.shift()
-    const xp = progression.xpByKind[enemy.kind]
+    const xp = progression.xpByKind[enemy.kind] * (combat.hybrid&&(boss||enemy.kind==='elite')?2:1)
     combat.crystals.push({ x: enemy.x, y: enemy.y, xp })
   }
   const drop = progression.healthDrop

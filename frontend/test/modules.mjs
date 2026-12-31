@@ -119,7 +119,7 @@ try {
     getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k),
   }
   const key = 'ruby-survivors-pending-result'
-  const status = { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bossesDefeated: 0 }
+  const status = { classId: 'mage', health: 0, seconds: 1, kills: 0, level: 1, bossesDefeated: 0, ended:true, hybrid:{objectives:[],elites:0} }
   const legacy = JSON.stringify({ session: { id: 'old', classId: 'mage', seed: 2,
     replay: { ticks: 60, commands: [], choices: [] } }, status, player: 'A' })
   memory.set(key, legacy)

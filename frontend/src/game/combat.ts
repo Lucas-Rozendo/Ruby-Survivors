@@ -28,6 +28,9 @@ import type { SpecializationId } from './specializations'
 import type { Modifiers } from './specializations'
 import { talentBonuses, talentAttacks, validTalentSnapshot, validTalentKit } from './talents'
 import type { TalentSnapshot } from './talents'
+import { createHybrid } from './hybridProgression'
+import { plannedWeapon, validWeaponPlan } from './weapons'
+import type { WeaponChoice } from './weapons'
 import { archerCombat } from './archerRules'
 import { moveBody, wallFraction } from './mapCollision'
 import { necromancerCombat } from './necromancerRules'
@@ -65,11 +68,12 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout, combosEnabled = false, talents?: TalentSnapshot) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout, combosEnabled = false, talents?: TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
   if ((classId === 'archer' || classId === 'necromancer') && !specializationsEnabled) throw Error('class requires adventure mode')
   if (activeLoadout && !specializationsEnabled) throw Error('Active skills require adventure mode')
   if (combosEnabled && !activeLoadout) throw Error('Combos require active skills')
   if(talents&&(!specializationsEnabled||!validTalentSnapshot(classId,talents)||!validTalentKit(classId,talents,activeLoadout))) throw Error('Invalid talent build')
+  if(weaponPlan!==undefined&&(!talents||!specializationsEnabled||!validWeaponPlan(classId,talents.level,weaponPlan))) throw Error('Invalid hybrid build')
   const treeModifiers=talents?Object.freeze(specializationModifiers(talents.core,talentBonuses(classId,talents))):undefined
   const equipment = equipmentSnapshot(classId, loadout)
   return {
@@ -81,9 +85,10 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     specialization: (talents?.core??null) as SpecializationId | null,
     treeModifiers,
     treeAttacks:talents?talentAttacks(classId,talents):undefined,
+    hybrid:weaponPlan!==undefined?createHybrid():undefined,
     equipment,
     equipmentLoot: adventureLoot ? createEquipmentLoot(seed) : undefined,
-    weapon: startingWeapon(classId),
+    weapon: weaponPlan!==undefined?plannedWeapon(classId,weaponPlan):startingWeapon(classId),
     random: createRandom(seed ^ 0x9e3779b9),
     dropRandom: createRandom(seed ^ 0x85ebca6b),
     healthDropRandom: createRandom(seed ^ 0x27d4eb2f),
@@ -177,6 +182,7 @@ function hit(combat: Progress, survival: Survival, index: number, power: number,
     return
   }
   combat.kills++
+  if(combat.hybrid&&enemy.kind==='elite')combat.hybrid.elites++
   if (isBoss(enemy.kind)) combat.bossesDefeated++
   const boss = isBoss(enemy.kind)
   const elite = enemy.kind === 'elite'
@@ -521,5 +527,5 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
 
   collectLoot(combat, survival, player, dt)
   ageEffects(effects, dt)
-  offerLevel(combat, player)
+  offerLevel(combat, player, survival.elapsed)
 }

@@ -58,6 +58,13 @@ export function evolveWeapon(weapon: Weapon, choice: WeaponChoice): Weapon {
     paths: { ...weapon.paths, [choice]: weapon.paths[choice] + 1 } }
 }
 
+export const permanentWeaponLevels=rules.progression.weaponEvolutionLevels
+export function validWeaponPlan(hero:ClassId,level:number,plan:unknown):plan is readonly WeaponChoice[] {
+  return Array.isArray(plan)&&plan.length<=permanentWeaponLevels.length&&plan.every((choice,i)=>
+    level>=permanentWeaponLevels[i]&&Boolean(weaponOffers(hero,permanentWeaponLevels[i])?.includes(choice)))
+}
+export function plannedWeapon(hero:ClassId,plan:readonly WeaponChoice[]){return plan.reduce(evolveWeapon,startingWeapon(hero))}
+
 export function weaponStats(weapon: Weapon, classId: ClassId, ranks: WeaponRanks) {
   const rule = weapons[weapon.id]
   const base = classes[classId]

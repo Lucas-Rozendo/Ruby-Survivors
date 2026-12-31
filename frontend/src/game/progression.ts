@@ -11,6 +11,7 @@ import { canAcquireOrbit, canAcquireSkill, isSkill, relicArmor, relicHealthBonus
 import type { SkillId } from './skills'
 import { isSpecialization, specializationChoices, specializationLevel, specializationModifiers } from './specializations'
 import type { SpecializationId } from './specializations'
+import { expeditionXp, expeditionThresholds, expeditionInterval } from './hybridProgression'
 
 export const upgrades = rules.upgrades
 export const reserves = rules.reserves
@@ -47,7 +48,7 @@ export function drawUpgrades(combat: Progress): Choice[] {
   const excluded: readonly string[] = classes[combat.classId].excludedUpgrades
   const pool = upgradeIds.filter(id => id !== 'orbit' && combat.ranks[id] < upgradeLimit(id, combat.level)
     && !excluded.includes(id))
-  const skillPool: Choice[] = skillIds.filter(id => canAcquireSkill(combat, id))
+  const skillPool: Choice[] = skillIds.filter(id => canAcquireSkill(combat, id)&&(!combat.hybrid||id!=='ashSeal'&&id!=='runicShard'||combat.actives?.slots.includes(id)))
   if (combat.ranks.orbit < upgradeLimit('orbit', combat.level) && canAcquireOrbit(combat)) skillPool.unshift('orbit')
   const fallback = reserveIds.slice()
   return Array.from({ length: 3 }, (_, index) => {
@@ -56,8 +57,18 @@ export function drawUpgrades(combat: Progress): Choice[] {
   })
 }
 
-export function offerLevel(combat: Progress, player: Vector) {
-  const needed = xpForLevel(combat.level)
+export const nextLevelXp=(combat:Progress)=>combat.hybrid?expeditionXp(combat.level):xpForLevel(combat.level)
+export function offerLevel(combat: Progress, player: Vector,elapsed=0) {
+  const needed = nextLevelXp(combat)
+  if(combat.hybrid){
+    const tick=Math.round(elapsed*rules.hz)
+    if(combat.offers.length||combat.level>expeditionThresholds.length||tick-combat.hybrid.lastOfferTick<expeditionInterval)return
+    if(combat.xp<needed)return
+    combat.hybrid.lastOfferTick=tick
+    combat.xp-=needed;combat.level++;combat.offers=drawUpgrades(combat)
+    effect(combat,player,'level',.65)
+    return
+  }
   if (combat.xp < needed) return
   combat.xp -= needed
   combat.level++
@@ -78,7 +89,7 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     survival.health += spec.health
     survival.damageReduction += spec.armor
     combat.offers = []
-    offerLevel(combat, player)
+    offerLevel(combat, player,survival.elapsed)
     return true
   }
   if (isSkill(id)) {
@@ -117,6 +128,6 @@ export function chooseUpgrade(combat: Progress, survival: Survival, player: Vect
     survival.wards++
   }
   combat.offers = []
-  offerLevel(combat, player)
+  offerLevel(combat, player,survival.elapsed)
   return true
 }

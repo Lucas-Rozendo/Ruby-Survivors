@@ -6,6 +6,7 @@ import type { Progress } from './combat'
 import { heal } from './loot'
 import { effect } from './effects'
 import { wallFraction } from './mapCollision'
+import { claimObjective } from './hybridProgression'
 
 export const ritualRules={cycle:6,warningAt:3,strikeAt:4.5,reach:144,halfWidth:36,damage:22} as const
 export const rituals=[{id:'vow-ritual',seal:'vow-seal',offset:0},{id:'eclipse-ritual',seal:'eclipse-seal',offset:3}] as const
@@ -40,11 +41,11 @@ export function updateCatacombEvents(combat:Progress,survival:Survival,player:Ve
   const reach=(id:string,r:number)=>{const p=ritualPoint(survival.map,id);return near(player,p,r)&&wallFraction(survival.map,player,p)===1}
   rituals.forEach((ritual,i)=>{
     if(!s.seals[i]&&ritualPhase(survival.elapsed,i).phase==='strike'&&reach(ritual.seal,34)){
-      s.seals[i]=true;effect(combat,player,'collect',.7)
+      s.seals[i]=true;claimObjective(combat,ritual.seal);effect(combat,player,'collect',.7)
     }
   })
   if(s.seals.every(Boolean)&&reach('crimson-reliquary',42)){
-    s.blessed=true;heal(combat,survival,combat.maxHealth*.3)
+    s.blessed=true;claimObjective(combat,'crimson-reliquary',8);heal(combat,survival,combat.maxHealth*.3)
     survival.buffs.fury=Math.max(survival.buffs.fury,survival.elapsed+20);effect(combat,player,'collect',.8)
   }
 }

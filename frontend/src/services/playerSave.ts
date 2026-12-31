@@ -12,11 +12,14 @@ import type { EquipmentReward } from '../game/equipmentLoot'
 import { emptyTalents, validTalentSnapshot, validTalentKit } from '../game/talents'
 import type { CharacterTalents, TalentBuild, TalentSnapshot } from '../game/talents'
 import { defaultActives } from '../game/activeSkills'
+import { permanentXp, permanentXpCap, validObjectives, masteredRegion, regionUnlock, regionRewards } from '../game/hybridProgression'
+import { validWeaponPlan } from '../game/weapons'
+import type { WeaponChoice } from '../game/weapons'
 
 export const saveKey = 'ruby-survivors.player-save'
 export const legacyAudioKey = 'ruby-survivors.audio'
 export const invalidSaveKey = saveKey + '.invalid'
-export const saveVersion = 6
+export const saveVersion = 7
 
 export type AudioSettings = { volume: number; muted: boolean }
 export type MatchRecord = {
@@ -24,6 +27,8 @@ export type MatchRecord = {
   seconds: number; kills: number; level: number; bosses: number; survived: boolean; score: number | null
   loot?: EquipmentReward[]
   mapId?: MapId
+  elites?: number
+  objectives?: string[]
 }
 export type PlayerSave = {
   version: typeof saveVersion
@@ -34,12 +39,14 @@ export type PlayerSave = {
   inventory: { itemId: string; quantity: number }[]
   equipment: Record<ClassId, EquipmentLoadout>
   talents: Record<ClassId, CharacterTalents>
+  weaponPlans: Record<ClassId, readonly WeaponChoice[]>
 }
+const emptyWeaponPlans=():PlayerSave['weaponPlans']=>({mage:[],knight:[],archer:[],necromancer:[]})
 const emptyTrees = () => ({mage:emptyTalents('mage'),knight:emptyTalents('knight'),archer:emptyTalents('archer'),necromancer:emptyTalents('necromancer')})
 
 // Derive permanent progression from the existing unique adventure receipts, including older saves.
 export function characterProgress(data: Pick<PlayerSave,'history'>, hero: ClassId) {
-  const xp=data.history.filter(r=>r.mode==='adventure'&&r.classId===hero).reduce((sum,r)=>Math.min(2900,sum+Math.min(2900,r.kills*5+Math.floor(r.seconds/12)+r.bosses*80+(r.survived?100:0))),0)
+  const xp=data.history.filter(r=>r.mode==='adventure'&&r.classId===hero).reduce((sum,r)=>Math.min(permanentXpCap,sum+permanentXp(r)),0)
   return {xp,level:1+Math.floor(xp/100)}
 }
 export function characterBuild(data: PlayerSave, hero: ClassId): TalentSnapshot {
@@ -60,6 +67,12 @@ export function equipTalentKit(hero: ClassId, kit: CharacterTalents['kit']) {
     data.talents[hero]={...data.talents[hero],kit:[...kit] as CharacterTalents['kit']}
   })
 }
+export function setWeaponPlan(hero:ClassId,plan:readonly WeaponChoice[]){
+  return updatePlayerSave(data=>{
+    if(!validWeaponPlan(hero,characterProgress(data,hero).level,plan))throw Error('Invalid weapon plan')
+    data.weaponPlans[hero]=[...plan]
+  })
+}
 
 const defaultAudio = (): AudioSettings => ({ volume: 50, muted: false })
 export function newPlayerSave(): PlayerSave {
@@ -69,6 +82,7 @@ export function newPlayerSave(): PlayerSave {
     unlocks: ['class:mage', 'class:knight', 'class:archer', 'class:necromancer'], settings: { audio: defaultAudio() }, history: [], inventory: starterInventory(),
     equipment: { mage: emptyEquipment(), knight: emptyEquipment(), archer: emptyEquipment(), necromancer: emptyEquipment() },
     talents: emptyTrees(),
+    weaponPlans: emptyWeaponPlans(),
   }
 }
 
@@ -85,6 +99,7 @@ function validRecord(v: unknown): v is MatchRecord {
     && count(v.seconds) && count(v.kills) && count(v.level) && v.level > 0 && count(v.bosses)
     && typeof v.survived === 'boolean' && (v.mode === 'adventure' ? v.score === null : count(v.score))
     && (v.mapId === undefined || (v.mode === 'adventure' && isMapId(v.mapId)))
+    && ((v.elites===undefined&&v.objectives===undefined)||(v.mode==='adventure'&&count(v.elites)&&v.elites+v.bosses<=v.kills&&validObjectives(v.mapId as MapId|undefined,v.objectives)))
     && (v.loot === undefined || (v.mode === 'adventure' && validRewards(v.loot, v.kills, v.mapId === 'condemnedCemetery' ? cemeteryChestRewards : [])))
 }
 function validSave(v: unknown): v is PlayerSave {
@@ -103,10 +118,12 @@ function validSave(v: unknown): v is PlayerSave {
     && validEquipment(v.equipment.archer, 'archer', v.inventory)
     && validEquipment(v.equipment.necromancer, 'necromancer', v.inventory)
     && object(v.talents) && Object.keys(v.talents).length===4
+    && object(v.weaponPlans) && Object.keys(v.weaponPlans).length===4
     && (['mage','knight','archer','necromancer'] as const).every(hero=>{
       const tree=(v.talents as Record<string,unknown>)[hero]
       return object(tree)&&validTalentSnapshot(hero,{...tree,level:characterProgress({history:v.history as MatchRecord[]},hero).level})
         &&validTalentKit(hero,tree as CharacterTalents,tree.kit)
+        &&validWeaponPlan(hero,characterProgress({history:v.history as MatchRecord[]},hero).level,(v.weaponPlans as Record<string,unknown>)[hero])
     })
 }
 
@@ -142,6 +159,7 @@ const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
     }
   },
   5: value => object(value) ? {...value,version:6,talents:emptyTrees()} : value,
+  6: value => object(value) ? {...value,version:7,weaponPlans:emptyWeaponPlans()} : value,
 }
 function decode(raw: string): { data: PlayerSave; migrated: boolean } | 'future' | 'invalid' {
   try {
@@ -206,6 +224,8 @@ export function setEquipment(classId: ClassId, slot: EquipmentSlot, id: Equipmen
 
 export function recordMatch(session: Session, status: MatchStatus, score: number | null): boolean {
   if (session.mode === 'competitive' && !classicGameMap(session.game)) return false
+  const hybrid=session.mode==='adventure'&&session.game.weaponPlan!==undefined
+  if(hybrid&&(!status.ended||!status.hybrid))return false
   const record: MatchRecord = {
     id: session.mode === 'competitive' ? `competitive:${session.id}` : `adventure:${session.localId}`,
     mode: session.mode, classId: session.game.classId, finishedAt: Date.now(),
@@ -213,12 +233,18 @@ export function recordMatch(session: Session, status: MatchStatus, score: number
     survived: status.health > 0, score,
     ...(session.mode === 'adventure' && session.game.mapId && session.game.mapId !== 'classic' ? { mapId: session.game.mapId } : {}),
     ...(session.mode === 'adventure' && status.loot !== undefined ? { loot: status.loot } : {}),
+    ...(hybrid&&status.hybrid?{elites:status.hybrid.elites,objectives:[...status.hybrid.objectives]}:{}),
   }
   if (status.classId !== record.classId || !validRecord(record)) return false
   return updatePlayerSave(data => {
     if (data.history.some(item => item.id === record.id)) return
     // Write the collected items and the receipt together, once per completed run.
-    for (const item of record.loot ?? []) {
+    const rewards=[...(record.loot??[])]
+    if(masteredRegion(record.mapId,record.objectives??[])&&!data.unlocks.includes(regionUnlock(record.mapId))){
+      data.unlocks.push(regionUnlock(record.mapId))
+      rewards.push({itemId:regionRewards[record.mapId],quantity:1})
+    }
+    for (const item of rewards) {
       const existing = data.inventory.find(i => i.itemId === item.itemId)
       if (existing) existing.quantity += item.quantity
       else data.inventory.push({ ...item })

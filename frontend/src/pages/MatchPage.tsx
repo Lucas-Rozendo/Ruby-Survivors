@@ -20,7 +20,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId, false,false,false,mode === 'adventure',game.activeLoadout,Boolean(game.activeLoadout),game.talents)
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId, false,false,false,mode === 'adventure',game.activeLoadout,Boolean(game.activeLoadout),game.talents,game.weaponPlan)
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
@@ -86,9 +86,10 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>
           <meter id="life" min={0} max={status.maxHealth} value={status.health} /></div>
         <dl className="match-time"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
-        <div><label htmlFor="xp">XP <strong>{status.xp}/{status.xpNeeded}</strong></label>
-          <meter id="xp" min={0} max={status.xpNeeded} value={status.xp} /></div>
-        <dl className="match-time"><dt>Nível · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
+        <div><label htmlFor="xp">{status.hybrid?'Ímpeto':'XP'} <strong>{status.hybrid?.offers===5?'Máximo':`${status.xp}/${status.xpNeeded}`}</strong></label>
+          <meter id="xp" min={0} max={status.xpNeeded} value={status.hybrid?.offers===5?status.xpNeeded:Math.min(status.xp,status.xpNeeded)} />
+          {status.hybrid&&<small>{status.hybrid.offers}/5 melhorias{status.hybrid.offers<5&&status.hybrid.secondsToNext>0?` · ${status.hybrid.secondsToNext}s`:''}</small>}</div>
+        <dl className="match-time"><dt>{status.hybrid?'Expedição':'Nível'} · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
         <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
             <UpgradeIcon id={game.classId === 'archer' ? 'pierce' : game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>

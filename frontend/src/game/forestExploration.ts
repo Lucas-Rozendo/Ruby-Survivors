@@ -6,6 +6,7 @@ import type { Progress } from './combat'
 import { heal } from './loot'
 import { effect } from './effects'
 import { wallFraction } from './mapCollision'
+import { claimObjective } from './hybridProgression'
 
 export const forestRules = { cycle: 8, warningAt: 4.5, strikeAt: 6, cleanseTicks: 2*rules.hz, damage: 14 } as const
 export const forestZones = [
@@ -51,6 +52,7 @@ export function updateForestEvents(combat: Progress,survival: Survival,player: V
     s.channel[i]=canChannel?s.channel[i]+1:0
     if(s.channel[i]>=forestRules.cleanseTicks){
       s.purified[i]=true
+      claimObjective(combat,i===0?'sap-totem':'veil-totem',6)
       const buff=i===0?'agility':'protection'
       survival.buffs[buff]=Math.max(survival.buffs[buff],survival.elapsed+15)
       effect(combat,point,'collect',.8)
@@ -58,7 +60,7 @@ export function updateForestEvents(combat: Progress,survival: Survival,player: V
   }
   const spring=forestPoint(survival.map,'dew-spring')
   if(!s.springUsed && survival.health<combat.maxHealth && near(player,spring,40) && wallFraction(survival.map,player,spring)===1){
-    s.springUsed=true;heal(combat,survival,combat.maxHealth*.35);effect(combat,spring,'collect',.8)
+    s.springUsed=true;claimObjective(combat,'dew-spring',4);heal(combat,survival,combat.maxHealth*.35);effect(combat,spring,'collect',.8)
   }
 }
 

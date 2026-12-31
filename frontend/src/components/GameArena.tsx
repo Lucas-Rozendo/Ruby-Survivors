@@ -87,7 +87,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout,game.talents)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout,game.talents,game.weaponPlan)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -186,8 +186,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       </p>
       <dialog ref={dialogRef} className={evolving || specializing ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
-        <span className="eyebrow">Nível {level}</span>
-        <h2 id="upgrade-title">{specializing ? 'Especialização de classe' : evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        <span className="eyebrow">{game.weaponPlan!==undefined?`Melhoria ${level-1}/5`:`Nível ${level}`}</span>
+        <h2 id="upgrade-title">{game.weaponPlan!==undefined?'Ímpeto da expedição':specializing ? 'Especialização de classe' : evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
         {specializing && <p>Escolha seu estilo de combate até o fim desta aventura.</p>}
         {evolving && <p>Equipada: <strong>{weapons[weapon.id].name}</strong>. A escolha vale até o fim da partida.</p>}
         <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
