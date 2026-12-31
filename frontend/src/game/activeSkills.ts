@@ -26,6 +26,11 @@ export function validActiveLoadout(classId: ClassId, value: unknown): value is A
 export function defaultActives(classId: ClassId): ActiveLoadout {
   return [activeChoices[classId][0], activeChoices[classId][1]]
 }
+export function selectActiveSlot(kit:ActiveLoadout,slot:0|1,id:ActiveId):ActiveLoadout {
+  if(kit[slot]===id)return kit
+  if(kit[1-slot]===id)return [kit[1],kit[0]]
+  return slot===0?[id,kit[1]]:[kit[0],id]
+}
 export function createActives(classId: ClassId, loadout?: ActiveLoadout) {
   if (!loadout) return undefined
   if (!validActiveLoadout(classId, loadout)) throw Error('Invalid active loadout')

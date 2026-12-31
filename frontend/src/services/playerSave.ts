@@ -49,6 +49,14 @@ export function characterProgress(data: Pick<PlayerSave,'history'>, hero: ClassI
   const xp=data.history.filter(r=>r.mode==='adventure'&&r.classId===hero).reduce((sum,r)=>Math.min(permanentXpCap,sum+permanentXp(r)),0)
   return {xp,level:1+Math.floor(xp/100)}
 }
+export function adventureReceiptProgress(data:Pick<PlayerSave,'history'>,localId:string){
+  const index=data.history.findIndex(record=>record.id===`adventure:${localId}`&&record.mode==='adventure')
+  if(index<0)return undefined
+  const record=data.history[index]
+  const before=characterProgress({history:data.history.slice(0,index)},record.classId)
+  const after=characterProgress({history:data.history.slice(0,index+1)},record.classId)
+  return {...after,gained:after.xp-before.xp,levels:after.level-before.level}
+}
 export function characterBuild(data: PlayerSave, hero: ClassId): TalentSnapshot {
   const {nodes,core}=data.talents[hero]
   return {level:characterProgress(data,hero).level,nodes:[...nodes],core}

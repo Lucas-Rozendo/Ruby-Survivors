@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { beginSession, finishSession } from './services/matchFlow'
 import { readPendingResult, readAudioSettings, saveAudioSettings } from './services/storage'
-import { readPlayerSave, updatePlayerSave, characterBuild, characterProgress, equipTalentKit, updateTalents, setWeaponPlan } from './services/playerSave'
+import { readPlayerSave, updatePlayerSave, characterBuild, characterProgress, adventureReceiptProgress, equipTalentKit, updateTalents, setWeaponPlan } from './services/playerSave'
 import type { Session } from './game/session'
 import { HomePage } from './pages/HomePage'
 import { EquipmentPage } from './pages/EquipmentPage'
@@ -100,7 +100,7 @@ export function App() {
         }))
       if (!online) {
         setLootSaved(savedLocally)
-        if (savedLocally) setSaveWarning('')
+        if (savedLocally) {setSaveWarning('');setCharacterSave(readPlayerSave().data)}
       }
     }
     catch (err) {
@@ -153,6 +153,7 @@ export function App() {
             onClick={() => changeAudio(volume, !muted)}>{muted ? 'Sem som' : 'Som'}</button>
         </div>} /></Suspense>}
       {screen === 'result' && result && session && <ResultPage player={displayPlayer} mode={session.mode} result={result} home={home}
+        permanentProgress={session.mode==='adventure'&&lootSaved===true?adventureReceiptProgress(characterSave,session.localId):undefined}
         mapId={session.game.mapId} score={score} retry={() => play(session.mode, session.game.mapId ?? 'classic')} ranking={() => setScreen('ranking')}
         equipment={() => { setShowAllEquipment(true); setScreen('equipment') }} lootSaved={lootSaved} retrySave={() => finish(result)} />}
       {screen === 'result' && !pending && session?.mode === 'competitive' && result && score === null

@@ -30,16 +30,16 @@ import { validWeaponPlan } from './weapons'
 import type { WeaponChoice } from './weapons'
 
 type Command = [tick: number, x: number, y: number, aim: number, firing: 0 | 1, special: 0 | 1, dodge?: 0 | 1, reset?: 0 | 1, active?: number]
-export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout; comboVersion?:1; talentVersion?:1; talents?:TalentSnapshot; hybridVersion?:1; weaponPlan?:readonly WeaponChoice[] }
+export type Replay = { ticks: number; commands: Command[]; choices: [number, Choice][]; mapId?: MapId; tacticsVersion?: 1; golemVersion?:1; regionalBossVersion?:1; flowVersion?:1; activeVersion?:1; activeLoadout?:ActiveLoadout; comboVersion?:1; talentVersion?:1; talents?:TalentSnapshot; hybridVersion?:1; weaponPlan?:readonly WeaponChoice[]; refinementVersion?:1 }
 const dt = 1 / rules.hz
 
 export { cameraView } from './camera'
 
-export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout, combosEnabled=false,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
+export function createMatch(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, mapId: MapId = 'classic', tactical = false,golemEnhanced=false,regionalBoss=false,flowEnabled=false, activeLoadout?:ActiveLoadout, combosEnabled=false,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[],refined=false) {
   if (mapId !== 'classic' && !specializationsEnabled) throw Error('Map requires adventure mode')
   const map = getMap(mapId)
   if (activeLoadout && !flowEnabled) throw Error('Active skills require combat flow')
-  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout, combosEnabled,talents,weaponPlan)
+  const combat = createCombat(seed, classId, loadout, adventureLoot, specializationsEnabled, activeLoadout, combosEnabled,talents,weaponPlan,refined)
   const survival = createSurvival(seed, combat.maxHealth, map, specializationsEnabled && tactical,specializationsEnabled&&golemEnhanced,specializationsEnabled&&regionalBoss&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs'))
   survival.damageReduction = combat.equipment.bonuses.armor + (combat.treeModifiers?.armor??0)
   return { tick: 0, survival, combat,
@@ -52,11 +52,11 @@ export function advance(m: Match, input: Vector, aim = 0, firing = false, specia
   const flow = m.flow
   if (flow && reset) clearFlow(flow)
   const motion = flow ? attackMotion(m.combat, m.survival.elapsed, m.combat.swing ? equippedStats(m.combat).windup : 0) : undefined
-  if (flow) queueFlow(flow, m.tick, aim, firing, special, dodge, m.combat.actives ? active : 0)
+  if (flow) queueFlow(flow, m.tick, aim, firing, special, dodge, m.combat.actives ? active : 0,m.combat.refined?input:undefined)
   const gear = m.combat.equipment.bonuses
   const spec = m.combat.treeModifiers??specializationModifiers(m.combat.specialization)
   const oldUses = m.survival.dodge.uses
-  const dodging = advanceDodge(m.survival.dodge, m.combat.classId, input, flow?.dodge?.aim ?? aim,
+  const dodging = advanceDodge(m.survival.dodge, m.combat.classId, flow?.dodge?.direction??input, flow?.dodge?.aim ?? aim,
     flow ? Boolean(flow.dodge && motion?.dodgeAllowed) : dodge,
     (gear.dodgeEcho ? echoDodge.extraCooldownTicks : 0) + spec.dodgeCooldown)
   if (flow && dodging) {
@@ -143,7 +143,8 @@ export function reproduce(seed: number, replay: Replay, classId: ClassId = 'mage
     if(replay.hybridVersion!==1||replay.talentVersion!==1||!specializationsEnabled||!replay.talents||!validWeaponPlan(classId,replay.talents.level,replay.weaponPlan))throw Error('Invalid hybrid version/build')
   }
   if(replay.regionalBossVersion!==undefined&&(replay.regionalBossVersion!==1||!specializationsEnabled||!['condemnedCemetery','cursedForest','abyssalMines','crimsonCatacombs'].includes(replay.mapId??mapId??'classic')))throw Error('Invalid regional boss version')
-  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout,replay.comboVersion===1,replay.talents,replay.weaponPlan)
+  if(replay.refinementVersion!==undefined&&(replay.refinementVersion!==1||replay.hybridVersion!==1||replay.comboVersion!==1||!specializationsEnabled))throw Error('Invalid refinement version')
+  const m = createMatch(seed, classId, loadout, adventureLoot, specializationsEnabled, replay.mapId ?? mapId ?? 'classic',replay.tacticsVersion===1,replay.golemVersion===1,replay.regionalBossVersion===1,replay.flowVersion===1,replay.activeLoadout,replay.comboVersion===1,replay.talents,replay.weaponPlan,replay.refinementVersion===1)
   let ci = 0, ui = 0, aim = 0, firing = false, input = { x: 0, y: 0 }
   let agile = false
   while (m.tick < replay.ticks) {

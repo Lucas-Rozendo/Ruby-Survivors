@@ -60,15 +60,21 @@ export function bindAttack(canvas: HTMLCanvasElement, pad: HTMLDivElement, thumb
     queued = true
   }, options)
   button.addEventListener('click', event => { if (enabled() && event.detail === 0) queued = true }, options)
-  specialButton.addEventListener('click', () => { if (enabled()) specialQueued = true }, options)
-  dodgeButton?.addEventListener('click', () => { if (enabled()) dodgeQueued = true }, options)
-  activeButtons?.forEach((button, slot) => button.addEventListener('click', () => { if (enabled()) activeQueued |= 1 << slot }, options))
+  // Adventure buttons respond on press, not release. Keyboard/accessibility clicks still work.
+  const pulse = (control:HTMLButtonElement|undefined,queue:()=>void) => {
+    if(activeButtons)control?.addEventListener('pointerdown',event=>{if(enabled()&&event.button===0)queue()},options)
+    control?.addEventListener('click',event=>{if(enabled()&&(!activeButtons||!event.detail))queue()},options)
+  }
+  pulse(specialButton,()=>{specialQueued=true})
+  pulse(dodgeButton,()=>{dodgeQueued=true})
+  activeButtons?.forEach((control,slot)=>pulse(control,()=>{activeQueued|=1<<slot}))
   window.addEventListener('keydown', event => {
     const dodgeKey = event.code === 'ShiftLeft' || event.code === 'ShiftRight'
     const activeKey = activeButtons && (event.code === 'KeyQ' ? 1 : event.code === 'KeyE' ? 2 : 0)
     if ((!dodgeKey && !activeKey && event.code !== 'Space') || !enabled() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    const focusedCombatButton=activeButtons&&[button,specialButton,dodgeButton,...activeButtons].includes(event.target as HTMLButtonElement)
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(
-      dodgeKey || activeKey ? 'input, select, textarea, [role="textbox"]' : 'button, input, select, textarea, a, [role="button"]'))) return
+      dodgeKey || activeKey || focusedCombatButton ? 'input, select, textarea, [role="textbox"]' : 'button, input, select, textarea, a, [role="button"]'))) return
     event.preventDefault()
     if (!event.repeat) {
       if (dodgeKey) dodgeQueued = true

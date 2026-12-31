@@ -544,6 +544,17 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
           crystal(tx + cameraX, ty + cameraY - 8, 5, '#e2c4ff')
           continue
         }
+        if(fx.kind==='slash'&&fx.activeElement){
+          // Active arcs originate at the player, not the equipped weapon's blade.
+          const angle=fx.angle??0,half=(fx.arc??0)/2
+          ctx.strokeStyle=fx.activeElement==='fire'?'#ffbc73':'#eee3d2'
+          ctx.lineWidth=3
+          ctx.beginPath();ctx.arc(px,py,fx.radius,angle-half,angle+half);ctx.stroke()
+          ctx.lineWidth=1
+          ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle-half)*fx.radius,py+Math.sin(angle-half)*fx.radius)
+          ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle+half)*fx.radius,py+Math.sin(angle+half)*fx.radius);ctx.stroke()
+          continue
+        }
         if (fx.kind === 'ashSeal') {
           const radius = fx.radius * (.4 + .6 * progress)
           ctx.strokeStyle = '#dfa56b'

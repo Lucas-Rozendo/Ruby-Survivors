@@ -29,7 +29,7 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
   onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
   const regionalBoss=specializationsEnabled&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs')
-  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout,Boolean(activeLoadout),talents,weaponPlan)
+  const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout,Boolean(activeLoadout),talents,weaponPlan,replay.refinementVersion===1)
   const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId

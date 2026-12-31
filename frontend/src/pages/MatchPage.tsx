@@ -20,13 +20,14 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
   audio: GameAudio; audioControls: ReactNode
 }) {
   const [status, setStatus] = useState<MatchStatus>(() => {
-    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId, false,false,false,mode === 'adventure',game.activeLoadout,Boolean(game.activeLoadout),game.talents,game.weaponPlan)
+    const { combat, survival } = createMatch(game.seed, game.classId, game.equipment, mode === 'adventure', mode === 'adventure', game.mapId, false,false,false,mode === 'adventure',game.activeLoadout,Boolean(game.activeLoadout),game.talents,game.weaponPlan,game.replay.refinementVersion===1)
     return matchStatus(combat, survival)
   })
   const screen = useRef<HTMLElement>(null)
   const pauseDialog = useRef<HTMLDialogElement>(null)
   const [pauseMenu, setPauseMenu] = useState<'inventory' | 'exit' | null>(null)
   const choosing = status.offers.length > 0
+  const specialReady=status.specialCharge===specialCost&&(status.specialCooldown??0)===0
 
   useEffect(() => {
     function escape(event: globalThis.KeyboardEvent) {
@@ -90,10 +91,10 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
           <meter id="xp" min={0} max={status.xpNeeded} value={status.hybrid?.offers===5?status.xpNeeded:Math.min(status.xp,status.xpNeeded)} />
           {status.hybrid&&<small>{status.hybrid.offers}/5 melhorias{status.hybrid.offers<5&&status.hybrid.secondsToNext>0?` · ${status.hybrid.secondsToNext}s`:''}</small>}</div>
         <dl className="match-time"><dt>{status.hybrid?'Expedição':'Nível'} · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
-        <div className={status.specialCharge === specialCost ? 'special-meter special-meter--ready' : 'special-meter'}>
+        <div className={specialReady ? 'special-meter special-meter--ready' : 'special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
             <UpgradeIcon id={game.classId === 'archer' ? 'pierce' : game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>
-            <strong>{status.specialCharge === specialCost ? 'Pronto' : `${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
+            <strong>{specialReady?'Pronto':status.specialCharge===specialCost&&status.specialCooldown?`${status.specialCooldown.toFixed(1)}s`:`${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
         <ActiveBuffs buffs={status.buffs} />
@@ -107,7 +108,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
       <GameArena game={game} adventureLoot={mode === 'adventure'} player={player} onStatus={update} offers={status.offers} level={status.level}
         manualPause={pauseMenu !== null}
         weapon={status.weapon} upgradeRanks={status.upgradeRanks} specialization={status.specialization}
-        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={status.specialCharge === specialCost}
+        choiceSeconds={status.choiceSeconds} audio={audio} boss={status.boss} specialReady={specialReady}
         dodgeCooldown={status.dodgeCooldown} activeSlots={status.activeSlots} primaryCooldown={status.primaryCooldown} specialCooldown={status.specialCooldown} />
       <dialog ref={pauseDialog} className="pause-dialog" aria-labelledby="pause-title"
         onCancel={event => { event.preventDefault(); setPauseMenu(pauseMenu === 'exit' ? 'inventory' : null) }}>

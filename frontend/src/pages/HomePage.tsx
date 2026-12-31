@@ -8,11 +8,12 @@ import { ClassPortrait } from '../components/ClassPortrait'
 import { getMap, mapIds } from '../game/maps'
 import type { MapId } from '../game/maps'
 import { specializations } from '../game/specializations'
-import { activeSkills } from '../game/activeSkills'
+import { activeSkills, selectActiveSlot } from '../game/activeSkills'
 import type { ActiveLoadout, ActiveId } from '../game/activeSkills'
 import { talentBranches, spentPoints, validTalentSnapshot, unlockedActives } from '../game/talents'
 import type { TalentSnapshot,TalentBuild } from '../game/talents'
-import { permanentWeaponLevels, weaponOffers, weapons, weaponPaths, isWeapon } from '../game/weapons'
+import { permanentWeaponLevels, weaponOffers, weapons, weaponPaths, isWeapon, plannedWeapon } from '../game/weapons'
+import { comboGuide } from '../game/combos'
 import type { WeaponChoice } from '../game/weapons'
 
 type Props = {
@@ -90,7 +91,7 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           <summary>Evolução permanente da arma (aventura)</summary>
           {permanentWeaponLevels.map((level,i)=><label key={level} className="field">Nível {level}
             <select value={weaponPlan[i]??''} disabled={build.level<level||i>weaponPlan.length}
-              onChange={event=>setWeaponPlan([...weaponPlan.slice(0,i),...(event.target.value?[event.target.value as WeaponChoice]:[])])}>
+              onChange={event=>setWeaponPlan([...weaponPlan.slice(0,i),...(event.target.value?[event.target.value as WeaponChoice,...weaponPlan.slice(i+1)]:[])])}>
               <option value="">Sem evolução</option>
               {weaponOffers(classId,level)?.map(id=><option key={id} value={id}>{isWeapon(id)?weapons[id].name:weaponPaths[id].name}</option>)}
             </select></label>)}
@@ -116,14 +117,13 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           {([0,1] as const).map(slot => <label className="field" key={slot}>
             {slot === 0 ? 'Q — habilidade 1' : 'E — habilidade 2'}
             <select value={activeKit[slot]} onChange={event => {
-              const next = [...activeKit] as [ActiveId,ActiveId]
-              next[slot] = event.currentTarget.value as ActiveId
-              setActiveKit(next)
+              setActiveKit(selectActiveSlot(activeKit,slot,event.currentTarget.value as ActiveId))
             }}>
-              {unlockedActives(classId,build).map(id => <option key={id} value={id} disabled={id === activeKit[1-slot]}>{activeSkills[id].name} ({activeSkills[id].cooldown}s)</option>)}
+              {unlockedActives(classId,build).map(id => <option key={id} value={id}>{activeSkills[id].name} ({activeSkills[id].cooldown}s){id===activeKit[1-slot]?' — trocar de slot':''}</option>)}
             </select>
             <small>{activeSkills[activeKit[slot]].description}</small>
           </label>)}
+          <small>Combo: {comboGuide(classId,activeKit,plannedWeapon(classId,weaponPlan??[]).id)}</small>
         </fieldset>
         <label className="field">
           Mapa da aventura

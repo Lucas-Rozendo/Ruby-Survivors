@@ -11,9 +11,10 @@ import { getMap } from '../game/maps'
 import type { MapId } from '../game/maps'
 import { specializations } from '../game/specializations'
 import { permanentXp, objectivesFor, masteredRegion } from '../game/hybridProgression'
+import type { adventureReceiptProgress } from '../services/playerSave'
 
-export function ResultPage({ player, mode, result, mapId, score, home, retry, ranking, equipment, lootSaved, retrySave }: { player: string; mode: Session['mode']; result: MatchStatus; mapId?: MapId; score: number | null; home: () => void; retry: () => void; ranking: () => void
-  equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void }) {
+export function ResultPage({ player, mode, result, mapId, score, home, retry, ranking, equipment, lootSaved, retrySave,permanentProgress }: { player: string; mode: Session['mode']; result: MatchStatus; mapId?: MapId; score: number | null; home: () => void; retry: () => void; ranking: () => void
+  equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void;permanentProgress?:ReturnType<typeof adventureReceiptProgress> }) {
   return (
     <section className="screen result" aria-labelledby="result-title">
       <ArenaArt />
@@ -24,7 +25,7 @@ export function ResultPage({ player, mode, result, mapId, score, home, retry, ra
       {result.specialization && <p>{specializations[result.specialization].name}</p>}
       {mode === 'adventure' && <p>Resultado local da aventura. Esta partida não participa do ranking oficial.</p>}
       {mode==='adventure'&&result.hybrid&&<p>
-        {permanentXp({seconds:result.seconds,kills:result.kills,bosses:result.bossesDefeated,survived:result.health>0,elites:result.hybrid.elites,objectives:result.hybrid.objectives,mapId})} XP permanente (até o limite do personagem).
+        {permanentProgress?`+${permanentProgress.gained} XP permanente · Nível ${permanentProgress.level}${permanentProgress.levels?` · +${permanentProgress.levels} ponto(s) de habilidade`:''}.`:`${permanentXp({seconds:result.seconds,kills:result.kills,bosses:result.bossesDefeated,survived:result.health>0,elites:result.hybrid.elites,objectives:result.hybrid.objectives,mapId})} XP potencial (sujeito ao limite do personagem).`}
         {objectivesFor(mapId).length>0&&` Objetivos: ${result.hybrid.objectives.length}/${objectivesFor(mapId).length}.`}
         {masteredRegion(mapId,result.hybrid.objectives)&&' Região explorada: recompensa de perfil na primeira conclusão.'}
         {' '}{lootSaved===true?'Progresso salvo.':lootSaved===false?'Progresso ainda não salvo.':'Salvando progresso.'}

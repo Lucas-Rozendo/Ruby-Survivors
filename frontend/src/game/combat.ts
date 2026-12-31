@@ -68,12 +68,13 @@ const { shotSpeed, shotLifetime, eliteEnergy, bossEnergy } = rules.combat
 export const attackPeriod = (rank: number, classId: ClassId = 'mage') =>
   classes[classId].attackInterval / (1 + rank * upgrades.cast.bonus)
 
-export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout, combosEnabled = false, talents?: TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
+export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false, activeLoadout?: ActiveLoadout, combosEnabled = false, talents?: TalentSnapshot,weaponPlan?:readonly WeaponChoice[],refined=false) {
   if ((classId === 'archer' || classId === 'necromancer') && !specializationsEnabled) throw Error('class requires adventure mode')
   if (activeLoadout && !specializationsEnabled) throw Error('Active skills require adventure mode')
   if (combosEnabled && !activeLoadout) throw Error('Combos require active skills')
   if(talents&&(!specializationsEnabled||!validTalentSnapshot(classId,talents)||!validTalentKit(classId,talents,activeLoadout))) throw Error('Invalid talent build')
   if(weaponPlan!==undefined&&(!talents||!specializationsEnabled||!validWeaponPlan(classId,talents.level,weaponPlan))) throw Error('Invalid hybrid build')
+  if(refined&&(!combosEnabled||weaponPlan===undefined))throw Error('Invalid refinement build')
   const treeModifiers=talents?Object.freeze(specializationModifiers(talents.core,talentBonuses(classId,talents))):undefined
   const equipment = equipmentSnapshot(classId, loadout)
   return {
@@ -86,6 +87,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     treeModifiers,
     treeAttacks:talents?talentAttacks(classId,talents):undefined,
     hybrid:weaponPlan!==undefined?createHybrid():undefined,
+    refined,
     equipment,
     equipmentLoot: adventureLoot ? createEquipmentLoot(seed) : undefined,
     weapon: weaponPlan!==undefined?plannedWeapon(classId,weaponPlan):startingWeapon(classId),
@@ -118,7 +120,7 @@ export function createCombat(seed: number, classId: ClassId = 'mage', loadout?: 
     kills: 0,
     bossesDefeated: 0,
     cooldown: 0,
-    swing: null as { aim: number; started: number; struck: boolean } | null,
+    swing: null as { aim: number; started: number; struck: boolean; struckAt?:number } | null,
     specialCharge: 0,
     energyReserve: 0,
     specialUses: 0,
@@ -251,7 +253,7 @@ export function castActive(combat: Progress, survival: Survival, player: Vector,
   } else if (skill.shape === 'arc') {
     const arc = skill.width * Math.PI / 180
     strikeArea(combat, player, survival, skill.range, power, angle, arc, false, skill.element, cue)
-    effect(combat, player, 'slash', .32, { radius: skill.range, angle, arc })
+    effect(combat, player, 'slash', .32, { radius: skill.range, angle, arc, activeElement:skill.element })
   } else {
     const fraction = wallFraction(survival.map,player,end)
     const center = moveBody(survival.map, player, {x:player.x+(end.x-player.x)*fraction,y:player.y+(end.y-player.y)*fraction},0)
@@ -401,6 +403,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   const { damage: power, range, interval, windup, sweep, arc, width } = stats
   const agility = buffActive(survival.buffs.agility, elapsed) && elapsed >= combat.lastSpecialAt + classRule.specialLock
   combat.cooldown = Math.max(0, combat.cooldown - dt * agilityScale(agility))
+  if(combat.refined&&combat.cooldown<1e-8)combat.cooldown=0
   if (special && combat.specialCharge === specialCost && !combat.whirlwind
     && elapsed >= combat.lastSpecialAt + classRule.specialLock) {
     combat.specialCharge = Math.min(combat.energyReserve, specialCost)
@@ -451,6 +454,7 @@ export function updateCombat(combat: Progress, survival: Survival, player: Vecto
   updateWhirlwind(combat, survival, player)
   if (combat.swing && !combat.swing.struck && elapsed + 1e-8 >= combat.swing.started + windup) {
     combat.swing.struck = true
+    if(combat.refined)combat.swing.struckAt=elapsed
     const angle = aimAngle(combat.swing.aim)
     if (weapon.id === 'bow') {
       castProjectiles(combat, player, combat.swing.aim, elapsed, stats)

@@ -6,7 +6,7 @@ export const bufferTicks = 6
 type Intent = { until: number; aim: number }
 export function createFlow() {
   return { velocity: { x: 0, y: 0 }, held: false, attack: undefined as Intent | undefined,
-    special: undefined as Intent | undefined, dodge: undefined as Intent | undefined,
+    special: undefined as Intent | undefined, dodge: undefined as (Intent & {direction?:Vector}) | undefined,
     active: [undefined, undefined] as [Intent | undefined, Intent | undefined] }
 }
 export type CombatFlow = ReturnType<typeof createFlow>
@@ -34,7 +34,7 @@ const profiles: Record<WeaponId, { move: number; lock: number }> = {
 export function attackMotion(combat: Progress, elapsed: number, windup: number) {
   const profile = profiles[combat.weapon.id]
   const swing = combat.swing
-  const age = swing ? elapsed - swing.started - windup : combat.lastCast?.weapon === combat.weapon.id
+  const age = swing ? swing.struckAt===undefined?elapsed-swing.started-windup:elapsed-swing.struckAt : combat.lastCast?.weapon === combat.weapon.id
     ? elapsed - combat.lastCast.at : Infinity
   const preparing = Boolean(swing && !swing.struck)
   const locked = !preparing && age < profile.lock
@@ -44,13 +44,13 @@ export function attackMotion(combat: Progress, elapsed: number, windup: number) 
   return { movement, dodgeAllowed: !locked, preparing }
 }
 
-export function queueFlow(flow: CombatFlow, tick: number, aim: number, firing: boolean, special: boolean, dodge: boolean, active = 0) {
+export function queueFlow(flow: CombatFlow, tick: number, aim: number, firing: boolean, special: boolean, dodge: boolean, active = 0, direction?:Vector) {
   for (const key of ['attack', 'special', 'dodge'] as const)
     if (flow[key] && flow[key]!.until < tick) flow[key] = undefined
   const intent = () => ({ until: tick + bufferTicks - 1, aim })
   if (firing && !flow.held) flow.attack = intent()
   if (special) flow.special = intent()
-  if (dodge) flow.dodge = intent()
+  if (dodge) flow.dodge = {...intent(),...(direction?{direction:{...direction}}:{})}
   for (const slot of [0, 1] as const) {
     if (flow.active[slot] && flow.active[slot]!.until < tick) flow.active[slot] = undefined
     if (active & (1 << slot)) flow.active[slot] = intent()

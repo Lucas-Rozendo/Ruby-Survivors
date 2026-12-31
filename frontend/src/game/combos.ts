@@ -1,5 +1,6 @@
 import type { ClassId } from './classes'
-import type { ActiveId } from './activeSkills'
+import type { ActiveId, ActiveLoadout } from './activeSkills'
+import type { WeaponId } from './weapons'
 import type { Enemy } from './survival'
 import { isBoss } from './survival'
 
@@ -11,6 +12,22 @@ export const comboInstructions: Record<ClassId, string> = {
   knight: 'Esquiva na direção do alvo → Estocada → Corte de Ferro ou machado',
   archer: 'Ataque principal → Flecha Invernal ou Estilhaço → ataque principal ou Leque',
   necromancer: 'Fenda → ataque que invoca ou acerto de sentinela → Onda ou Selo',
+}
+// Show only routes available to the equipped kit and permanent weapon.
+export function comboGuide(hero:ClassId,kit:ActiveLoadout,weapon:WeaponId){
+  const has=(id:ActiveId)=>kit.includes(id)
+  if(hero==='mage'){
+    if(!has('runicShard'))return 'Equipe Estilhaço Rúnico para iniciar este combo'
+    return `Estilhaço → ataque principal → ${has('ashSeal')?'Selo de Cinzas':'Lança Rubra'}`
+  }
+  if(hero==='knight'){
+    if(!has('rubyThrust'))return 'Equipe Estocada Rubra para iniciar este combo'
+    if(!has('ironSweep')&&weapon!=='axe')return 'Equipe Corte de Ferro ou use o machado para finalizar'
+    return `Esquiva na direção do alvo → Estocada → ${has('ironSweep')?'Corte de Ferro':'golpe de machado'}`
+  }
+  if(hero==='archer')return `Ataque principal → ${has('frostArrow')?'Flecha Invernal':'Estilhaço Rúnico'} → ataque principal${has('emberVolley')?' ou Leque de Brasas':''}`
+  if(!has('veilPierce'))return 'Equipe Fenda do Véu para iniciar este combo'
+  return `Fenda → invocação ou acerto de sentinela → ${has('ossuaryWave')?'Onda do Ossuário':'Selo de Cinzas'}`
 }
 
 export type ComboTarget = { stage: 1 | 2; until: number; stepAt: number }

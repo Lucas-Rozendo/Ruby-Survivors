@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true } })
 try {
-  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, updateTalents, equipTalentKit, setWeaponPlan } =
+  const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, adventureReceiptProgress, updateTalents, equipTalentKit, setWeaponPlan } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
   const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
   const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
@@ -263,6 +263,10 @@ try {
   assert(recordMatch(regional,outcome,null));assert(recordMatch(regional,outcome,null))
   const mastered=readPlayerSave().data
   assert.equal(characterProgress(mastered,'knight').xp,267)
+  assert.deepEqual(adventureReceiptProgress(mastered,regional.localId),{xp:267,level:3,gained:267,levels:2})
+  assert.equal(expedition.game.replay.refinementVersion,1)
+  const capped={history:[{id:'adventure:cap1',mode:'adventure',classId:'mage',kills:579,seconds:0,bosses:0,survived:false},{id:'adventure:cap2',mode:'adventure',classId:'mage',kills:10,seconds:0,bosses:0,survived:false}]}
+  assert.deepEqual(adventureReceiptProgress(capped,'cap2'),{xp:2900,level:30,gained:5,levels:1})
   assert.deepEqual(characterProgress(mastered,'mage'),characterProgress(beforeMastery,'mage'))
   assert(mastered.unlocks.includes('region:abyssalMines:mastered'))
   const quantity=data=>data.inventory.find(i=>i.itemId==='husk-coat')?.quantity??0
@@ -271,5 +275,6 @@ try {
   assert(recordMatch(another,{...outcome,classId:'archer'},null))
   assert.equal(quantity(readPlayerSave().data),quantity(mastered))
   assert(!recordMatch({...online,id:'hybrid-injected',game:{...online.game,weaponPlan:[]}},status,100))
+  assert(!recordMatch({...online,id:'refinement-injected',game:{...online.game,replay:{refinementVersion:1}}},status,100))
   console.log('OK: save v7, v1-v6 migrations, unique adventure XP, talent prerequisites, respec, frozen kit and competitive isolation.')
 } finally { await vite.close() }

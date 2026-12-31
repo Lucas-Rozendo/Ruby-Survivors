@@ -79,13 +79,13 @@ export function matchStatus(combat: Progress, survival: Survival,
     seconds: elapsedSeconds(survival), kills: combat.kills, level: combat.level,
     xp: combat.xp, xpNeeded: nextLevelXp(combat),
     ...(combat.hybrid?{hybrid:{objectives:[...combat.hybrid.objectives],elites:combat.hybrid.elites,offers:combat.level-1,
-      secondsToNext:combat.level>expeditionThresholds.length?0:Math.max(0,Math.ceil((combat.hybrid.lastOfferTick+expeditionInterval)/rules.hz-survival.elapsed))}}:{}),
+      secondsToNext:combat.level>expeditionThresholds.length?0:Math.max(0,Math.ceil((combat.hybrid.lastOfferTick+expeditionInterval)/rules.hz-survival.elapsed-1e-8))}}:{}),
     offers: combat.offers.map(id => ({ id, rank: isUpgrade(id) ? combat.ranks[id] : isSkill(id) ? combat.skillRanks[id] : 0 })),
     bossesDefeated: combat.bossesDefeated, boss, choiceSeconds,
     classId: combat.classId, specialCharge: combat.specialCharge,
     dodgeCooldown: dodgeCooldown(survival),
     ...(combat.actives ? {activeSlots: combat.actives.slots.map((id,i) => ({id,cooldown:activeRemaining(combat.actives!,i as 0|1,survival.elapsed)})),
-      primaryCooldown: roundedCooldown(combat.cooldown), specialCooldown: roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)} : {}),
+      primaryCooldown: primaryCooldown(combat,survival), specialCooldown: roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)} : {}),
     buffs: {
       fury: buffSeconds(survival.buffs.fury, survival.elapsed),
       agility: buffSeconds(survival.buffs.agility, survival.elapsed),
@@ -127,7 +127,7 @@ export function hudChanged(reported: MatchStatus, combat: Progress, survival: Su
     || reported.specialCharge !== combat.specialCharge
     || reported.dodgeCooldown !== dodgeCooldown(survival)
     || (combat.actives !== undefined && combat.actives.slots.some((id,i) => reported.activeSlots?.[i]?.id !== id || reported.activeSlots?.[i]?.cooldown !== activeRemaining(combat.actives!,i as 0|1,survival.elapsed)))
-    || (combat.actives !== undefined && (reported.primaryCooldown !== roundedCooldown(combat.cooldown) || reported.specialCooldown !== roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)))
+    || (combat.actives !== undefined && (reported.primaryCooldown !== primaryCooldown(combat,survival) || reported.specialCooldown !== roundedCooldown(combat.lastSpecialAt + classes[combat.classId].specialLock-survival.elapsed)))
     || reported.lootCount !== combat.equipmentLoot?.count
     || (survival.exploration !== undefined && reported.explorationHint !== explorationHint(survival.exploration))
     || (survival.forest !== undefined && reported.explorationHint !== forestHint(survival.forest,survival.elapsed))
@@ -150,3 +150,10 @@ function dodgeCooldown(survival: Survival) {
   return Math.ceil(survival.dodge.cooldown * 10 / rules.hz) / 10
 }
 function roundedCooldown(remaining:number) { return Math.max(0,Math.ceil((remaining-1e-8)*10)/10) }
+function primaryCooldown(combat:Progress,survival:Survival){
+  const remaining=combat.cooldown
+  if(!combat.refined||survival.elapsed<combat.lastSpecialAt+classes[combat.classId].specialLock)return roundedCooldown(remaining)
+  const boostedFor=Math.max(0,survival.buffs.agility-survival.elapsed)
+  const boosted=Math.min(boostedFor,remaining/agilityScale(true))
+  return roundedCooldown(boosted+Math.max(0,remaining-boosted*agilityScale(true)))
+}

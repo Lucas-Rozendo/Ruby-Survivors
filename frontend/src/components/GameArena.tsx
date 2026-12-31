@@ -17,7 +17,7 @@ import { equipmentSnapshot } from '../game/equipment'
 import { classes } from '../game/classes'
 import { isSkill, skills } from '../game/skills'
 import { activeSkills } from '../game/activeSkills'
-import { comboInstructions, comboNames } from '../game/combos'
+import { comboGuide, comboNames } from '../game/combos'
 
 import type { GameSetup } from '../game/session'
 
@@ -170,10 +170,10 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
             <meter aria-label="Recarga" min={0} max={skill.cooldown} value={skill.cooldown-cooldown}/>
           </button>
         })}
-        <button ref={specialRef} type="button" disabled={!specialReady || manualPause || paused}><UpgradeIcon id="energy"/><strong>Especial</strong><small>Espaço · {specialCooldown>0?`${specialCooldown.toFixed(1)}s`:specialReady?'Pronto':'Energia'}</small></button>
-        <button ref={dodgeRef} type="button" disabled={dodgeCooldown>0 || manualPause || paused}><UpgradeIcon id="boots"/><strong>Esquiva</strong><small>Shift · {dodgeCooldown>0?`${dodgeCooldown.toFixed(1)}s`:'Pronta'}</small></button>
+        <button ref={specialRef} type="button" disabled={manualPause || paused} className={!specialReady||specialCooldown>0?'active-recharging':''}><UpgradeIcon id="energy"/><strong>Especial</strong><small>Espaço · {specialCooldown>0?`${specialCooldown.toFixed(1)}s`:specialReady?'Pronto':'Energia'}</small></button>
+        <button ref={dodgeRef} type="button" disabled={manualPause || paused} className={dodgeCooldown>0?'active-recharging':''}><UpgradeIcon id="boots"/><strong>Esquiva</strong><small>Shift · {dodgeCooldown>0?`${dodgeCooldown.toFixed(1)}s`:'Pronta'}</small></button>
       </div>}
-      {game.activeLoadout && !choosing && !failed && <p className="arena-controls"><span><strong>{comboNames[game.classId]}</strong>: {comboInstructions[game.classId]}. Acertos no mesmo alvo, até 2,5 s por etapa.</span></p>}
+      {game.activeLoadout && !choosing && !failed && <p className="arena-controls"><span><strong>{comboNames[game.classId]}</strong>: {comboGuide(game.classId,game.activeLoadout,weapon.id)}. Acertos no mesmo alvo, até 2,5 s por etapa.</span></p>}
       <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
         {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
           <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. {game.activeLoadout && 'Q/E para habilidades. '}Shift para esquivar. Espaço para o especial.</span>

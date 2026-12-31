@@ -20,7 +20,8 @@ export function effect(combat: { effects: Effect[] }, position: Vector, kind: Ef
   details?: Omit<Effect, keyof Vector | 'kind' | 'life' | 'duration'>) {
   if (combat.effects.length >= maxEffects) {
     const expendable = combat.effects.findIndex(fx => fx.powered && !fx.major)
-    combat.effects.splice(Math.max(0, expendable), 1)
+    const ordinary = combat.effects.findIndex(fx=>fx.kind!=='combo'&&!fx.activeElement)
+    combat.effects.splice(expendable>=0?expendable:Math.max(0,ordinary), 1)
   }
   combat.effects.push({ x: position.x, y: position.y, kind, life: duration, duration, ...details })
 }
