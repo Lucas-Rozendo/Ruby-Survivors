@@ -2,6 +2,9 @@ import { advance, choose, createMatch, recordCommand } from './match'
 import type { Replay } from './match'
 import { screenPlayer } from './camera'
 import { createArenaRenderer } from './arenaRenderer'
+import { defaultGraphics } from './graphicsArt'
+import type { GraphicsLevel } from './graphicsArt'
+import { heroDeathSeconds } from './heroArt'
 import { playChanges, soundState } from './arenaAudio'
 import { aimAngle } from './aim'
 import rules from './rules.json'
@@ -27,10 +30,10 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     aim: number; firing: boolean; special: boolean; dodge?: boolean; active?: number
   },
   onStatus: (status: MatchStatus) => void, seed: number, classId: ClassId, replay: Replay, audio: GameAudio,
-  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[]) {
+  onPause: (paused: boolean) => void, shakeEnabled: () => boolean = () => false, equipment?: Readonly<EquipmentLoadout>, adventureLoot = false, specializationsEnabled = false,mapId: MapId = 'classic', activeLoadout?: ActiveLoadout,talents?:TalentSnapshot,weaponPlan?:readonly WeaponChoice[], heroes?: HTMLImageElement, graphicsLevel: () => GraphicsLevel = () => defaultGraphics) {
   const regionalBoss=specializationsEnabled&&(mapId==='condemnedCemetery'||mapId==='cursedForest'||mapId==='abyssalMines'||mapId==='crimsonCatacombs')
   const match = createMatch(seed, classId, equipment, adventureLoot, specializationsEnabled,mapId,specializationsEnabled,specializationsEnabled,regionalBoss,specializationsEnabled,activeLoadout,Boolean(activeLoadout),talents,weaponPlan,replay.refinementVersion===1)
-  const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId)
+  const renderer = createArenaRenderer(canvas, actors, dropSheet,mapId,heroes)
   if(replay.mapId !== undefined && replay.mapId !== mapId) throw Error('Replay map mismatch')
   if(mapId !== 'classic') replay.mapId=mapId
   if(specializationsEnabled){replay.tacticsVersion=1;replay.golemVersion=1}
@@ -49,6 +52,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let aim = 0
   let walking = false
   let animationTime = 0
+  let movementAngle = 0, hurtAt = -Infinity, activeAt = -Infinity, activeAngle = 0
+  let deathStart: number | null = null, deathTimer = 0
   let inputReset = false
   let lastStrongImpact = -Infinity, poseFreezeUntil = -Infinity, frozenPoseAt = -Infinity, frozenAnimationTime = 0
   const trail: { x: number; y: number; tick: number; facing: number }[] = []
@@ -64,11 +69,12 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   let manualPause = false
   let pausedAt = document.hidden || !document.hasFocus() ? performance.now() : null
 
-  function render(blend: number) {
+  function render(blend: number, deathAge?: number) {
     const rendered = renderer.render(match, {
-      previous, facing, aim, walking, animationTime: match.tick < poseFreezeUntil ? frozenAnimationTime : animationTime, specialAngle,
+      previous, facing, aim, walking, movementAngle, hurtAge: survival.elapsed - hurtAt,
+      activeAge: survival.elapsed - activeAt, activeAngle, deathAge, animationTime: match.tick < poseFreezeUntil ? frozenAnimationTime : animationTime, specialAngle,
       ...(match.flow ? { trail, trailTick: match.tick, poseTime: match.tick < poseFreezeUntil ? frozenPoseAt : survival.elapsed } : {}),
-    }, blend, shakeEnabled())
+    }, blend, shakeEnabled(), graphicsLevel())
     offset = rendered
     renderedPlayer = rendered.player
   }
@@ -85,6 +91,8 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
 
   function update() {
     const before = soundState(match)
+    const healthBefore = survival.health
+    const bufferedActives = match.flow?.active.map(intent => intent?.aim)
     const input = readMovement()
     const attack = readAttack(renderedPlayer ?? screenPlayer(position, canvas.width, canvas.height, offset,survival.map), canvas.width, canvas.height)
     aim = attack.aim
@@ -96,11 +104,18 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     advance(match, input, aim, attack.firing, attack.special, attack.dodge, reset, attack.active)
     const { usedSpecial } = playChanges(audio, before, match)
     if (usedSpecial) specialAngle = aimAngle(specialAim)
+    if (survival.health < healthBefore) hurtAt = survival.elapsed
+    const activeSlot = combat.actives?.readyAt.findIndex((at,i) => at !== before.activeReadyAt?.[i]) ?? -1
+    if (activeSlot >= 0) {
+      activeAt = survival.elapsed
+      activeAngle = aimAngle((attack.active ?? 0) & (1 << activeSlot) ? aim : bufferedActives?.[activeSlot] ?? aim)
+    }
     replay.ticks = match.tick
     position = match.position
     const aimX = Math.cos(aimAngle(combat.swing?.aim ?? aim))
     if (Math.abs(aimX) > 0.05) facing = Math.sign(aimX)
     const moving = position.x !== previous.x || position.y !== previous.y
+    if (moving) movementAngle = Math.atan2(position.y - previous.y, position.x - previous.x)
     animationTime = match.flow ? animationTime + step * (moving ? Math.max(.4, Math.hypot(position.x - previous.x, position.y - previous.y) / 2) : 1)
       : moving === walking ? animationTime + step : 0
     walking = moving
@@ -158,11 +173,26 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function tick(now: number) {
     request = 0
     if (disposed || pausedAt !== null) return
+    if (deathStart !== null) {
+      render(1, Math.min(heroDeathSeconds, (now - deathStart) / 1000))
+      if (now - deathStart >= heroDeathSeconds * 1000) finishDeath()
+      else request = requestAnimationFrame(tick)
+      return
+    }
     if (lastTime !== undefined) accumulator += Math.min((now - lastTime) / 1000, 0.1)
     lastTime = now
     while (accumulator >= step && !survival.ended && !combat.offers.length) {
       update()
       accumulator -= step
+    }
+    // Only adventure holds the result briefly for the death sequence. The
+    // simulation, replay and timer have already stopped at the lethal tick.
+    if (heroes && adventureLoot && survival.ended && survival.health === 0) {
+      deathStart = now
+      render(1, 0)
+      deathTimer = window.setTimeout(finishDeath, heroDeathSeconds * 1000 + 100)
+      request = requestAnimationFrame(tick)
+      return
     }
     render(survival.ended || combat.offers.length ? 1 : accumulator / step)
     if (combat.offers.length) choiceDeadline = performance.now() + survivalConfig.choiceSeconds * 1000
@@ -174,6 +204,15 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
     schedule()
   }
 
+  function finishDeath() {
+    if (disposed || deathStart === null) return
+    deathStart = null
+    cancelAnimationFrame(request); request = 0
+    clearTimeout(deathTimer); deathTimer = 0
+    reported = matchStatus(combat, survival)
+    onStatus(reported)
+  }
+
   const resetTime = () => {
     lastTime = undefined
     accumulator = 0
@@ -182,10 +221,13 @@ export function startArena(canvas: HTMLCanvasElement, actors: HTMLImageElement, 
   function stopLoop() {
     cancelAnimationFrame(request)
     clearTimeout(choiceTimer)
-    request = choiceTimer = 0
+    clearTimeout(deathTimer)
+    deathStart = null
+    request = choiceTimer = deathTimer = 0
     resetTime()
   }
   function pause() {
+    if (deathStart !== null) { finishDeath(); return }
     if (pausedAt !== null || disposed || survival.ended) return
     pausedAt = performance.now()
     if (match.flow) { clearFlow(match.flow); inputReset = true; trail.length = 0 }

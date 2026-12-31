@@ -1,3 +1,4 @@
+import { clipRoughFootprint, sceneryHash, sceneryLight } from './sceneryArt'
 import type { MapDefinition } from './maps'
 import { forestPhase, forestPoint, forestRules, forestZones } from './forestExploration'
 
@@ -33,10 +34,11 @@ function leafMass(r:Painter,x:number,y:number,rx:number,ry:number,v:number,palet
   }
 }
 export function paintForestProp(ctx:CanvasRenderingContext2D,kind:string,x:number,y:number,w:number,h:number,v=0){
-  // The dense undergrowth fills the exact blocking footprint; roots and crowns stay inside it.
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
+  // Irregular stepped foliage remains inside the registered blocking footprint.
+  ctx.save();clipRoughFootprint(ctx,x,y,w,h,v)
   const r=box(ctx),cx=x+w/2,cy=y+h/2
-  r('#282332',x,y,w,h)
+  r('#24222f',x,y,w,h)
+  for(let j=0;j<h;j+=4){const inset=hash(v,j)%4;r('#302a38',x+inset,y+j,Math.max(1,w-inset*2),2)}
   for(let j=0;j<Math.ceil(w*h/75);j++){
     const q=hash(v,j),px=x+3+q%Math.max(1,w-6),py=y+3+(q>>>10)%Math.max(1,h-6)
     oval(r,j%3?'#342b3c':'#453445',px,py,3+q%5,2+q%3)
@@ -93,28 +95,35 @@ function fern(r:Painter,x:number,y:number,v:number){
 }
 export function paintForest(ctx:CanvasRenderingContext2D,map:MapDefinition){
   const r=box(ctx),w=map.width/2,h=map.height/2
-  const ground=['#292734','#302a38','#37303d','#3e3541','#453c49'],path=['#3a3339','#43383d','#4b3d41','#534348']
+  const ground=['#282833','#2c2b36','#33313d','#393641','#3e3944'],path=['#37333d','#3d3841','#433d45','#49424a'],shoulder=['#30303a','#35323d','#3b3540','#403b45']
   for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4){
     const n=noise(x,y,60)*.72+noise(x,y,14)*.28,d=trailDistance(x,y),edge=19+noise(x,y,45)*23
-    const onPath=d<edge,colors=onPath?path:ground,index=Math.min(colors.length-1,Math.floor(n*colors.length))
+    const onPath=d<edge,colors=d<edge-5?path:d<edge+8?shoulder:ground,index=Math.min(colors.length-1,Math.floor(n*colors.length))
     r(colors[index],x,y,4,4)
-    const q=hash(x,y)
+    const q=sceneryHash(x,y)
     if(q%31===0)r(onPath?'#615052':'#554654',x+1,y+2,2,1)
-    if(!onPath&&q%53===0)r('#655065',x+2,y,1,2)
+    if(!onPath&&q%53===0)r('#5e5263',x+2,y,1,2)
+    if(Math.abs(d-edge)<8&&q%4===0){r('#49424c',x+1,y+1,2,2);r('#2a2935',x+2,y+3,2,1)}
   }
   // Fallen leaves, stone chips and luminous fungi cluster along the trail edges, not in a grid.
   for(let i=0;i<520;i++){
     const q=hash(i,17),x=8+q%(w-16),y=8+(q>>>12)%(h-16),d=trailDistance(x,y)
     if(d<14)continue
-    if(i%7===0){fungus(r,x,y,i);fungus(r,x+5,y+3,i+1)}
+    if(i%7===0&&d>26){fungus(r,x,y,i);fungus(r,x+5,y+3,i+1)}
     else if(i%5===0){oval(r,'#272634',x,y,4,2);r('#655967',x-2,y-1,4,1);r('#867581',x-1,y-2,2,1)}
     else if(i%3===0&&d>36){fern(r,x,y,i);fern(r,x+7,y+3,i+1)}
     else for(let j=0;j<3;j++){const a=hash(i,j);r(i%2?'#6c473c':'#66435b',x+a%9-4,y+(a>>>8)%7-3,2,1)}
   }
+  for(const ob of map.obstacles){
+    const x=ob.x/2,y=ob.y/2,w=ob.width/2,h=ob.height/2
+    // Layered roots and soft-value pixel shadows, following the contour rather than a rectangle.
+    for(let i=3;i<w;i+=5){const n=sceneryHash(x+i,y);oval(r,'#242431',x+i+2,y+h-1,4+n%3,2+n%3);if(n%4===0)fern(r,x+i,y+h+3,n)}
+    for(let j=6;j<h;j+=7)oval(r,'#252431',x+w-1,y+j+3,3,4)
+  }
   for(const ob of map.obstacles)paintForestProp(ctx,ob.tile,ob.x/2,ob.y/2,ob.width/2,ob.height/2,hash(ob.x,ob.y))
   // Votive lights on open approaches indicate traversable routes.
   for(const [x,y] of [[520,452],[500,316],[560,220],[490,149],[170,411],[228,205],[335,183],[810,361],[870,389],[914,277]]){
-    oval(r,'#5a3d3d',x,y,8,4);r('#3b2b32',x-2,y-6,4,8);r('#a86945',x-2,y-7,5,4);r('#f0bc74',x,y-8,2,4)
+    oval(r,'#5a3d3d',x,y,8,4);r('#3b2b32',x-2,y-6,4,8);r('#a86945',x-2,y-7,5,4);r('#d2a36b',x,y-8,2,4);sceneryLight(ctx,x,y-8)
   }
 }
 

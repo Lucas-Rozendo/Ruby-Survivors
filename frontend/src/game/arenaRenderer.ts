@@ -4,7 +4,9 @@ import { drawEquipmentIcon } from './equipmentArt'
 import { equipmentItem } from './equipment'
 import { aimAngle } from './aim'
 import rules from './rules.json'
-import { paintArena } from './paintArena'
+import { paintClassicArena, drawSceneryLights, sceneryLights } from './sceneryArt'
+import { createGraphicsPass, defaultGraphics, effectInk, graphicsBudget } from './graphicsArt'
+import type { GraphicsLevel } from './graphicsArt'
 import { paintTileMap } from './mapArt'
 import { paintCemetery, drawCemeteryEvents } from './cemeteryArt'
 import { paintForest, drawForestEvents } from './forestArt'
@@ -14,6 +16,9 @@ import { drawTacticalActor, drawTacticalBadge, drawTacticalWarning } from './tac
 import { getMap } from './maps'
 import type { MapId } from './maps'
 import { drawActor, enemyArtSize } from './actorArt'
+import { drawHero, heroDirection, heroPose, heroDeathSeconds } from './heroArt'
+import type { HeroMotion } from './heroArt'
+import { dodgeRule } from './dodge'
 import { equippedStats } from './combat'
 import { orbitPositions } from './abilities'
 import { weaponGrip, weaponTip } from './weapons'
@@ -43,6 +48,7 @@ type Scene = ReadView<Pick<Match, 'position' | 'combat' | 'survival'>>
 type Animation = Readonly<{
   previous: Vector; facing: number; aim: number; walking: boolean; animationTime: number
   specialAngle: number
+  movementAngle?: number; hurtAge?: number; activeAge?: number; activeAngle?: number; deathAge?: number
   poseTime?: number; trailTick?: number; trail?: readonly { x: number; y: number; tick: number; facing: number }[]
 }>
 
@@ -69,7 +75,7 @@ const sparks = Array.from({ length: 12 }, (_, i) => {
 const terrainArt = new Map<MapId, HTMLCanvasElement>()
 
 export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImageElement, dropSheet: HTMLImageElement,
-  mapId: MapId = 'classic') {
+  mapId: MapId = 'classic', heroes?: HTMLImageElement) {
   const map = getMap(mapId)
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 2D indisponível')
@@ -80,7 +86,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     terrainBackground.height = map.height / 2
     const terrain = terrainBackground.getContext('2d')
     if (!terrain) throw new Error('Canvas 2D indisponível')
-    if (mapId === 'classic') paintArena(terrain)
+    if (mapId === 'classic') paintClassicArena(terrain,map)
     else if (mapId === 'condemnedCemetery') paintCemetery(terrain,map)
     else if (mapId === 'cursedForest') paintForest(terrain,map)
     else if (mapId === 'abyssalMines') paintMine(terrain,map)
@@ -90,6 +96,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
   }
   const background = terrainBackground
   const ctx = context
+  const graphics = createGraphicsPass(ctx)
 
   function resize() {
     const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect()
@@ -103,9 +110,11 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     return true
   }
 
-  function render(scene: Scene, animation: Animation, blend: number, shake: boolean) {
+  function render(scene: Scene, animation: Animation, blend: number, shake: boolean, quality: GraphicsLevel = defaultGraphics) {
     const { position, combat, survival } = scene
     const { classId } = combat
+    const { id: weapon } = combat.weapon
+    const spec = combat.specialization ? specializations[combat.specialization] : undefined
     const knight = classId === 'knight'
     const { previous, facing, aim, walking, animationTime, specialAngle } = animation
     const x = Math.round(previous.x + (position.x - previous.x) * blend)
@@ -116,14 +125,213 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const strong = animation.poseTime !== undefined && survival.elapsed - combat.lastStrongImpactAt < .10
     const { cameraX, cameraY, offset } = drawCamera(x, y, viewWidth, viewHeight, specialAge, shake,
       survival.elapsed - (strong ? combat.lastStrongImpactAt : combat.lastImpactAt), strong ? 3 : Math.min(3, feedback.recoil * .45), map)
+    const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
+      && px <= cameraX + viewWidth + margin && py >= cameraY - margin && py <= cameraY + viewHeight + margin
+    const density = survival.enemies.length
+    const budget = graphicsBudget(quality,density)
+    const crowded = density >= 96
+    graphics.start(quality,density,cameraX,cameraY,viewWidth,viewHeight,survival.elapsed,mapId)
     ctx.drawImage(background, cameraX / 2, cameraY / 2, viewWidth / 2, viewHeight / 2,
       0, 0, viewWidth, viewHeight)
+    // Environment and cast shadows sit entirely below regional and enemy telegraphs.
+    graphics.fog()
+    for(const enemy of survival.enemies){
+      const size=enemy.malachar?114:enemy.varkh?116:enemy.tharok?112:enemy.executioner?106:enemy.golemEncounter?108:enemyArtSize(enemy.kind)
+      if(visible(enemy.x,enemy.y,size))graphics.shadow(Math.round(enemy.x-cameraX),Math.round(enemy.y-cameraY),size)
+    }
+    for(const unit of combat.necromancy?.summons??[])if(visible(unit.x,unit.y,42))
+      graphics.shadow(Math.round(unit.x-cameraX),Math.round(unit.y-cameraY),36)
+    graphics.shadow(x-cameraX,y-cameraY,52)
+    if(quality!=='low'){
+      for(const lamp of sceneryLights(background))graphics.light('amber',lamp.x,lamp.y+8,55,.55+.05*Math.sin(survival.elapsed*6+lamp.phase),true)
+      const confirmed=combat.lastCast
+      const castAge=confirmed?survival.elapsed-confirmed.at:Infinity
+      const ink=classId==='necromancer'?'shadow':classId==='archer'?'amber':knight?'steel':'ruby'
+      const castAngle=confirmed?aimAngle(confirmed.aim):aimAngle(aim),dx=Math.cos(castAngle),dy=Math.sin(castAngle)
+      if(confirmed&&confirmed.weapon===weapon&&castAge>=0&&castAge<.18){
+        const reach=weaponGrip.forward+weaponTip[weapon]
+        graphics.light(ink,x+dx*reach,y-weaponGrip.height+dy*reach,65,.63*(1-castAge/.18))
+        if(weapon==='ray'&&castAge<.12)for(const distance of [64,118])
+          graphics.light('arcane',x+dx*distance,y-weaponGrip.height+dy*distance,44,.44*(1-castAge/.12))
+      }
+      if(specialAge>=0&&specialAge<.25)graphics.light(ink,x,y,100,.58*(1-specialAge/.25))
+      // Prioritize confirmed large/critical effects over ordinary hit lights.
+      for(const fx of combat.effects)if(fx.radius!==undefined||fx.critical||fx.major){
+        const age=1-fx.life/fx.duration
+        if(age>=0&&age<.8)graphics.light(effectInk(fx),fx.x,fx.y,Math.max(38,(fx.radius??40)*.7),.58*(1-age))
+        graphics.particles(fx)
+      }
+      for(const shot of combat.shots){
+        if(shot.arrow&&!shot.burst)continue
+        const launch=Math.max(0,1-(shot.flight??0)/.18)
+        const sx=shot.x+(shot.muzzle?.x??0)*launch,sy=shot.y+(shot.muzzle?.y??0)*launch
+        const shotInk=shot.blast||shot.stormSpecialization==='pyroclast'?'fire':shot.stormSpecialization==='frostweaver'?'ice':shot.burst?'arcane':ink
+        graphics.light(shotInk,sx,sy,shot.blast?45:31,shot.blast ? .57 : .44)
+      }
+      for(const shot of survival.hostileShots)graphics.light('arcane',shot.x,shot.y,30,.44)
+      for(const fx of combat.effects)if(fx.radius===undefined&&!fx.critical&&!fx.major){
+        const age=1-fx.life/fx.duration
+        if(!crowded&&fx.kind==='hit'&&age>=0&&age<.26)graphics.light(effectInk(fx),fx.x,fx.y,29,.4*(1-age))
+        graphics.particles(fx)
+      }
+    }
+    // Area spell visuals sit on the floor; directional weapons retain a foreground silhouette.
+    function groundEffect(fx:Scene['combat']['effects'][number]){
+      return fx.radius!==undefined&&fx.kind!=='slash'&&fx.kind!=='thrust'&&fx.kind!=='runicShard'&&fx.kind!=='volley'
+    }
+    function drawRadiusEffect(fx:Scene['combat']['effects'][number]){
+      if(fx.radius===undefined||!visible(fx.x,fx.y,fx.radius+8))return
+      const progress=1-fx.life/fx.duration
+      ctx.globalAlpha=1-progress
+      if(groundEffect(fx)&&(crowded||combat.effects.length>=36)&&!fx.major&&!fx.critical){
+        // Same center, expanding extent and elemental shape, without multiple opaque rings.
+        const px=fx.x-cameraX,py=fx.y-cameraY
+        const resonance=fx.kind==='fire'||fx.kind==='ice'||fx.kind==='physical'
+        const r=resonance?fx.radius*(1-(1-progress)**4):fx.kind==='combo'?9+fx.radius*progress:
+          fx.kind==='whirlwind'?fx.radius:fx.radius*(.4+.6*progress)
+        const ink=effectInk(fx)
+        ctx.globalAlpha=Math.min(.56,1-progress)
+        ctx.strokeStyle=ink==='ice'?'#a7e4f8':ink==='fire'?'#ffb976':ink==='shadow'?'#a9d5b2':
+          ink==='arcane'?'#c4a1e3':ink==='amber'?'#ffdc98':'#c7cad8'
+        ctx.lineWidth=1.5;ctx.beginPath()
+        if(ink==='ice'){
+          for(let i=0;i<4;i++){const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a)
+            ctx.moveTo(px+dx*r-dy*3,py+dy*r+dx*3);ctx.lineTo(px+dx*(r+5),py+dy*(r+5));ctx.lineTo(px+dx*r+dy*3,py+dy*r-dx*3)}
+        }else ctx.arc(px,py,r,0,Math.PI*2)
+        ctx.stroke();return
+      }
+      const px = fx.x - cameraX, py = fx.y - cameraY
+      if (fx.kind === 'combo') {
+        const radius = 9 + fx.radius * progress
+        ctx.strokeStyle = '#ffd38a'; ctx.lineWidth = 3 - progress * 2
+        ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.stroke()
+        ctx.strokeStyle = '#fff2cb'; ctx.beginPath()
+        for (let i = 0; i < 6; i++) {
+          const angle = i * Math.PI / 3, dx = Math.cos(angle), dy = Math.sin(angle)
+          ctx.moveTo(px + dx * radius * .7, py + dy * radius * .7)
+          ctx.lineTo(px + dx * (radius + 9), py + dy * (radius + 9))
+        }
+        ctx.stroke(); return
+      }
+      if (fx.kind === 'fire' || fx.kind === 'ice' || fx.kind === 'physical') {
+        drawReaction(ctx, fx.kind, px, py, fx.radius, progress, budget.fill)
+        return
+      }
+      if (fx.kind === 'runicShard') {
+        const dx = Math.cos(fx.angle ?? 0), dy = Math.sin(fx.angle ?? 0)
+        const tx = px + dx * fx.radius, ty = py + dy * fx.radius
+        ctx.strokeStyle = fx.activeElement === 'ice' ? '#94daef' : fx.activeElement === 'physical' ? '#f4ae89' : '#bd85ff'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(px, py - 10)
+        ctx.lineTo(tx, ty - 8)
+        ctx.stroke()
+        crystal(tx + cameraX, ty + cameraY - 8, 5, '#e2c4ff')
+        return
+      }
+      if(fx.kind==='slash'&&fx.activeElement){
+        // Active arcs originate at the player, not the equipped weapon's blade.
+        const angle=fx.angle??0,half=(fx.arc??0)/2
+        ctx.strokeStyle=fx.activeElement==='fire'?'#ffbc73':'#eee3d2'
+        ctx.lineWidth=3
+        ctx.beginPath();ctx.arc(px,py,fx.radius,angle-half,angle+half);ctx.stroke()
+        ctx.lineWidth=1
+        ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle-half)*fx.radius,py+Math.sin(angle-half)*fx.radius)
+        ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle+half)*fx.radius,py+Math.sin(angle+half)*fx.radius);ctx.stroke()
+        return
+      }
+      if (fx.kind === 'ashSeal') {
+        const radius = fx.radius * (.4 + .6 * progress)
+        ctx.strokeStyle = '#dfa56b'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        for (let i = 0; i <= 8; i++) {
+          const a = Math.PI * i / 4
+          const x = px + Math.cos(a) * radius, y = py + Math.sin(a) * radius
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+        }
+        ctx.stroke()
+        ctx.fillStyle = '#efb87c'
+        for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
+        return
+      }
+      if (fx.kind === 'whirlwind') {
+        drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress, spec?.color, budget.fill)
+        return
+      }
+      if (fx.kind === 'storm') {
+        drawStormSeal(ctx, px, py, fx.radius, progress, spec?.color)
+        return
+      }
+      if (fx.kind === 'shadowCommand') {
+        const r = fx.radius * (.35+.65*progress)
+        ctx.strokeStyle = '#d1b2eb'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(px,py,r,0,Math.PI*2); ctx.stroke()
+        ctx.fillStyle = '#a5d9ad'
+        for (const [dx,dy] of sparks) ctx.fillRect(px+dx*r,py+dy*r,3,4)
+        return
+      }
+      if (fx.kind === 'volley') {
+        const a = fx.angle ?? 0, spread = fx.arc ?? 0, r = fx.radius * (.3 + .7 * progress)
+        ctx.strokeStyle = spec?.color ?? '#a8d5b3'
+        ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(px, py, r, a - spread / 2, a + spread / 2); ctx.stroke()
+        return
+      }
+      if (fx.kind === 'thrust' && fx.angle !== undefined) {
+        const reach = weaponTip.spear + 13 * (1 - progress)
+        drawEnergyLine(ctx, px + (Math.cos(fx.angle) < 0 ? -1 : 1) * weaponGrip.forward + Math.cos(fx.angle) * reach,
+          py - weaponGrip.height + Math.sin(fx.angle) * reach, fx.angle, Math.max(8, fx.radius - reach), 7, progress, false)
+        return
+      }
+      if (fx.kind === 'explosion') {
+        const radius = fx.radius * (.42 + progress * .58)
+        ctx.fillStyle = '#cf3a476e'
+        ctx.strokeStyle = '#ffc380'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(px, py, radius, 0, Math.PI * 2)
+        ctx.globalAlpha = (1-progress)*budget.fill
+        ctx.fill();ctx.globalAlpha = 1-progress
+        ctx.stroke()
+        ctx.fillStyle = '#fff1b9'
+        for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
+        return
+      }
+      const slash = fx.kind === 'slash'
+      const radius = slash ? weaponTip[weapon] + (fx.radius - weaponTip[weapon]) * Math.min(1, .55 + progress) : fx.radius
+      const arc = fx.arc ?? 0
+      const start = fx.angle === undefined ? 0 : fx.angle - arc / 2
+      const from = slash ? start + arc * Math.max(0, progress - .52) : start
+      const to = slash ? start + arc * Math.min(1, progress + .22)
+        : fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
+      ctx.strokeStyle = '#ffd9ac'
+      ctx.fillStyle = '#c14c63bf'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      const bladeX = slash ? px + (Math.cos(fx.angle ?? 0) < 0 ? -1 : 1) * weaponGrip.forward : px
+      const bladeY = slash ? py - weaponGrip.height : py
+      ctx.arc(bladeX, bladeY, radius, from, to)
+      if (slash) {
+        ctx.arc(bladeX, bladeY, weaponTip[weapon] + (radius - weaponTip[weapon]) * progress, to, from, true)
+        ctx.closePath()
+        ctx.globalAlpha = (1-progress)*budget.fill
+        ctx.fill();ctx.globalAlpha = 1-progress
+      }
+      ctx.stroke()
+      ctx.strokeStyle = '#fff3da'
+      ctx.beginPath()
+      ctx.arc(bladeX, bladeY, radius * .94, from + (to - from) * .09, to - (to - from) * .1)
+      ctx.stroke()
+      return
+    }
+    for(const fx of combat.effects)if(groundEffect(fx))drawRadiusEffect(fx)
+    ctx.globalAlpha=1
+    drawSceneryLights(ctx,background,survival.elapsed,cameraX,cameraY)
     if(survival.exploration)drawCemeteryEvents(ctx,map,survival.exploration,cameraX,cameraY)
     if(survival.forest)drawForestEvents(ctx,map,survival.forest,survival.elapsed,cameraX,cameraY)
     if(survival.mine)drawMineEvents(ctx,map,survival.mine,survival.elapsed,cameraX,cameraY)
     if(survival.catacomb)drawCatacombEvents(ctx,map,survival.catacomb,survival.elapsed,cameraX,cameraY)
-    const visible = (px: number, py: number, margin: number) => px >= cameraX - margin
-      && px <= cameraX + viewWidth + margin && py >= cameraY - margin && py <= cameraY + viewHeight + margin
 
     function crystal(worldX: number, worldY: number, size: number, color: string) {
       if (!visible(worldX, worldY, size)) return
@@ -247,10 +455,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.globalAlpha = 1
     }
     function shadow(px: number, py: number, size: number) {
-      ctx.fillStyle = '#090b11ab'
-      ctx.beginPath()
-      ctx.ellipse(px + 2, py + 1, size * .28, size * .10, 0, 0, Math.PI * 2)
-      ctx.fill()
+      graphics.shadow(px,py,size)
     }
     for (const enemy of survival.enemies) {
       const enemyX = Math.round(enemy.x - cameraX)
@@ -281,7 +486,6 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         const castAge = time - (enemy.attackAt - rules.attacks.cultist.interval + rules.attacks.cultist.windup)
         frame = castAge >= 0 && castAge < .18 ? 7 : 0
       }
-      shadow(enemyX, enemyY, size)
       ctx.save()
       ctx.translate(enemyX, enemyY)
       ctx.scale(enemy.facing, 1)
@@ -334,7 +538,6 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     for (const unit of combat.necromancy?.summons ?? []) {
       if (!visible(unit.x, unit.y, 42)) continue
       const px = Math.round(unit.x-cameraX), py = Math.round(unit.y-cameraY)
-      shadow(px, py, 36)
       ctx.strokeStyle = '#aad8a4'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.ellipse(px, py+1, 12, 4, 0, 0, Math.PI*2); ctx.stroke()
       ctx.save(); ctx.translate(px,py); ctx.scale(unit.facing,1)
@@ -346,9 +549,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const screenX = x - cameraX
     const screenY = y - cameraY
     const angle = aimAngle(aim)
-    const { id: weapon } = combat.weapon
     const stats = equippedStats(combat)
-    const spec = combat.specialization ? specializations[combat.specialization] : undefined
     const ready = Math.max(0, 1 - combat.cooldown / stats.interval)
     const aimingX = Math.round(screenX + Math.cos(angle) * 32)
     const aimingY = Math.round(screenY + Math.sin(angle) * 32)
@@ -363,7 +564,6 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       ctx.arc(aimingX, aimingY, 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ready)
       ctx.stroke()
     }
-    shadow(screenX, screenY, 52)
     if (spec && combat.specialization) {
       ctx.strokeStyle = spec.color + 'b0'
       ctx.lineWidth = combat.specialization === 'sentinel' && survival.wards > 0 ? 2 : 1
@@ -405,21 +605,36 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const mageFrame = storm || rayOn || (classId === 'necromancer' && specialAge < .35) ? 6 : castAge < .22 ? castAge < .10 ? 6 : 7
       : walking ? 1 + stepFrame : Math.floor(animationTime * 3) % 2 ? 8 : 0
     const dodge = survival.dodge
+    const dodgeAngle = Math.atan2(dodge.y, dodge.x)
+    const dodgeProgress = 1 - dodge.remaining / dodgeRule[classId].durationTicks
+    const strideAngle = animation.movementAngle ?? angle
+    let heroAngle = walking ? strideAngle : angle
+    let motion: HeroMotion = walking ? 'walk' : 'idle'
+    let age = animationTime
+    if (specialAge < .35) { motion = specialAge < .13 ? 'impact' : 'recover'; heroAngle = specialAngle }
+    if (castAge < .22) { motion = castAge < .10 ? 'impact' : 'recover'; heroAngle = cast ? aimAngle(cast.aim) : weaponAngle }
+    if (showSwing) { motion = !showSwing.struck ? 'prepare' : strikeProgress < 1 ? 'impact' : 'recover'; heroAngle = aimAngle(showSwing.aim) }
+    if (spin) { motion = specialAge < .12 ? 'prepare' : 'impact'; heroAngle = specialAngle + specialAge * Math.PI * 2 }
+    if ((animation.activeAge ?? Infinity) < .22) { motion = animation.activeAge! < .10 ? 'impact' : 'recover'; heroAngle = animation.activeAngle ?? angle }
+    if ((animation.hurtAge ?? Infinity) < .16) { motion = 'hurt'; age = animation.hurtAge! }
+    if (dodge.active) { motion = 'dodge'; age = dodgeProgress; heroAngle = dodgeAngle }
+    if (survival.health === 0) { motion = 'death'; age = animation.deathAge ?? heroDeathSeconds }
+    const pose = heroPose(heroDirection(heroAngle), motion, age, walking)
     if (animation.trail) for (const point of animation.trail) {
       ctx.save()
-      ctx.globalAlpha = .32 * Math.max(0, 1 - ((animation.trailTick ?? point.tick) - point.tick) / 10)
+      ctx.globalAlpha = (quality==='low'||crowded?.18:.32) * Math.max(0, 1 - ((animation.trailTick ?? point.tick) - point.tick) / 10)
       ctx.translate(Math.round(point.x - cameraX), Math.round(point.y - cameraY))
-      ctx.scale(point.facing, 1)
-      drawActor(ctx, actors, classId, 2, 0, 0, 55)
+      if (heroes) drawHero(ctx, heroes, classId, heroPose(heroDirection(dodgeAngle), 'dodge', .45))
+      else { ctx.scale(point.facing, 1); drawActor(ctx, actors, classId, 2, 0, 0, 55) }
       ctx.restore()
     }
     if (dodge.active) {
-      for (let i = animation.trail ? 0 : 3; i >= 1; i--) {
+      for (let i = animation.trail ? 0 : quality === 'low' || crowded ? 2 : 3; i >= 1; i--) {
         ctx.save()
         ctx.globalAlpha = (4 - i) * .12
         ctx.translate(Math.round(screenX - dodge.x * i * 7), Math.round(screenY - dodge.y * i * 7))
-        ctx.scale(Math.abs(dodge.x) > .05 ? Math.sign(dodge.x) : facing, 1)
-        drawActor(ctx, actors, classId, 2, 0, 0, 55)
+        if (heroes) drawHero(ctx, heroes, classId, heroPose(heroDirection(dodgeAngle), 'dodge', .45))
+        else { ctx.scale(Math.abs(dodge.x) > .05 ? Math.sign(dodge.x) : facing, 1); drawActor(ctx, actors, classId, 2, 0, 0, 55) }
         ctx.restore()
       }
       ctx.strokeStyle = '#86d5e6'
@@ -431,39 +646,49 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     ctx.save()
     ctx.translate(screenX, screenY)
     const poseFacing = Math.abs(Math.cos(weaponAngle)) > .05 && !knight ? Math.sign(Math.cos(weaponAngle)) : facing
-    ctx.scale(poseFacing, 1)
-    if (survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
+    if (!heroes) ctx.scale(poseFacing, 1)
+    if (survival.health > 0 && survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
       ctx.globalAlpha = 0.52
     }
     const archerFrame = volley ? (specialAge < .13 ? 6 : 7) : swing && !swing.struck ? 5 : mageFrame
-    drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : archer ? archerFrame : mageFrame, 0, 0, 55)
+    if (heroes) drawHero(ctx, heroes, classId, pose)
+    else drawActor(ctx, actors, classId, knight ? spin ? 5 + Math.floor(specialAge * 22) % 3 : knightFrame : archer ? archerFrame : mageFrame, 0, 0, 55)
     ctx.restore()
-    ctx.save()
-    const spinInterval = combat.whirlwind?.pulseInterval ?? rules.classes.knight.specialPulseInterval * specializationModifiers(combat.specialization).pulseInterval
-    const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / spinInterval : angle
-    ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(weaponAngle)) * weaponGrip.forward,
-      screenY - weaponGrip.height + (knight ? 0 : Math.sin(weaponAngle) * weaponGrip.forward))
-    if (knight) {
-      const recovery = Math.max(0.01, stats.interval - stats.windup - stats.sweep)
-      const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
-      const sweep = weapon === 'spear' ? 0 : stats.arc
-      const swordAngle = swing ? aimAngle(swing.aim) + sweep * (strikeProgress - 0.5) * resetBlade : angle
-      ctx.rotate(spin ? spinAngle : swordAngle)
-      if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) - recoil : -7, 0)
-      else if (!spin) ctx.translate(-recoil, 0)
-    } else {
-      ctx.rotate(weaponAngle)
-      // Keep the beam attached to the tip even during the recoil.
-      ctx.translate(-recoil, 0)
+    if (survival.health > 0 || !heroes) {
+      ctx.save()
+      const spinInterval = combat.whirlwind?.pulseInterval ?? rules.classes.knight.specialPulseInterval * specializationModifiers(combat.specialization).pulseInterval
+      const spinAngle = spin ? specialAngle + specialAge * Math.PI * 2 / spinInterval : angle
+      ctx.translate(screenX + (spin ? Math.cos(spinAngle) : knight ? facing : Math.cos(weaponAngle)) * weaponGrip.forward,
+        screenY - weaponGrip.height + (knight ? 0 : Math.sin(weaponAngle) * weaponGrip.forward))
+      if (knight) {
+        const recovery = Math.max(0.01, stats.interval - stats.windup - stats.sweep)
+        const resetBlade = swing ? Math.max(0, Math.min(1, combat.cooldown / recovery)) : 0
+        const sweep = weapon === 'spear' ? 0 : stats.arc
+        const swordAngle = swing ? aimAngle(swing.aim) + sweep * (strikeProgress - 0.5) * resetBlade : angle
+        ctx.rotate(spin ? spinAngle : swordAngle)
+        if (weapon === 'spear' && swing) ctx.translate(swing.struck ? 13 * (1 - strikeProgress) - recoil : -7, 0)
+        else if (!spin) ctx.translate(-recoil, 0)
+      } else {
+        ctx.rotate(weaponAngle)
+        // Keep the beam attached to the tip even during the recoil.
+        ctx.translate(-recoil, 0)
+      }
+      drawWeapon(ctx, weapon, archer ? Boolean(swing && !swing.struck) : Boolean(storm) || Boolean(rayOn) || castAge < .11)
+      // A small gauntlet at the unmodified equipment grip keeps weapon/body
+      // contact visible even when walking perpendicular to the current aim.
+      if (heroes) {
+        ctx.fillStyle = '#0e0d19'; ctx.fillRect(-4,-3,6,6)
+        ctx.fillStyle = knight ? '#68798f' : classId === 'necromancer' ? '#a7b6bc' : '#734231'; ctx.fillRect(-3,-2,4,4)
+        ctx.fillStyle = knight ? '#a7b6bc' : classId === 'necromancer' ? '#f5e8c9' : '#cf803b'; ctx.fillRect(-3,-2,2,1)
+      }
+      if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward + recoil,
+        stats.width, 1 - ready, true)
+      if (!knight && !storm && castAge < .075) {
+        ctx.fillStyle = '#fff1c4'
+        ctx.fillRect(weaponTip[weapon] - 2, -2, 5, 4)
+      }
+      ctx.restore()
     }
-    drawWeapon(ctx, weapon, archer ? Boolean(swing && !swing.struck) : Boolean(storm) || Boolean(rayOn) || castAge < .11)
-    if (rayOn) drawEnergyLine(ctx, weaponTip.ray, 0, 0, stats.range - weaponTip.ray - weaponGrip.forward + recoil,
-      stats.width, 1 - ready, true)
-    if (!knight && !storm && castAge < .075) {
-      ctx.fillStyle = '#fff1c4'
-      ctx.fillRect(weaponTip[weapon] - 2, -2, 5, 4)
-    }
-    ctx.restore()
 
     for (const shot of combat.shots) {
       const flight = shot.flight ?? 0
@@ -497,7 +722,9 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     for (const orbit of orbitPositions(combat.ranks.orbit, { x, y }, survival.elapsed)) {
       crystal(orbit.x, orbit.y, 7, '#bd85ff')
     }
-    let specialDamageLabels = 0
+    for(const fx of combat.effects)if(fx.critical||fx.major)graphics.flash(fx)
+    for(const fx of combat.effects)if(!fx.critical&&!fx.major)graphics.flash(fx)
+    let specialDamageLabels = 0, ordinaryDamageLabels = 0, criticalDamageLabels = 0
     for (const fx of combat.effects) {
       if (!visible(fx.x, fx.y, (fx.radius ?? 50) + 8)) continue
       const progress = 1 - fx.life / fx.duration
@@ -515,132 +742,13 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
         ctx.restore()
       }
       if (fx.radius !== undefined) {
-        const px = fx.x - cameraX, py = fx.y - cameraY
-        if (fx.kind === 'combo') {
-          const radius = 9 + fx.radius * progress
-          ctx.strokeStyle = '#ffd38a'; ctx.lineWidth = 3 - progress * 2
-          ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.stroke()
-          ctx.strokeStyle = '#fff2cb'; ctx.beginPath()
-          for (let i = 0; i < 6; i++) {
-            const angle = i * Math.PI / 3, dx = Math.cos(angle), dy = Math.sin(angle)
-            ctx.moveTo(px + dx * radius * .7, py + dy * radius * .7)
-            ctx.lineTo(px + dx * (radius + 9), py + dy * (radius + 9))
-          }
-          ctx.stroke(); continue
-        }
-        if (fx.kind === 'fire' || fx.kind === 'ice' || fx.kind === 'physical') {
-          drawReaction(ctx, fx.kind, px, py, fx.radius, progress)
-          continue
-        }
-        if (fx.kind === 'runicShard') {
-          const dx = Math.cos(fx.angle ?? 0), dy = Math.sin(fx.angle ?? 0)
-          const tx = px + dx * fx.radius, ty = py + dy * fx.radius
-          ctx.strokeStyle = fx.activeElement === 'ice' ? '#94daef' : fx.activeElement === 'physical' ? '#f4ae89' : '#bd85ff'
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.moveTo(px, py - 10)
-          ctx.lineTo(tx, ty - 8)
-          ctx.stroke()
-          crystal(tx + cameraX, ty + cameraY - 8, 5, '#e2c4ff')
-          continue
-        }
-        if(fx.kind==='slash'&&fx.activeElement){
-          // Active arcs originate at the player, not the equipped weapon's blade.
-          const angle=fx.angle??0,half=(fx.arc??0)/2
-          ctx.strokeStyle=fx.activeElement==='fire'?'#ffbc73':'#eee3d2'
-          ctx.lineWidth=3
-          ctx.beginPath();ctx.arc(px,py,fx.radius,angle-half,angle+half);ctx.stroke()
-          ctx.lineWidth=1
-          ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle-half)*fx.radius,py+Math.sin(angle-half)*fx.radius)
-          ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(angle+half)*fx.radius,py+Math.sin(angle+half)*fx.radius);ctx.stroke()
-          continue
-        }
-        if (fx.kind === 'ashSeal') {
-          const radius = fx.radius * (.4 + .6 * progress)
-          ctx.strokeStyle = '#dfa56b'
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          for (let i = 0; i <= 8; i++) {
-            const a = Math.PI * i / 4
-            const x = px + Math.cos(a) * radius, y = py + Math.sin(a) * radius
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
-          }
-          ctx.stroke()
-          ctx.fillStyle = '#efb87c'
-          for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
-          continue
-        }
-        if (fx.kind === 'whirlwind') {
-          drawWhirlwind(ctx, px, py, fx.radius, fx.angle ?? 0, fx.pulse ?? 0, progress, spec?.color)
-          continue
-        }
-        if (fx.kind === 'storm') {
-          drawStormSeal(ctx, px, py, fx.radius, progress, spec?.color)
-          continue
-        }
-        if (fx.kind === 'shadowCommand') {
-          const r = fx.radius * (.35+.65*progress)
-          ctx.strokeStyle = '#d1b2eb'; ctx.lineWidth = 2
-          ctx.beginPath(); ctx.arc(px,py,r,0,Math.PI*2); ctx.stroke()
-          ctx.fillStyle = '#a5d9ad'
-          for (const [dx,dy] of sparks) ctx.fillRect(px+dx*r,py+dy*r,3,4)
-          continue
-        }
-        if (fx.kind === 'volley') {
-          const a = fx.angle ?? 0, spread = fx.arc ?? 0, r = fx.radius * (.3 + .7 * progress)
-          ctx.strokeStyle = spec?.color ?? '#a8d5b3'
-          ctx.lineWidth = 2
-          ctx.beginPath(); ctx.arc(px, py, r, a - spread / 2, a + spread / 2); ctx.stroke()
-          continue
-        }
-        if (fx.kind === 'thrust' && fx.angle !== undefined) {
-          const reach = weaponTip.spear + 13 * (1 - progress)
-          drawEnergyLine(ctx, px + (Math.cos(fx.angle) < 0 ? -1 : 1) * weaponGrip.forward + Math.cos(fx.angle) * reach,
-            py - weaponGrip.height + Math.sin(fx.angle) * reach, fx.angle, Math.max(8, fx.radius - reach), 7, progress, false)
-          continue
-        }
-        if (fx.kind === 'explosion') {
-          const radius = fx.radius * (.42 + progress * .58)
-          ctx.fillStyle = '#cf3a476e'
-          ctx.strokeStyle = '#ffc380'
-          ctx.lineWidth = 3
-          ctx.beginPath()
-          ctx.arc(px, py, radius, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.stroke()
-          ctx.fillStyle = '#fff1b9'
-          for (const [dx, dy] of sparks) ctx.fillRect(px + dx * radius, py + dy * radius, 3, 2)
-          continue
-        }
-        const slash = fx.kind === 'slash'
-        const radius = slash ? weaponTip[weapon] + (fx.radius - weaponTip[weapon]) * Math.min(1, .55 + progress) : fx.radius
-        const arc = fx.arc ?? 0
-        const start = fx.angle === undefined ? 0 : fx.angle - arc / 2
-        const from = slash ? start + arc * Math.max(0, progress - .52) : start
-        const to = slash ? start + arc * Math.min(1, progress + .22)
-          : fx.angle === undefined ? Math.PI * 2 : fx.angle + arc / 2
-        ctx.strokeStyle = '#ffd9ac'
-        ctx.fillStyle = '#c14c63bf'
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        const bladeX = slash ? px + (Math.cos(fx.angle ?? 0) < 0 ? -1 : 1) * weaponGrip.forward : px
-        const bladeY = slash ? py - weaponGrip.height : py
-        ctx.arc(bladeX, bladeY, radius, from, to)
-        if (slash) {
-          ctx.arc(bladeX, bladeY, weaponTip[weapon] + (radius - weaponTip[weapon]) * progress, to, from, true)
-          ctx.closePath()
-          ctx.fill()
-        }
-        ctx.stroke()
-        ctx.strokeStyle = '#fff3da'
-        ctx.beginPath()
-        ctx.arc(bladeX, bladeY, radius * .94, from + (to - from) * .09, to - (to - from) * .1)
-        ctx.stroke()
+        if(!groundEffect(fx))drawRadiusEffect(fx)
         continue
       }
       ctx.strokeStyle = fx.crystal ? crystalArt[fx.crystal].color
         : fx.powered ? '#ffb28d' : fx.kind === 'level' || fx.kind === 'collect' ? '#ffd887' : '#ff719e'
-      if (!fx.powered || fx.major) {
+      const minorRing = crowded && !fx.critical && !fx.major && (fx.kind==='collect'||fx.kind==='hit'&&progress>.24)
+      if ((!fx.powered || fx.major) && !minorRing) {
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.arc(fx.x - cameraX, fx.y - cameraY, 4 + progress * (fx.kind === 'level' ? 45 : 15), 0, Math.PI * 2)
@@ -649,12 +757,13 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       if (fx.kind === 'kill' || fx.kind === 'collect' || (fx.kind === 'hit' && progress < .35)) {
         ctx.fillStyle = ctx.strokeStyle
         const distance = 4 + progress * (fx.critical ? 42 : fx.powered ? 35 : 24)
-        for (let i = 0; i < sparks.length; i += fx.powered ? 2 : 1) {
+        for (let i = 0; i < sparks.length; i += fx.powered || crowded || quality==='low' ? 2 : 1) {
           const [dx, dy] = sparks[i]
           ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, fx.powered ? 4 : 3, 2)
         }
       }
-      if (fx.damage !== undefined && (!fx.powered || fx.major || specialDamageLabels++ < 6)) {
+      if (fx.damage !== undefined && (fx.critical || fx.major ? criticalDamageLabels++ < budget.criticalLabels :
+        (!crowded || (fx.x-x)**2+(fx.y-y)**2>36**2) && ordinaryDamageLabels++ < budget.labels && (!fx.powered || specialDamageLabels++ < 6))) {
         ctx.fillStyle = fx.critical ? '#ffc260' : '#ffe0b6'
         ctx.font = fx.critical ? 'bold 14px monospace' : 'bold 12px monospace'
         ctx.textAlign = 'center'
@@ -666,6 +775,15 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
       }
     }
     ctx.globalAlpha = 1
+    // Only the outline of existing circular hostile telegraphs comes forward in a horde.
+    // The damage fill stays underneath actors; no new or changed threat geometry.
+    if(crowded)for(const enemy of survival.enemies){
+      const area=enemy.area
+      if(area&&visible(area.x,area.y,area.radius+2)){
+        ctx.strokeStyle='#ffad95';ctx.lineWidth=2;ctx.beginPath()
+        ctx.arc(area.x-cameraX,area.y-cameraY,area.radius,0,Math.PI*2);ctx.stroke()
+      }
+    }
     if (survival.immunity > 0.6) {
       ctx.strokeStyle = '#ff668d'
       ctx.globalAlpha = (survival.immunity - 0.6) * 2.5
@@ -676,5 +794,5 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     return { ...offset, player: { x: screenX, y: screenY } }
   }
 
-  return { resize, render }
+  return { resize, render, graphicsStats: graphics.stats }
 }

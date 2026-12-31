@@ -1,3 +1,4 @@
+import { paving, propShadow, sceneryLight } from './sceneryArt'
 import type { MapDefinition } from './maps'
 import type { Exploration } from './cemeteryExploration'
 import { vigilTicks } from './cemeteryExploration'
@@ -15,18 +16,7 @@ export function paintCemeteryTile(r: Painter, kind: typeof cemeteryGroundTiles[n
   const grasses=['#262e2c','#28302e','#29312d','#2a322e','#292e30','#2b322e','#272e2d','#29302d']
   r(stone?'#25283c':kind==='earth'?'#30282e':grasses[variant%8],x,y,16,16)
   if (stone) {
-    for (let row=0;row<2;row++) {
-      const offset=(row+variant)%2*5
-      for(let col=-1;col<3;col++) {
-        const left=Math.max(0,col*10+offset), right=Math.min(16,col*10+offset+9)
-        if(left>=right) continue
-        const top=y+row*8
-        r((col+row+variant)%3===0?'#3d4253':'#363b4c',x+left,top,right-left,6)
-        r((col+variant)%3===0?'#555c6b':'#474f60',x+left,top,right-left,1)
-        r('#303344',x+left,top+5,right-left,1)
-        if(right-left>5)r('#292c3a',x+left+4,top+2,1,3)
-      }
-    }
+    paving(r,x,y,16,16,['#363b4c','#383c4b','#3b4050','#35394a'],'#2d303f','#454b5b')
     if(kind==='edge') {
       for(let j=0;j<4;j++){const edge=2+hash(variant,j)%5;r(grasses[variant%8],x,y+j*4,edge,4);r('#3c473d',x+edge,y+j*4+2,2,1)}
     }
@@ -130,15 +120,30 @@ export function paintCemeteryProp(ctx:CanvasRenderingContext2D,kind:string,x:num
 export function paintCemetery(ctx:CanvasRenderingContext2D,map:MapDefinition) {
   const r=painter(ctx)
   const atlas=createCemeteryGroundAtlas()
+  const pathAt=(x:number,y:number)=>{
+    const bend=x<19?1:x>45?-1:0
+    return x>=0&&y>=0&&x<map.columns&&y<map.rows&&(
+      (x>=30&&x<=34)||(y>=23+bend&&y<=25+bend)||(y>=9-bend&&y<=11-bend)||
+      (x>=10+(y>19?1:0)&&x<=12+(y>19?1:0)&&y>=11&&y<=28)||
+      (x>=56-(y>16?1:0)&&x<=58-(y>16?1:0)&&y>=8&&y<=25))
+  }
   for(let y=0;y<map.rows;y++)for(let x=0;x<map.columns;x++){
-    const v=hash(x,y), bend=x<19?1:x>45?-1:0,
-      center=x>=30&&x<=34, cross=(y>=23+bend&&y<=25+bend)||(y>=9-bend&&y<=11-bend),
-      side=(x>=10+(y>19?1:0)&&x<=12+(y>19?1:0)&&y>=11&&y<=28)||(x>=56-(y>16?1:0)&&x<=58-(y>16?1:0)&&y>=8&&y<=25)
-    const path=center||cross||side
-    const edge=path&&(x===30||x===34||y===9-bend||y===11-bend||y===23+bend||y===25+bend)
-    const cluster=hash(Math.floor((x+(v%3===0?1:0))/4),Math.floor((y+(v%5===0?1:0))/3))
-    const tile=path?(edge&&v%4===0?3:2):cluster%11===0&&v%3===0?1:0
-    ctx.drawImage(atlas,((tile===0?(cluster+v%3):v)%8)*16,tile*16,16,16,x*16,y*16,16,16)
+    const v=hash(x,y),cluster=hash(Math.floor(x/4),Math.floor(y/3)),path=pathAt(x,y)
+    const tile=cluster%11===0&&v%3===0?1:0
+    ctx.drawImage(atlas,((cluster+v%3)%8)*16,tile*16,16,16,x*16,y*16,16,16)
+    if(!path)continue
+    const px=x*16,py=y*16
+    paving(r,px,py,16,16,['#363b4c','#383c4b','#3b4050','#35394a'],'#2d303f','#454b5b')
+    // Feather only the actual outer edge, on all four sides; intersections keep continuous paving.
+    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])if(!pathAt(x+dx,y+dy)){
+      for(let i=0;i<16;i+=2){
+        const n=hash(x*16+i+dx,y*16+i+dy),d=2+n%5
+        const xx=px+(dx<0?0:dx>0?16-d:i),yy=py+(dy<0?0:dy>0?16-d:i)
+        r('#303633',xx,yy,dx?d:2,dy?d:2)
+        const a=xx+(dx<0?d-1:dx>0?0:0),b=yy+(dy<0?d-1:dy>0?0:0)
+        r(n%3?'#41483f':'#51484b',a,b,dx?1:2,dy?1:2)
+      }
+    }
   }
   // Small ground props only; solid silhouettes are exactly the registered blockers.
   for(let y=1;y<map.rows-1;y++)for(let x=1;x<map.columns-1;x++){
@@ -146,22 +151,23 @@ export function paintCemetery(ctx:CanvasRenderingContext2D,map:MapDefinition) {
     if(map.tileset[map.tiles[y*map.columns+x]].solid)continue
     if(v%19===0){const px=x*16+6,py=y*16+9;r('#3d4940',px-2,py,6,2);r('#53604b',px,py-2,2,4);r('#785365',px-1,py-3,3,1)}
     if(v%31===0){const px=x*16+7,py=y*16+7;r('#1c2929',px-5,py+1,11,5);r('#35443b',px-4,py-1,9,4);r('#465648',px-2,py-3,6,3);r('#58604c',px-3,py,2,2);r('#754d63',px+2,py-2,2,1)}
-    if((x===29||x===35)&&y%5===1)candle(r,x*16+8,y*16+10)
+    if((x===29||x===35)&&y%5===1){candle(r,x*16+8,y*16+10);sceneryLight(ctx,x*16+8,y*16+5)}
   }
+  for(const ob of map.obstacles)propShadow(r,ob.x/2,ob.y/2,ob.width/2,ob.height/2)
   for(const ob of map.obstacles){
     const x=ob.x/2,y=ob.y/2,w=ob.width/2,h=ob.height/2
     paintCemeteryProp(ctx,ob.tile,x,y,w,h,hash(x,y))
     if(ob.tile==='grave'){
       // Low, flush burial slab and a votive candle, not a second obstacle.
       r('#292a35',x+2,y+h,12,6);r('#393f49',x+3,y+h,10,4);r('#4c5261',x+3,y+h,10,1)
-      if(hash(x,y)%3===0)candle(r,x+13,y+h+4)
+      if(hash(x,y)%3===0){candle(r,x+13,y+h+4);sceneryLight(ctx,x+13,y+h-1)}
     }
   }
   // Stone fragments and votive lights frame the central altar.
   for(const altar of map.pointsOfInterest.filter(p=>p.kind==='altar')){
     const ax=altar.x/2,ay=altar.y/2
     for(let i=0;i<4;i++){const d=22+i*2;r('#393f55',ax-d,ay-12+i*7,d*2,2)}
-    for(const sign of [-1,1]){candle(r,ax+sign*20,ay-8);candle(r,ax+sign*22,ay+13)}
+    for(const sign of [-1,1]){candle(r,ax+sign*20,ay-8);candle(r,ax+sign*22,ay+13);sceneryLight(ctx,ax+sign*20,ay-13);sceneryLight(ctx,ax+sign*22,ay+8)}
   }
 }
 

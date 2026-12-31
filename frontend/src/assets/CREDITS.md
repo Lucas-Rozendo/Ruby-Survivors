@@ -39,3 +39,17 @@ Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `
 ## Marco 16.2
 
 - Arqueiro original: 12 quadros de 96 × 96 px na linha 10 (índice base zero) de `crypt-actors.png`, gerados por `frontend/art/draw-sprites.cjs`. Capuz verde, gola assimétrica, couro e aljava em diagonal distinguem o personagem dos demais. Repouso, passada, preparação, soltura, recuperação e queda foram desenhados separadamente. A arte não contém recortes da referência; o arco permanece separado do corpo.
+
+
+## Marco 19.2
+
+- `hero-actors.png`: atlas original de 288 poses pixel art para Mago, Cavaleiro, Arqueiro e Necromante; fonte em `frontend/art/heroes/draw-heroes.cjs`. As folhas enviadas orientaram a mecânica visual das poses, sem recorte, traçado ou cópia de sprites de terceiros.
+- Golem de obsidiana: refinamento original do pintor existente `src/game/obsidianGolemArt.ts`, com paleta e punhos revisados e atlas de referência regenerado.
+
+## Marco 19.3
+
+- Cenários das seis arenas: pixel art procedural original feita para Ruby Survivors em src/game/sceneryArt.ts, mapArt.ts, cemeteryArt.ts, forestArt.ts, mineArt.ts e catacombArt.ts. Inclui pavimentação, ruínas, vegetação, luzes animadas, estratos, transições, decoração e sombras. Folhas de referência em art/cemetery, art/forest, art/mines e art/catacombs; geradas a partir dos pintores do projeto. As imagens conceituais serviram apenas à direção artística. Nenhum recorte, download, tileset, imagem ou licença de terceiros foi incorporado. O projeto pode usar, adaptar e distribuir comercialmente estes recursos próprios.
+
+## Marco 19.4
+
+- Iluminação, sombras, névoa, partículas e flashes originais, produzidos proceduralmente no Canvas em src/game/graphicsArt.ts. Referências visuais orientaram a hierarquia e os valores de luz; nenhum sprite ou efeito externo foi incorporado. Recursos próprios para uso comercial e adaptação pelo projeto.

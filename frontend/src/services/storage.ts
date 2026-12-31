@@ -1,3 +1,5 @@
+import { defaultGraphics, isGraphicsLevel } from '../game/graphicsArt'
+import type { GraphicsLevel } from '../game/graphicsArt'
 import { isCompetitiveClassId } from '../game/classes'
 import { classicGameMap, compatible, competitive } from '../game/session'
 import type { CompetitiveSession } from '../game/session'
@@ -44,4 +46,14 @@ export function readAudioSettings(): AudioSettings {
 
 export function saveAudioSettings(settings: AudioSettings) {
   return updatePlayerSave(data => { data.settings.audio = settings })
+}
+
+// A device-specific preference, separate from progression and replay receipts.
+const graphicsKey = 'ruby-survivors.graphics'
+export function readGraphicsSettings(): GraphicsLevel {
+  try { const value=localStorage.getItem(graphicsKey);return isGraphicsLevel(value)?value:defaultGraphics } catch { return defaultGraphics }
+}
+export function saveGraphicsSettings(level:GraphicsLevel) {
+  if(!isGraphicsLevel(level))return
+  try { localStorage.setItem(graphicsKey,level) } catch { /* Keep the current session preference. */ }
 }

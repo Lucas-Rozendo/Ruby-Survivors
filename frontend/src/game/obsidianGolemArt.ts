@@ -5,7 +5,7 @@ import { coreOpen, waveRadius, encounterRules } from './golemEncounter'
 const cell=96,columns=6,count=22
 type Paint=(c:string,x:number,y:number,w:number,h:number)=>void
 const p=(ctx:CanvasRenderingContext2D):Paint=>(c,x,y,w,h)=>{if(w>0&&h>0){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}}
-const outline='#12121c',deep='#252631',mid='#40404c',stone='#5d5e69',light='#858590',ruby='#b62e49',bright='#f45a69',hot='#ffe2bb'
+const outline='#0e0d19',deep='#25283c',mid='#393f55',stone='#555e73',light='#68798f',ruby='#97203f',bright='#e83a53',hot='#ff9980'
 function poly(r:Paint,c:string,pts:number[][]){
   for(let y=Math.floor(Math.min(...pts.map(q=>q[1])));y<Math.ceil(Math.max(...pts.map(q=>q[1])));y++){
     const hits:number[]=[];for(let i=0;i<pts.length;i++){const [ax,ay]=pts[i],[bx,by]=pts[(i+1)%pts.length];if((ay<=y+.5&&by>y+.5)||(by<=y+.5&&ay>y+.5))hits.push(ax+(bx-ax)*(y+.5-ay)/(by-ay))}
@@ -31,9 +31,9 @@ function shard(r:Paint,x:number,y:number,w:number,h:number,lean:number){
 }
 function fissure(r:Paint,x:number,y:number){r('#742a3d',x,y,3,2);r(ruby,x+2,y+1,5,2);r(bright,x+6,y+2,2,2);r(ruby,x+7,y+3,4,2)}
 function arm(r:Paint,x:number,y:number,side:number,raised:number,variant:number){
-  const elbowX=x+side*4,elbowY=y+13-raised,fistX=x+side*5,fistY=y+26-raised*1.7
-  rock(r,elbowX-10,elbowY-4,20,21,variant);fissure(r,elbowX-6,elbowY+7)
-  rock(r,fistX-13,fistY-5,26,23,variant+1);rock(r,fistX-12,fistY+9,12,10,1);rock(r,fistX,fistY+9,12,10,0)
+  const elbowX=x+side*4,elbowY=y+13-raised,fistX=x+side*5,fistY=Math.min(63,y+34-raised*1.7)
+  rock(r,elbowX-9,elbowY-4,18,24,variant);fissure(r,elbowX-5,elbowY+7)
+  rock(r,fistX-14,fistY-7,28,24,variant+1);rock(r,fistX-13,fistY+7,13,12,1);rock(r,fistX,fistY+7,13,12,0)
   shard(r,fistX+side*8,fistY+2,4,15,side*3);shard(r,fistX+side*4,fistY-2,4,10,0)
 }
 function nucleus(r:Paint,x:number,y:number,open:boolean,flash:boolean){
@@ -60,14 +60,14 @@ export function paintObsidianFrame(ctx:CanvasRenderingContext2D,frame:number){
   rock(r,20+walk,73,26,12,0);rock(r,50-walk,73,27,12,1)
   r('#6b2a3d',33+walk,75,8,2);r(ruby,60-walk,74,8,2)
   // Unequal crystal crowns on dorsal rocks, short recessed head and split granite plates.
-  rock(r,21,top+6,54,42,0);shard(r,34,top+9,7,19,-5);shard(r,44,top+11,8,22,2);shard(r,58,top+8,5,15,3)
+  rock(r,24,top+6,48,42,0);shard(r,34,top+9,7,19,-5);shard(r,44,top+11,8,22,2);shard(r,58,top+8,5,15,3)
   rock(r,13,top+5,28,27,1);rock(r,56,top+2,27,31,0)
   shard(r,20,top+11,5,16,-4);shard(r,69,top+8,6,19,4);shard(r,77,top+13,4,12,3)
   rock(r,31,top+3,32,22,0);r(outline,37,top+15,20,5);r(bright,39,top+16,6,2);r(bright,51,top+16,4,2)
   rock(r,29-(open?4:0),top+25,20,30,0);rock(r,49+(open?4:0),top+25,20,30,1)
   fissure(r,26,top+34);fissure(r,54,top+39);nucleus(r,48,top+37,open,frame===16)
   rock(r,37,top+47,22,12,1);shard(r,47,top+57,4,9,0)
-  arm(r,19,top+9+(slam?3:0),-1,leftRaise,0);arm(r,76,top+10+(slam?3:0),1,rightRaise,1)
+  arm(r,20,top+9+(slam?3:0),-1,leftRaise+walk*.45,0);arm(r,75,top+10+(slam?3:0),1,rightRaise-walk*.45,1)
   if(throwing&&frame!==14){rock(r,67,Math.max(2,top+13-rightRaise*1.4),23,18,0);shard(r,79,Math.max(11,top+19-rightRaise*1.4),4,10,2)}
   if(hurt){r(hot,40,top+16,6,2);r(bright,24,top+25,4,2);r(hot,46,top+32,4,4);r(bright,67,top+27,3,3)}
 }

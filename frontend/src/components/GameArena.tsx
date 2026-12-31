@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { loadRareCrystalArt } from '../game/dropArt'
 import { loadActors } from '../game/actorArt'
+import { loadHeroes } from '../game/heroArt'
 import { startArena } from '../game/arenaEngine'
+import { graphicsLevels, graphicsNames, isGraphicsLevel } from '../game/graphicsArt'
+import { readGraphicsSettings, saveGraphicsSettings } from '../services/storage'
 import { bindControls } from '../game/controls'
 import type { GameAudio } from '../game/audio'
 import { isUpgrade, reserves, upgradeLimit, upgrades } from '../game/progression'
@@ -59,6 +62,8 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
   const [paused, setPaused] = useState(false)
   const [shake, setShake] = useState(false)
   const shakeRef = useRef(false)
+  const [quality,setQuality]=useState(readGraphicsSettings)
+  const qualityRef=useRef(quality)
   const pauseRef = useRef(manualPause)
   const choosing = offers.length > 0
   const evolving = offers.some(({ id }) => isWeapon(id) || isWeaponPath(id))
@@ -79,7 +84,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
     const activeButtons = game.activeLoadout && activeOneRef.current && activeTwoRef.current ? [activeOneRef.current,activeTwoRef.current] as const : undefined
     const controls = bindControls({ canvas, pad, thumb, aimPad, aimThumb, attackButton, specialButton, dodgeButton, activeButtons }, enabled)
     canvas.focus({ preventScroll: true })
-    Promise.all([loadActors(), loadRareCrystalArt()]).then(([actors, dropSheet]) => {
+    Promise.all([loadActors(), loadRareCrystalArt(), loadHeroes()]).then(([actors, dropSheet, heroes]) => {
       if (!active) return
       arenaRef.current = startArena(canvas, actors, dropSheet, controls.readMovement, controls.readAttack, status => {
         if (status.offers.length) controls.clear()
@@ -87,7 +92,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
       }, game.seed, game.classId, game.replay, audio, value => {
         if (value) controls.clear()
         setPaused(value)
-      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout,game.talents,game.weaponPlan)
+      }, () => shakeRef.current, game.equipment, adventureLoot, adventureLoot, game.mapId, game.activeLoadout,game.talents,game.weaponPlan,heroes,()=>qualityRef.current)
       arenaRef.current.setManualPause(pauseRef.current)
     }).catch(() => {
       if (active) setFailed(true)
@@ -183,6 +188,10 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
           shakeRef.current = !shakeRef.current
           setShake(shakeRef.current)
         }}>Tremor de câmera</button>}
+        {!failed && <label className="graphics-setting">Efeitos <select aria-label="Intensidade dos efeitos gráficos" value={quality} onChange={event=>{
+          const next=event.target.value
+          if(isGraphicsLevel(next)){qualityRef.current=next;setQuality(next);saveGraphicsSettings(next)}
+        }}>{graphicsLevels.map(level=><option key={level} value={level}>{graphicsNames[level]}</option>)}</select></label>}
       </p>
       <dialog ref={dialogRef} className={evolving || specializing ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>

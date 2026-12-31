@@ -166,12 +166,45 @@ try {
     run.dispose()
   }
 
+  // New hero death poses hold adventure presentation only; result and replay
+  // remain frozen on exactly the lethal tick.
+  const deathReplay = { commands: [], choices: [], ticks: 0 }
+  let deathStatus, finished = 0
+  const deathSounds = []
+  const deathRun = startArena(canvas, {}, {}, () => ({ x: 0, y: 0 }),
+    () => ({ aim: 0, firing: false, special: false }), next => {
+      deathStatus = next
+      if (next.ended) finished++
+    }, 42, 'mage', deathReplay, { ...audio, play: cue => deathSounds.push(cue) }, noop,
+    () => false, undefined, true, true, 'classic', undefined, undefined, undefined, {})
+  try {
+    let clock=0
+    for(let i=0;i<5000&&!deathSounds.includes('death');i++){
+      assert(frame)
+      frame(clock);clock+=100
+    }
+    assert(deathSounds.includes('death'),'Expected a lethal tick')
+    const lethalTick = deathReplay.ticks, count = deathReplay.commands.length
+    assert.equal(finished,0)
+    frame(clock)
+    assert.equal(deathReplay.ticks,lethalTick)
+    assert.equal(finished,0)
+    frame(clock+600)
+    assert.equal(finished,1)
+    assert.equal(deathStatus.health,0)
+    assert.equal(deathReplay.ticks,lethalTick)
+    assert.equal(deathReplay.commands.length,count)
+    assert.equal(frame,undefined)
+  } finally { deathRun.dispose() }
+  console.log('OK: hero death sequence freezes adventure at the lethal tick and delivers result once.')
+
   const { createArenaRenderer } = await load('arenaRenderer')
-  const renderer = createArenaRenderer(canvas, {}, {})
+  const renderer = createArenaRenderer(canvas, {}, {}, 'classic', {})
   renderer.resize()
+  const { graphicsLevels } = await load('graphicsArt')
   checkTicks(await load('match'), (m, previous, aim) => {
     renderer.render(m, { previous, aim, walking: true, facing: 1, animationTime: m.survival.elapsed,
-      specialAngle: 0 }, 0.5, true)
+      specialAngle: 0 }, 0.5, true, graphicsLevels[Math.floor(m.tick/60)%graphicsLevels.length])
   })
   const { createMatch, advance, choose } = await load('match')
   const flowing = createMatch(185,'knight',undefined,true,true,'classic',false,false,false,true)

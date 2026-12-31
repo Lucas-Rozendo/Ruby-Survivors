@@ -4,3 +4,5 @@
 Arte em produção: `src/game/mineArt.ts`, pintores determinísticos de terreno e elementos, em meia resolução (1 pixel de arte = 2 unidades do mundo). As fendas e pontes seguem a grade de colisão; cristais, núcleos e forja refletem o estado da simulação.
 
 Regenerar folha e prévias: `node test/mines-art.mjs --export` (em `frontend`).
+
+Marco 19.3: paredões com recortes estreitos no contorno e minérios menos saturados; estratos contínuos no lado não transitável da fenda e sombras curtas nas pontes. Folha atualizada pelo teste de cenários. Avisos e cristais interativos preservam cores de combate.

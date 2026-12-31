@@ -9,3 +9,5 @@ O retângulo de vegetação densa corresponde à colisão; os círculos de perig
 e totens são desenhados no renderer conforme a simulação, não gravados no terreno.
 
 Regenerar a folha e as prévias: `node test/forest-art.mjs --export` (em `frontend`).
+
+Marco 19.3: a vegetação ganhou recortes estreitos de pixel na borda do bloqueio, copas/raízes com sombra e contacto orgânicos, transição gradual dos trilhos e fetos ao pé das raízes. A colisão continua retangular, não se infere da transparência nos cantos. Folha atualizada pelo teste de cenários.

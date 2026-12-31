@@ -8,13 +8,19 @@ try {
   const { saveKey, legacyAudioKey, invalidSaveKey, readPlayerSave, updatePlayerSave, recordMatch, newPlayerSave, setEquipment, characterProgress, adventureReceiptProgress, updateTalents, equipTalentKit, setWeaponPlan } =
     await vite.ssrLoadModule('/src/services/playerSave.ts')
   const { starterIds, emptyEquipment } = await vite.ssrLoadModule('/src/game/equipment.ts')
-  const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
+  const { readAudioSettings, readPendingResult, savePendingResult, saveAudioSettings, readGraphicsSettings, saveGraphicsSettings } = await vite.ssrLoadModule('/src/services/storage.ts')
   const { beginSession, finishSession } = await vite.ssrLoadModule('/src/services/matchFlow.ts')
   const { openMatch, finalize } = await vite.ssrLoadModule('/src/services/matches.ts')
   const { loadRanking } = await vite.ssrLoadModule('/src/services/ranking.ts')
   const { competitive } = await vite.ssrLoadModule('/src/game/session.ts')
   const mem = new Map(), storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }
   globalThis.localStorage = storage
+  assert.equal(readGraphicsSettings(),'medium')
+  saveGraphicsSettings('high');assert.equal(readGraphicsSettings(),'high')
+  saveGraphicsSettings('invalid');assert.equal(readGraphicsSettings(),'high')
+  mem.set('ruby-survivors.graphics','bad');assert.equal(readGraphicsSettings(),'medium')
+  assert(!mem.has(saveKey),'Device graphics preference must not write progression')
+  mem.delete('ruby-survivors.graphics')
   assert.deepEqual(readPlayerSave().data, newPlayerSave())
   mem.set(legacyAudioKey, JSON.stringify({ volume: 25, muted: true }))
   assert.deepEqual(readAudioSettings(), { volume: 25, muted: true })

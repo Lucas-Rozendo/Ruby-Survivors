@@ -1,3 +1,4 @@
+import { paving, propShadow, sceneryLight } from './sceneryArt'
 import type { MapDefinition } from './maps'
 import { ritualBeam, ritualPhase, ritualPoint, ritualRules, rituals } from './catacombExploration'
 
@@ -50,32 +51,33 @@ export function paintCatacombs(ctx:CanvasRenderingContext2D,map:MapDefinition){
   const r=painter(ctx),size=map.tileSize/2
   for(let y=0;y<map.rows;y++)for(let x=0;x<map.columns;x++){
     const px=x*size,py=y*size,n=hash(x,y),central=x>=22&&x<42
-    const colors=central?['#383039','#3b323b','#40353d','#36303a']:['#303039','#36323d','#3a3540','#33303a']
-    r('#24232d',px,py,size,size);r(colors[n%4],px+1,py+1,size-2,size-2)
-    r('#4e414b',px+2,py+1,size-3,1);r('#292631',px+1,py+size-2,size-2,1)
+    const colors=central?['#38333f','#393440','#3c3742','#35323e']:['#30323e','#343440','#373743','#33333f']
+    paving(r,px,py,size,size,colors,'#2a2935','#444150')
     for(let k=0;k<4;k++){const q=hash(n,k);r(k%2?'#51434c':'#292831',px+2+q%11,py+2+(q>>>8)%11,1+q%2,1)}
     if(n%9===0){r('#25232c',px+4,py+7,6,1);r('#25232c',px+9,py+7,1,5)}
   }
   // Worn processional runner, with repeating woven borders and geometric heraldry.
   const cx=map.start.x/2
-  r('#2c222d',cx-32,80,64,460);r('#4e2939',cx-28,83,56,454)
-  for(const dx of [-27,25]){r('#926a55',cx+dx,83,2,454);r('#633945',cx+dx+(dx<0?3:-3),83,1,454)}
-  for(let y=100;y<530;y+=40){diamond(r,cx,y,17,13,'#633344');diamond(r,cx,y,11,8,'#845a50');diamond(r,cx,y,7,5,'#4e2939')}
-  for(let y=85;y<537;y+=7){const n=hash(y,11);r('#392431',cx-22+n%40,y,2+n%4,1)}
+  r('#2c2732',cx-32,80,64,460);r('#382e3c',cx-28,83,56,454)
+  for(let y=83;y<537;y+=3){const d=hash(y,9)%5;r('#302d38',cx-31,y,d+1,2);r('#302d38',cx+30-d,y,d+1,2)}
+  for(const dx of [-27,25]){r('#63534d',cx+dx,83,2,454);r('#4a4050',cx+dx+(dx<0?3:-3),83,1,454)}
+  for(let y=100;y<530;y+=40){diamond(r,cx,y,17,13,'#4a394a');diamond(r,cx,y,11,8,'#63514e');diamond(r,cx,y,7,5,'#382e3c')}
+  for(let y=85;y<537;y+=7){const n=hash(y,11);r('#302b39',cx-22+n%40,y,2+n%4,1)}
   // Ritual chambers: inlaid ochre square and four clearly open corners.
   rituals.forEach(z=>{
     const p=ritualPoint(map,z.id),x=p.x/2,y=p.y/2,a=ritualRules.reach/2
     r('#2a2430',x-a-4,y-a-4,(a+4)*2,(a+4)*2)
     for(let dy=-a;dy<a;dy+=12)for(let dx=-a;dx<a;dx+=12){const n=hash(dx,dy);r((dx+dy)%24===0?'#41323e':'#392f3b',x+dx+1,y+dy+1,11,11);if(n%5===0)r('#68515a',x+dx+2,y+dy+2,4,1)}
-    for(const d of [-1,1]){r('#8b6458',x-a,y+d*a,2*a,1);r('#8b6458',x+d*a,y-a,1,2*a);for(const e of [-1,1]){diamond(r,x+d*(a-11),y+e*(a-11),7,5,'#79564f');candle(r,x+d*(a+9),y+e*(a+8))}}
+    for(const d of [-1,1]){r('#8b6458',x-a,y+d*a,2*a,1);r('#8b6458',x+d*a,y-a,1,2*a);for(const e of [-1,1]){diamond(r,x+d*(a-11),y+e*(a-11),7,5,'#79564f');candle(r,x+d*(a+9),y+e*(a+8));sceneryLight(ctx,x+d*(a+9),y+e*(a+8)-7)}}
     oval(r,'#62424e',x,y,31,22);oval(r,'#322a37',x,y,28,19);diamond(r,x,y,19,15,'#78554e');diamond(r,x,y,15,11,'#392d3a')
   })
+  for(const ob of map.obstacles)propShadow(r,ob.x/2,ob.y/2,ob.width/2,ob.height/2)
   for(const ob of map.obstacles)paintCatacombProp(ctx,ob.tile,ob.x/2,ob.y/2,ob.width/2,ob.height/2,hash(ob.x,ob.y))
   for(const ob of map.obstacles){
-    if(ob.tile==='column'){candle(r,ob.x/2+ob.width/4-12,ob.y/2+ob.height/2+6);candle(r,ob.x/2+ob.width/4+12,ob.y/2+ob.height/2+6)}
+    if(ob.tile==='column'){for(const d of [-12,12]){const x=ob.x/2+ob.width/4+d,y=ob.y/2+ob.height/2+6;candle(r,x,y);sceneryLight(ctx,x,y-7)}}
     if(ob.tile==='sarcophagus'){
       const x=ob.x/2+ob.width/4,y=ob.y/2+ob.height/2+7,n=hash(ob.x,ob.y)
-      bones(r,x-9,y,n);if(n%3!==0)bones(r,x+8,y+4,n+1);candle(r,x+13,ob.y/2+5)
+      bones(r,x-9,y,n);if(n%3!==0)bones(r,x+8,y+4,n+1);candle(r,x+13,ob.y/2+5);sceneryLight(ctx,x+13,ob.y/2-2)
     }
     if(ob.id.startsWith('partition-')&&ob.height>=128){
       const x=ob.x/2+8,y=ob.y/2+ob.height/4
@@ -83,7 +85,7 @@ export function paintCatacombs(ctx:CanvasRenderingContext2D,map:MapDefinition){
       diamond(r,x,y+1,3,5,'#bd8e6a');r('#6e2b42',x-3,y+8,6,2);r('#392632',x-1,y+10,2,2)
     }
   }
-  for(const [x,y] of [[cx-42,117],[cx+42,117],[cx-42,136],[cx+42,136],[cx-40,480],[cx+40,480]])candle(r,x,y)
+  for(const [x,y] of [[cx-42,117],[cx+42,117],[cx-42,136],[cx+42,136],[cx-40,480],[cx+40,480]]){candle(r,x,y);sceneryLight(ctx,x,y-7)}
 }
 
 type VisualCatacomb={readonly seals:readonly boolean[];readonly blessed:boolean;readonly nearby:number;readonly hitCycle:readonly number[]}

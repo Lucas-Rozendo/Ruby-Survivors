@@ -113,3 +113,33 @@ Usar [crypt-actors.png](frontend/src/assets/crypt-actors.png) como referência. 
 Repouso em 0, deslocamento em 1–4, ações conforme a classe em 5–7, recuperação do Golem em 8 e morte em 9–11. No Golem, reservar 5–6 → 7 → 8 para o abalo, 12–13 → 14 → 8 para a erupção no peito e 15–16 → 17 → 8 para o arremesso.
 
 Revisar em 1× e 3× por vizinho mais próximo e depois na escala fracionária real do Canvas. Antes de integrar arte nova, conferir transparência sem franjas, estabilidade dos pés, ausência de vazamento entre células e leitura com 96 inimigos, em celular, em cinza e com brilho reduzido. Esses testes de integração ficam para os sprites de produção.
+
+
+## Marco 19.2 — heróis direcionais e Golem
+
+O atlas de heróis da arena passa a ter 24 colunas × 12 linhas, com 288 poses desenhadas em células RGBA de 96 × 96 e apoio em (48,83). Frente, costas e perfil são desenhados separadamente; o perfil é espelhado para oeste. Manter a caixa de 55 unidades, armas independentes, material por rampa, marcha a 10 FPS, poses de preparação/impacto/recuperação inclusive em movimento, esquiva, dano e morte. Diagonais usam a vista cardinal mais próxima; ataques instantâneos não recebem atraso artificial. O atlas histórico permanece para as demais categorias. [Contrato e regeneração](frontend/art/heroes/README.md).
+
+O Golem de obsidiana preserva os 22 quadros e a escala de 108 unidades. Punhos mais largos e baixos, antebraços alongados, núcleo e coroa rubra, nova rampa de ardósia e recorte lateral mais distinto. Outros inimigos e chefes permanecem inalterados.
+
+## Marco 19.3 - Cenários
+
+A camada de terreno continua em meia resolução (1 pixel = 2 unidades de mundo), com raster integral e ampliação sem suavização. O novo pintor de cenários compartilha lajes de 16 × 8 px com juntas contínuas, rampa ardósia/violeta, sombras curtas e de contato para baixo/direita, e pontos de luz âmbar. As variantes são determinísticas e independentes da simulação. O cenário estático é armazenado em cache; as chamas de 2 px de largura oscilam a 7 Hz, com recorte pelo campo de visão, antes de eventos, atores e efeitos. Sem luz de tela cheia, sem brilho rubro decorativo na área central e sem oclusão dos combatentes.
+
+- Cripta Rubra: corte gótico no perímetro, piso de ardósia gasto, selo de rubi partido gravado e pequenos nichos votivos rasos. A capa histórica do menu permanece separada.
+- Claustro: materiais de cinza, pedra e musgo ligados por bordas desgastadas; frentes de ruínas e pilares com sombra.
+- Cemitério: lajes escalonadas contínuas nas curvas e cruzamentos, bordas de terra/relva deterioradas em quatro lados, criptas, teixos e túmulos ancorados ao solo.
+- Floresta: margens graduais dos trilhos, copas e raízes com contornos escalonados, fetos, fungos e sombras orgânicas.
+- Minas: estratos do abismo no lado não transitável, cascalho nas margens, apoios de ponte e minérios dessaturados.
+- Catacumbas: ardósia, bronze envelhecido e passadeira violeta acastanhada, subordinada aos avisos rubros do ritual.
+
+Nenhuma mudança na grade de colisão, pontos de interesse, câmera ou lógica de perigo. Contornos irregulares se restringem ao retângulo de colisão original, com pequenos recortes de canto; sombras e objetos rasos não representam novos bloqueios. Fontes próprias: sceneryArt.ts, mapArt.ts, cemeteryArt.ts, forestArt.ts, mineArt.ts e catacombArt.ts; créditos em frontend/src/assets/CREDITS.md. Conferência e folhas: node test/scenery-art.mjs --export (em frontend).
+
+## Marco 19.4 - Efeitos gráficos
+
+Canvas 2D continua sendo o renderer de produção. As fontes de cenário e as magias confirmadas projetam luz localizada no piso; sombras de contato e projeção curta precedem os avisos regionais e inimigos. O atlas procedural de 768 × 64 guarda luzes cromáticas, sombra e quatro névoas regionais: uma única textura RGBA (192 KiB de pixels, sem buffers de tela cheia). Luzes são amostradas com vizinho mais próximo e recortadas pelo campo de visão. Misturas locais de opacidade não escurecem nem tingem globalmente personagens ou HUD. A névoa deriva da posição no mundo e do tempo já simulado.
+
+Paleta e formas: fogo com brasas ascendentes âmbar/laranja; gelo com estilhaços ciano; físico com lascas de aço; arcano violeta; necromancia verde fria; rubi rosa/vermelho. Posição, fase e dispersão de partículas derivam apenas dos efeitos confirmados; nenhuma entidade nova ou RNG de simulação. Flashes de contato de poucos pixels duram até 110 ms. Nada imita um novo aviso de perigo. Em multidões, reduzir preenchimento aliado, ecos de esquiva, anéis de impactos menores e números não prioritários sem suprimir o núcleo dos ataques, projéteis hostis, avisos dos chefes, círculos regionais ou indicadores de estado.
+
+Intensidade em jogo: Baixo (sem luz, névoa, partículas e flashes suplementares), Médio (padrão) e Alto. A partir de 96 inimigos, Médio limita a 4 luzes de cenário + 6 de magia, 48 partículas, 2 névoas e 4 flashes; Alto a 6 + 8 luzes, 72 partículas, 2 névoas e 6 flashes. Contatos de sombra e chama base continuam legíveis. Preferência por dispositivo salva localmente, sem reiniciar a partida ou alterar o save v7/replay. Tremor permanece controle independente. Fonte original em frontend/src/game/graphicsArt.ts.
+
+Os efeitos de área aliados são desenhados no chão, antes dos avisos e atores; cortes, estocadas, runas direcionais e salvas preservam seu desenho em primeiro plano. Com 96 inimigos ou 36 efeitos simultâneos, áreas menores conservam centro, alcance e forma elemental em contornos simples, sem preenchimentos múltiplos. O contorno de avisos hostis circulares existentes pode ser reforçado sobre a horda, sem repetir o preenchimento. Números críticos têm prioridade; números ordinários junto ao herói são reduzidos quando a horda está densa.

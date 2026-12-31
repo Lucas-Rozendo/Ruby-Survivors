@@ -11,3 +11,5 @@ reutilização fora do renderer. Sem imagens de terceiros.
   retângulos sólidos diferentes. A colisão fica em `maps.ts`, não no PNG.
 
 Regenerar a partir de `frontend`: `node test/cemetery-art.mjs --export`.
+
+Marco 19.3: laje contínua em coordenadas de mundo, borda aplicada no renderer pelos quatro lados conforme a vizinhança e sombra dos volumes antes dos props. A linha de borda do atlas representa uma amostra à esquerda; o pintor em produção calcula as demais orientações. Folha de chão atualizada pelo teste de cenários.

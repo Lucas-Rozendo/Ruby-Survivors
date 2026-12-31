@@ -19,7 +19,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, re
   ctx.restore()
 }
 
-export function drawReaction(ctx: CanvasRenderingContext2D, kind: Element, x: number, y: number, radius: number, t: number) {
+export function drawReaction(ctx: CanvasRenderingContext2D, kind: Element, x: number, y: number, radius: number, t: number, fillScale = 1) {
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   const r = radius * (1 - (1 - t) ** 4)
@@ -30,7 +30,7 @@ export function drawReaction(ctx: CanvasRenderingContext2D, kind: Element, x: nu
     ctx.lineWidth = fire ? 3 : 2
     ctx.beginPath()
     ctx.arc(0, 0, r, 0, Math.PI * 2)
-    if (fire) { ctx.fillStyle = '#ec45182f'; ctx.fill() }
+    if (fire) { const alpha=ctx.globalAlpha;ctx.globalAlpha=alpha*fillScale;ctx.fillStyle = '#ec45182f'; ctx.fill();ctx.globalAlpha=alpha }
     ctx.stroke()
     ctx.strokeStyle = '#fff2cf'
     ctx.lineWidth = 1

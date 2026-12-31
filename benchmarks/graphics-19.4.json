@@ -1,0 +1,384 @@
+{
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "viewport": [
+    738,
+    303
+  ],
+  "frames": 72,
+  "warm": 18,
+  "atlasBytes": 196608,
+  "results": {
+    "100/before": [
+      {
+        "fps": 59.99500041663195,
+        "frameP95Ms": 16.800000000000182,
+        "drawP50Ms": 2.199999999953434,
+        "drawP95Ms": 3,
+        "heapStartMiB": 2.560873031616211,
+        "heapPeakMiB": 3.4399309158325195,
+        "heapRetainedMiB": 2.6424694061279297,
+        "stats": null
+      },
+      {
+        "fps": 60,
+        "frameP95Ms": 17.100000000000364,
+        "drawP50Ms": 1.3999999999068677,
+        "drawP95Ms": 2.300000000046566,
+        "heapStartMiB": 2.8610973358154297,
+        "heapPeakMiB": 3.849209785461426,
+        "heapRetainedMiB": 2.742208480834961,
+        "stats": null
+      }
+    ],
+    "100/low": [
+      {
+        "fps": 59.975010412328196,
+        "frameP95Ms": 17.099999999999454,
+        "drawP50Ms": 1.3000000000465661,
+        "drawP95Ms": 1.9000000001396984,
+        "heapStartMiB": 2.6313228607177734,
+        "heapPeakMiB": 3.535080909729004,
+        "heapRetainedMiB": 2.676969528198242,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 60,
+        "frameP95Ms": 17.100000000000364,
+        "drawP50Ms": 1.0999999998603016,
+        "drawP95Ms": 1.6000000000931323,
+        "heapStartMiB": 2.738130569458008,
+        "heapPeakMiB": 3.7217302322387695,
+        "heapRetainedMiB": 2.7643260955810547,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      }
+    ],
+    "100/medium": [
+      {
+        "fps": 60.01000166694448,
+        "frameP95Ms": 17,
+        "drawP50Ms": 1.3999999999068677,
+        "drawP95Ms": 1.8999999999068677,
+        "heapStartMiB": 2.541269302368164,
+        "heapPeakMiB": 3.4412012100219727,
+        "heapRetainedMiB": 2.717855453491211,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 59.99500041663193,
+        "frameP95Ms": 17,
+        "drawP50Ms": 1.2999999998137355,
+        "drawP95Ms": 1.8000000000465661,
+        "heapStartMiB": 2.708017349243164,
+        "heapPeakMiB": 3.7019357681274414,
+        "heapRetainedMiB": 2.758150100708008,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ],
+    "100/high": [
+      {
+        "fps": 59.9900016663889,
+        "frameP95Ms": 17.099999999999454,
+        "drawP50Ms": 1.3000000000465661,
+        "drawP95Ms": 1.8000000000465661,
+        "heapStartMiB": 2.7053661346435547,
+        "heapPeakMiB": 3.5423898696899414,
+        "heapRetainedMiB": 2.7272815704345703,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 59.99500041663193,
+        "frameP95Ms": 17,
+        "drawP50Ms": 1.3000000000465661,
+        "drawP95Ms": 1.8000000000465661,
+        "heapStartMiB": 2.7073230743408203,
+        "heapPeakMiB": 3.528286933898926,
+        "heapRetainedMiB": 2.727903366088867,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ],
+    "300/before": [
+      {
+        "fps": 59.9900016663889,
+        "frameP95Ms": 17.299999999999272,
+        "drawP50Ms": 3.800000000046566,
+        "drawP95Ms": 7,
+        "heapStartMiB": 2.800130844116211,
+        "heapPeakMiB": 3.731919288635254,
+        "heapRetainedMiB": 2.819437026977539,
+        "stats": null
+      },
+      {
+        "fps": 58.34683954619125,
+        "frameP95Ms": 17.099999999998545,
+        "drawP50Ms": 2.800000000046566,
+        "drawP95Ms": 5.2000000001862645,
+        "heapStartMiB": 2.8108386993408203,
+        "heapPeakMiB": 3.674227714538574,
+        "heapRetainedMiB": 2.830526351928711,
+        "stats": null
+      }
+    ],
+    "300/low": [
+      {
+        "fps": 60.01000166694435,
+        "frameP95Ms": 16.900000000001455,
+        "drawP50Ms": 2.3999999999068677,
+        "drawP95Ms": 2.699999999953434,
+        "heapStartMiB": 2.824888229370117,
+        "heapPeakMiB": 3.608675956726074,
+        "heapRetainedMiB": 2.8524112701416016,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 60.02501042100875,
+        "frameP95Ms": 17.200000000000728,
+        "drawP50Ms": 1.8000000000465661,
+        "drawP95Ms": 2.4000000001396984,
+        "heapStartMiB": 2.8355464935302734,
+        "heapPeakMiB": 3.642195701599121,
+        "heapRetainedMiB": 2.855295181274414,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      }
+    ],
+    "300/medium": [
+      {
+        "fps": 59.99500041663202,
+        "frameP95Ms": 16.900000000001455,
+        "drawP50Ms": 2.199999999953434,
+        "drawP95Ms": 3.300000000046566,
+        "heapStartMiB": 2.825502395629883,
+        "heapPeakMiB": 3.760420799255371,
+        "heapRetainedMiB": 2.851900100708008,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 59.990001666389084,
+        "frameP95Ms": 17.200000000000728,
+        "drawP50Ms": 2.0999999998603016,
+        "drawP95Ms": 3,
+        "heapStartMiB": 2.8353404998779297,
+        "heapPeakMiB": 3.7325620651245117,
+        "heapRetainedMiB": 2.8549976348876953,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ],
+    "300/high": [
+      {
+        "fps": 59.99500041663184,
+        "frameP95Ms": 17.100000000002183,
+        "drawP50Ms": 2.199999999953434,
+        "drawP95Ms": 3.199999999953434,
+        "heapStartMiB": 2.834909439086914,
+        "heapPeakMiB": 3.4047155380249023,
+        "heapRetainedMiB": 2.854593276977539,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 60.03001500750386,
+        "frameP95Ms": 17.099999999998545,
+        "drawP50Ms": 2.199999999953434,
+        "drawP95Ms": 3.0999999998603016,
+        "heapStartMiB": 2.8350696563720703,
+        "heapPeakMiB": 3.416428565979004,
+        "heapRetainedMiB": 2.854490280151367,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ],
+    "500/before": [
+      {
+        "fps": 60.03502042858338,
+        "frameP95Ms": 17,
+        "drawP50Ms": 2.699999999953434,
+        "drawP95Ms": 7.399999999906868,
+        "heapStartMiB": 2.8732128143310547,
+        "heapPeakMiB": 4.437182426452637,
+        "heapRetainedMiB": 2.892667770385742,
+        "stats": null
+      },
+      {
+        "fps": 59.980006664445476,
+        "frameP95Ms": 17,
+        "drawP50Ms": 2.5,
+        "drawP95Ms": 3.2000000001862645,
+        "heapStartMiB": 2.8768482208251953,
+        "heapPeakMiB": 4.428366661071777,
+        "heapRetainedMiB": 2.896665573120117,
+        "stats": null
+      }
+    ],
+    "500/low": [
+      {
+        "fps": 59.98000666444511,
+        "frameP95Ms": 17.299999999999272,
+        "drawP50Ms": 2.800000000046566,
+        "drawP95Ms": 4.699999999953434,
+        "heapStartMiB": 2.898653030395508,
+        "heapPeakMiB": 4.42044734954834,
+        "heapRetainedMiB": 2.918313980102539,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 59.980006664445476,
+        "frameP95Ms": 17.19999999999709,
+        "drawP50Ms": 2.5,
+        "drawP95Ms": 3.2000000001862645,
+        "heapStartMiB": 2.901609420776367,
+        "heapPeakMiB": 4.4096784591674805,
+        "heapRetainedMiB": 2.9212818145751953,
+        "stats": {
+          "staticLights": 0,
+          "spellLights": 0,
+          "particles": 0,
+          "fog": 0,
+          "flashes": 0
+        }
+      }
+    ],
+    "500/medium": [
+      {
+        "fps": 60.0200066688897,
+        "frameP95Ms": 17.599999999998545,
+        "drawP50Ms": 3,
+        "drawP95Ms": 4.5,
+        "heapStartMiB": 2.8989810943603516,
+        "heapPeakMiB": 4.531607627868652,
+        "heapRetainedMiB": 2.919553756713867,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 59.975010412328196,
+        "frameP95Ms": 17,
+        "drawP50Ms": 2.5,
+        "drawP95Ms": 3.8999999999068677,
+        "heapStartMiB": 2.901346206665039,
+        "heapPeakMiB": 4.535269737243652,
+        "heapRetainedMiB": 2.9211597442626953,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 6,
+          "particles": 48,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ],
+    "500/high": [
+      {
+        "fps": 59.990001666389084,
+        "frameP95Ms": 17.099999999998545,
+        "drawP50Ms": 2.6000000000931323,
+        "drawP95Ms": 3.7000000001862645,
+        "heapStartMiB": 2.9002513885498047,
+        "heapPeakMiB": 4.557478904724121,
+        "heapRetainedMiB": 2.9201183319091797,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      },
+      {
+        "fps": 60.00500041670132,
+        "frameP95Ms": 17.10000000000582,
+        "drawP50Ms": 2.599999999627471,
+        "drawP95Ms": 4,
+        "heapStartMiB": 2.9005184173583984,
+        "heapPeakMiB": 4.55777645111084,
+        "heapRetainedMiB": 2.9209041595458984,
+        "stats": {
+          "staticLights": 4,
+          "spellLights": 8,
+          "particles": 72,
+          "fog": 2,
+          "flashes": 0
+        }
+      }
+    ]
+  }
+}
