@@ -166,7 +166,7 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         </div>}
       </div>
       {game.activeLoadout && <div className="active-bar" aria-label="Barra de habilidades" hidden={choosing || failed}>
-        <button ref={attackRef} type="button" disabled={manualPause || paused} aria-label="Ataque principal"><UpgradeIcon id="power"/><strong>Atacar</strong><small>M1{primaryCooldown>0?` · ${primaryCooldown.toFixed(1)}s`:''}</small></button>
+        <button ref={attackRef} type="button" disabled={manualPause || paused} aria-label="Ataque principal"><WeaponIcon id={weapon.id}/><strong>Atacar</strong><small>M1{primaryCooldown>0?` · ${primaryCooldown.toFixed(1)}s`:''}</small></button>
         {game.activeLoadout.map((id,slot) => {
           const skill=activeSkills[id], cooldown=activeSlots?.[slot]?.cooldown ?? 0
           return <button ref={slot===0?activeOneRef:activeTwoRef} key={id} type="button" disabled={manualPause || paused}
@@ -178,29 +178,32 @@ export function GameArena({ game, player, onStatus, offers, level, weapon, upgra
         <button ref={specialRef} type="button" disabled={manualPause || paused} className={!specialReady||specialCooldown>0?'active-recharging':''}><UpgradeIcon id="energy"/><strong>Especial</strong><small>Espaço · {specialCooldown>0?`${specialCooldown.toFixed(1)}s`:specialReady?'Pronto':'Energia'}</small></button>
         <button ref={dodgeRef} type="button" disabled={manualPause || paused} className={dodgeCooldown>0?'active-recharging':''}><UpgradeIcon id="boots"/><strong>Esquiva</strong><small>Shift · {dodgeCooldown>0?`${dodgeCooldown.toFixed(1)}s`:'Pronta'}</small></button>
       </div>}
+      <div className="arena-footer">
+        <details className="combat-help">
+          <summary>Controles<span className="hud-long"> e combo</span></summary>
+          <div className="combat-help-panel">
+            <p id="arena-controls" className="arena-controls">WASD ou setas para mover. Clique para atacar. {game.activeLoadout && 'Q/E para habilidades. '}Shift para esquivar. Espaço para o especial. No toque, use os joysticks e botões.</p>
       {game.activeLoadout && !choosing && !failed && <p className="arena-controls"><span><strong>{comboNames[game.classId]}</strong>: {comboGuide(game.classId,game.activeLoadout,weapon.id)}. Acertos no mesmo alvo, até 2,5 s por etapa.</span></p>}
-      <p id="arena-controls" className="arena-controls" role={failed ? 'alert' : undefined}>
-        {failed ? 'Não foi possível carregar a arena.' : paused ? 'Partida pausada. Volte à janela para continuar.' : <>
-          <span className="keyboard-hint">WASD ou setas para mover. Clique para atacar. {game.activeLoadout && 'Q/E para habilidades. '}Shift para esquivar. Espaço para o especial.</span>
-          <span className="touch-hint">Esquerda: mover. Direita: mirar e atacar. Toque em Esquiva para escapar.</span>
-        </>}
-        {!failed && <button className="shake-toggle" type="button" aria-pressed={shake} onClick={() => {
+          </div>
+        </details>
+        {failed ? <p role="alert">Não foi possível carregar a arena.</p> : paused ? <p role="status">Partida pausada. Volte à janela para continuar.</p> : null}
+        {!failed && <button className="shake-toggle" type="button" aria-label="Tremor de câmera" aria-pressed={shake} onClick={() => {
           shakeRef.current = !shakeRef.current
           setShake(shakeRef.current)
-        }}>Tremor de câmera</button>}
+        }}>Tremor<span className="hud-long"> de câmera</span></button>}
         {!failed && <label className="graphics-setting">Efeitos <select aria-label="Intensidade dos efeitos gráficos" value={quality} onChange={event=>{
           const next=event.target.value
           if(isGraphicsLevel(next)){qualityRef.current=next;setQuality(next);saveGraphicsSettings(next)}
         }}>{graphicsLevels.map(level=><option key={level} value={level}>{graphicsNames[level]}</option>)}</select></label>}
-      </p>
+      </div>
       <dialog ref={dialogRef} className={evolving || specializing ? 'upgrade-modal weapon-modal' : 'upgrade-modal'} aria-labelledby="upgrade-title"
         aria-describedby="upgrade-help" onCancel={event => event.preventDefault()} onKeyDown={navigateUpgrades}>
         <span className="eyebrow">{game.weaponPlan!==undefined?`Melhoria ${level-1}/5`:`Nível ${level}`}</span>
-        <h2 id="upgrade-title">{game.weaponPlan!==undefined?'Ímpeto da expedição':specializing ? 'Especialização de classe' : evolving ? 'Evolução de arma' : 'LEVEL UP!'}</h2>
+        <h2 id="upgrade-title">{game.weaponPlan!==undefined?'Ímpeto da expedição':specializing ? 'Especialização de classe' : evolving ? 'Evolução de arma' : 'Escolha uma melhoria'}</h2>
         {specializing && <p>Escolha seu estilo de combate até o fim desta aventura.</p>}
         {evolving && <p>Equipada: <strong>{weapons[weapon.id].name}</strong>. A escolha vale até o fim da partida.</p>}
         <p id="upgrade-help">Use WASD ou setas e Enter, ou toque em um card.</p>
-        <p>Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
+        <p className="choice-timer" aria-live="off">Escolha automática em <strong>{choiceSeconds}s</strong>.</p>
         <div className="upgrade-grid">
           {offers.map(({ id, rank }) => {
             if (isSpecialization(id)) {

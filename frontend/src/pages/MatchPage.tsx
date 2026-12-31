@@ -80,20 +80,20 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
         {document.fullscreenEnabled && <button type="button" className="fullscreen-toggle"
           aria-label="Tela cheia" title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           aria-pressed={fullscreen} onClick={toggleFullscreen}><span aria-hidden="true">⛶</span></button>}
-        <button type="button" disabled={choosing} onClick={() => setPauseMenu('inventory')}>Pausar</button>
+        <button type="button" className="pause-trigger" disabled={choosing} onClick={() => setPauseMenu('inventory')}>Pausar</button>
         {fullscreenError && <span className="fullscreen-feedback" role="status">{fullscreenError}</span>}
       </div>
-      <div className="hud" aria-label="Indicadores da partida">
-        <div><label htmlFor="life">Vida <strong>{status.health}/{status.maxHealth}</strong></label>
+      <div className={game.activeLoadout ? "hud hud--active" : "hud"} aria-label="Indicadores da partida">
+        <div className="hud-resource hud-life"><label htmlFor="life"><span className="resource-label"><UpgradeIcon id="vitality" />Vida</span> <strong>{status.health}/{status.maxHealth}</strong></label>
           <meter id="life" min={0} max={status.maxHealth} value={status.health} /></div>
-        <dl className="match-time"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
-        <div><label htmlFor="xp">{status.hybrid?'Ímpeto':'XP'} <strong>{status.hybrid?.offers===5?'Máximo':`${status.xp}/${status.xpNeeded}`}</strong></label>
+        <dl className="match-time hud-clock"><dt>Tempo</dt><dd>{formatTime(status.seconds)}</dd></dl>
+        <div className="hud-resource hud-xp"><label htmlFor="xp"><span className="resource-label"><UpgradeIcon id="orbit" />{status.hybrid?'Ímpeto':'XP'}</span> <strong>{status.hybrid?.offers===5?'Máximo':`${status.xp}/${status.xpNeeded}`}</strong></label>
           <meter id="xp" min={0} max={status.xpNeeded} value={status.hybrid?.offers===5?status.xpNeeded:Math.min(status.xp,status.xpNeeded)} />
-          {status.hybrid&&<small>{status.hybrid.offers}/5 melhorias{status.hybrid.offers<5&&status.hybrid.secondsToNext>0?` · ${status.hybrid.secondsToNext}s`:''}</small>}</div>
-        <dl className="match-time"><dt>{status.hybrid?'Expedição':'Nível'} · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
-        <div className={specialReady ? 'special-meter special-meter--ready' : 'special-meter'}>
+          {status.hybrid&&<small className="hud-impetus"><span>{status.hybrid.offers}/5<span className="hud-long"> melhorias</span></span>{status.hybrid.offers<5&&status.hybrid.secondsToNext>0&&<span> · {status.hybrid.secondsToNext}s</span>}</small>}</div>
+        <dl className="match-time hud-count"><dt>{status.hybrid?'Expedição':'Nível'} · Abates</dt><dd>{status.level} · {status.kills}</dd></dl>
+        <div className={specialReady ? 'hud-resource special-meter special-meter--ready' : 'hud-resource special-meter'}>
           <label htmlFor="special-charge"><span className="special-label">
-            <UpgradeIcon id={game.classId === 'archer' ? 'pierce' : game.classId === 'knight' ? 'arc' : 'energy'} />{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span>
+            <UpgradeIcon id="energy" /><span className="hud-long">{status.specialization ? specializations[status.specialization].special : classes[game.classId].special}</span><span className="hud-short">Energia</span></span>
             <strong>{specialReady?'Pronto':status.specialCharge===specialCost&&status.specialCooldown?`${status.specialCooldown.toFixed(1)}s`:`${Math.floor(status.specialCharge)}/${specialCost}`}</strong></label>
           <meter id="special-charge" min={0} max={specialCost} value={status.specialCharge} />
         </div>
@@ -102,7 +102,7 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
           <span>Esquiva</span><strong>{status.dodgeCooldown === 0 ? 'Pronta · Shift' : `${status.dodgeCooldown.toFixed(1)} s`}</strong>
         </div>
         {status.summonCount !== undefined && <div className="dodge-status summon-status"><span>Invocações</span><strong>{status.summonCount}/{status.summonLimit}</strong></div>}
-        {mode === 'adventure' && <div className="dodge-status loot-status"><span>Equipamentos</span><strong>{status.lootCount ?? 0} coletado(s)</strong></div>}
+        {mode === 'adventure' && <div className="dodge-status loot-status"><span>Espólios</span><strong>{status.lootCount ?? 0}<span className="hud-long"> coletado(s)</span></strong></div>}
         {status.explorationHint && <p className="map-description exploration-hint" role="status">{status.explorationHint}</p>}
       </div>
       <GameArena game={game} adventureLoot={mode === 'adventure'} player={player} onStatus={update} offers={status.offers} level={status.level}
@@ -121,12 +121,12 @@ export function MatchPage({ game, mode, player, finish, home, audio, audioContro
           </div>
         </> : pauseMenu === 'inventory' ? <>
           <h2 id="pause-title">Jogo pausado</h2>
-          <PauseInventory status={status} />
           {mode === 'competitive' && <p className="arena-controls">O prazo da sessão continua correndo enquanto o jogo está pausado.</p>}
           <div className="actions">
             <button type="button" data-default className="primary" onClick={() => setPauseMenu(null)}>Continuar partida</button>
             <button type="button" onClick={() => setPauseMenu('exit')}>Voltar ao menu</button>
           </div>
+          <PauseInventory status={status} />
         </> : null}
       </dialog>
     </section>

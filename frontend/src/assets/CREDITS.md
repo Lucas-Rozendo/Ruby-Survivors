@@ -53,3 +53,7 @@ Os efeitos sonoros são originais, sintetizados em tempo real com Web Audio em `
 ## Marco 19.4
 
 - Iluminação, sombras, névoa, partículas e flashes originais, produzidos proceduralmente no Canvas em src/game/graphicsArt.ts. Referências visuais orientaram a hierarquia e os valores de luz; nenhum sprite ou efeito externo foi incorporado. Recursos próprios para uso comercial e adaptação pelo projeto.
+
+## Marco 19.6
+
+- `ruby-upgrades-196.png` e `ruby-crystals-196.png`: pixel art original gerada pelo ImageGen para Ruby Survivors, sem reproduzir sprites de terceiros. Fontes `frontend/art/interface/upgrade-source.png` e `crystal-source.png`; normalização de recorte e escala em `normalize-atlas.ps1`, validação em `validate-atlas.ps1`. Os atlas anteriores ficam preservados no projeto.

@@ -72,6 +72,9 @@ try {
   const activeStatus=matchStatus(activeMatch.combat,activeMatch.survival)
   const activeBar=renderToStaticMarkup(createElement(GameArena,{game:{seed:12,classId:'mage',activeLoadout:kit,replay:{ticks:0,commands:[],choices:[]}},player:'',onStatus:()=>{},...activeStatus,specialReady:false,manualPause:false,adventureLoot:true}))
   assert(activeBar.includes('Barra de habilidades')&&activeBar.includes('Estilhaço Rúnico')&&activeBar.includes('Selo de Cinzas')&&activeBar.includes('Recarga'))
+  const { ResultPage } = await vite.ssrLoadModule('/src/pages/PreviewPages.tsx')
+  const resultMarkup = renderToStaticMarkup(createElement(ResultPage, { player: '', mode: 'adventure', result: {...activeStatus, health: 0}, score: null, home: () => {}, retry: () => {}, ranking: () => {} }))
+  assert(resultMarkup.includes('data-outcome="defeat"') && resultMarkup.includes('result-portrait') && resultMarkup.includes('Espólios da aventura'))
   const {HomePage}=await vite.ssrLoadModule('/src/pages/HomePage.tsx')
   const noop=()=>{}
   const homeProps={player:'',setPlayer:noop,play:noop,offlineReady:null,ranking:noop,equipment:noop,classId:'mage',setClassId:noop,mapId:'classic',setMapId:noop,activeKit:kit,setActiveKit:noop,setBuild:noop}

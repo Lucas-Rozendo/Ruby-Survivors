@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ClassPortrait } from '../components/ClassPortrait'
 import { ArenaArt } from '../components/ArenaArt'
 import type { Session } from '../game/session'
 import type { MatchStatus } from '../game/matchStatus'
@@ -16,15 +17,15 @@ import type { adventureReceiptProgress } from '../services/playerSave'
 export function ResultPage({ player, mode, result, mapId, score, home, retry, ranking, equipment, lootSaved, retrySave,permanentProgress }: { player: string; mode: Session['mode']; result: MatchStatus; mapId?: MapId; score: number | null; home: () => void; retry: () => void; ranking: () => void
   equipment?: () => void; lootSaved?: boolean | null; retrySave?: () => void;permanentProgress?:ReturnType<typeof adventureReceiptProgress> }) {
   return (
-    <section className="screen result" aria-labelledby="result-title">
+    <section className="screen result" data-outcome={result.health === 0 ? "defeat" : "victory"} aria-labelledby="result-title">
       <ArenaArt />
-      <span className="ruby" aria-hidden="true" />
-      <h1 id="result-title">{result.health === 0 ? 'Game over' : 'Você sobreviveu!'}</h1>
-      <p>{player.trim()} · {classes[result.classId].name}</p>
+      <div className="result-portrait"><ClassPortrait classId={result.classId}/></div>
+      <h1 id="result-title">{result.health === 0 ? 'Fim da partida' : 'Você sobreviveu!'}</h1>
+      <p className="result-identity">{player.trim() && player.trim() + ' · '}{classes[result.classId].name}</p>
       {mode === 'adventure' && <p>{getMap(mapId).name}</p>}
       {result.specialization && <p>{specializations[result.specialization].name}</p>}
       {mode === 'adventure' && <p>Resultado local da aventura. Esta partida não participa do ranking oficial.</p>}
-      {mode==='adventure'&&result.hybrid&&<p>
+      {mode==='adventure'&&result.hybrid&&<p className="result-progress" role="status">
         {permanentProgress?`+${permanentProgress.gained} XP permanente · Nível ${permanentProgress.level}${permanentProgress.levels?` · +${permanentProgress.levels} ponto(s) de habilidade`:''}.`:`${permanentXp({seconds:result.seconds,kills:result.kills,bosses:result.bossesDefeated,survived:result.health>0,elites:result.hybrid.elites,objectives:result.hybrid.objectives,mapId})} XP potencial (sujeito ao limite do personagem).`}
         {objectivesFor(mapId).length>0&&` Objetivos: ${result.hybrid.objectives.length}/${objectivesFor(mapId).length}.`}
         {masteredRegion(mapId,result.hybrid.objectives)&&' Região explorada: recompensa de perfil na primeira conclusão.'}

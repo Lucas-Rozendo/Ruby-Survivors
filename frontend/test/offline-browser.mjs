@@ -100,6 +100,84 @@ try {
   await send('Page.navigate', { url: origin + '/' })
   await send('Page.bringToFront')
   await waitText('Jogo preparado para abrir sem conexão neste navegador.')
+  if (process.env.UI_ONLY) {
+  const shot=async name=>{if(!process.env.UI_SCREENSHOTS)return;const {data}=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(process.env.UI_SCREENSHOTS,name+'.png'),Buffer.from(data,'base64'))}
+  const bounds=()=>evaluate('({width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth,arena:Math.round(document.querySelector(".arena")?.getBoundingClientRect().height||0),bar:document.querySelector(".active-bar")?.getBoundingClientRect().bottom,footer:document.querySelector(".arena-footer")?.getBoundingClientRect().bottom})')
+  const viewport=async(width,height,touch=false)=>{await send('Emulation.setTouchEmulationEnabled',{enabled:touch,maxTouchPoints:2});await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await until(()=>evaluate('innerWidth==='+width),'viewport');await sleep(250)}
+  await viewport(1366,768)
+  await until(()=>evaluate('Array.from(document.querySelectorAll(".class-card canvas")).every(c=>c.getContext("2d").getImageData(0,0,64,52).data.some((v,i)=>i%4===3&&v>0))'),'portraits')
+  await shot('menu-desktop')
+  await evaluate('document.querySelector(".class-option input[value=mage]").focus()')
+  await send('Input.dispatchKeyEvent',{type:'rawKeyDown',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+  await send('Input.dispatchKeyEvent',{type:'keyUp',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+  assert(await evaluate('document.querySelector(".class-option input[value=knight]").checked'),'keyboard class')
+  await evaluate('document.querySelector(".class-option input[value=mage]").click()')
+  await viewport(390,844);assert(!(await bounds()).overflow);await shot('menu-mobile')
+  await viewport(1366,768)
+  await click('Equipamentos');await waitText('Arsenal')
+  await evaluate('document.querySelector("[data-slot=weapon]").focus()')
+  await send('Input.dispatchKeyEvent',{type:'rawKeyDown',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+  await send('Input.dispatchKeyEvent',{type:'keyUp',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+  assert.equal(await evaluate('document.activeElement.dataset.slot'),'armor')
+  await shot('arsenal-desktop');await viewport(390,844);assert(!(await bounds()).overflow);await shot('arsenal-mobile')
+  await click('Voltar ao menu');await viewport(1366,768)
+  await click('Jogar aventura offline');await waitText('Aventura offline')
+  await until(()=>evaluate('Boolean(document.querySelector(".arena canvas"))'),'arena');await sleep(500)
+  const desktop=await bounds();console.log('desktop',desktop);assert(!desktop.overflow&&desktop.arena>450&&desktop.footer<=768);await shot('hud-desktop')
+  await viewport(390,844);const mobile=await bounds();console.log('mobile',mobile);assert(!mobile.overflow&&mobile.arena>400&&mobile.footer<=844);await shot('hud-mobile')
+  for (const [w,h,touch,min] of [[320,568,true,250],[390,844,true,500],[844,390,true,160],[1024,600,false,280],[1920,1080,false,750]]) {
+    await viewport(w,h,touch)
+    const b=await bounds()
+    console.log('polish',w,h,b)
+    assert(!b.overflow&&b.arena>=min&&b.bar<=h&&b.footer<=h,'viewport '+w+'x'+h)
+    assert.equal(await evaluate('matchMedia("(pointer: coarse)").matches'),touch)
+    await shot('hud-'+w+'x'+h)
+  }
+  await viewport(390,844,true)
+  await evaluate('(()=>{const e=document.querySelector(".graphics-setting select");e.value=e.options[e.options.length-1].value;e.dispatchEvent(new Event("change",{bubbles:true}));})()')
+  await until(()=>evaluate('document.querySelector(".graphics-setting select").selectedIndex===2'),'graphics')
+  await click('Pausar');await waitText('Jogo pausado');await shot('pause-mobile')
+  assert(await evaluate('document.querySelector(".pause-dialog").open'))
+  await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+  await until(()=>evaluate('!document.querySelector(".pause-dialog").open'),'escape resume')
+  await viewport(1366,768);await click('Pausar');await shot('pause-desktop');await click('Voltar ao menu');await click('Sair da partida')
+  assert.deepEqual(apiCalls(),[])
+  console.log('UI desktop/mobile, radios, arsenal, graphics, pause, Escape and offline: OK')
+    if (process.env.POLISH_FIXTURE) {
+      const {build}=await import('vite')
+      const bundle=await build({configFile:false,logLevel:'error',esbuild:{jsx:'automatic'},build:{
+        write:false,assetsInlineLimit:10000000,cssCodeSplit:false,rollupOptions:{
+          input:fileURLToPath(new URL('./polish-fixture.tsx',import.meta.url)),
+          output:{format:'iife',inlineDynamicImports:true}
+        }
+      }})
+      const script=bundle.output.find(o=>o.type==='chunk').code
+      const css=bundle.output.find(o=>o.type==='asset'&&o.fileName.endsWith('.css')).source
+      await send('Page.setDocumentContent',{frameId:(await send('Page.getFrameTree')).frameTree.frame.id,
+        html:'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>'+css+'</style></head><body><div id="root"></div></body></html>'})
+      await evaluate(script)
+      await until(()=>evaluate('document.querySelector(".upgrade-modal")?.open'),'upgrade fixture')
+      for(const [w,h,touch] of [[1366,768,false],[320,568,true],[844,390,true]]){
+        await viewport(w,h,touch)
+        assert(!(await bounds()).overflow)
+        assert(await evaluate('(()=>{const r=document.querySelector(".upgrade-modal").getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()'))
+        assert(await evaluate('(()=>{const d=document.querySelector(".upgrade-modal"),r=d.getBoundingClientRect(),cards=[...d.querySelectorAll(".upgrade-grid button")];return cards.every(c=>c.getBoundingClientRect().bottom<=r.bottom)})()'),'all three offers visible '+w+'x'+h)
+        await shot('upgrade-'+w+'x'+h)
+      }
+      await viewport(1366,768)
+      await evaluate('document.querySelector(".upgrade-grid button").focus()')
+      await send('Input.dispatchKeyEvent',{type:'rawKeyDown',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+      await send('Input.dispatchKeyEvent',{type:'keyUp',code:'ArrowRight',key:'ArrowRight',windowsVirtualKeyCode:39})
+      assert(await evaluate('document.activeElement===document.querySelectorAll(".upgrade-grid button")[1]'))
+      await evaluate('window.dispatchEvent(new Event("polish-result"))')
+      await until(()=>evaluate('Boolean(document.querySelector(".result"))'),'result fixture')
+      for(const [w,h,touch] of [[1366,768,false],[320,568,true],[844,390,true]]){
+        await viewport(w,h,touch);assert(!(await bounds()).overflow);await shot('result-'+w+'x'+h)
+      }
+      console.log('Upgrade and result component fixtures: three viewports, keyboard focus and layout OK')
+    }
+  } else {
   const keys = await evaluate('(async () => (await (await caches.open((await caches.keys()).find(k => k.startsWith("ruby-survivors-offline-")))).keys()).map(r => new URL(r.url).pathname))()')
   assert(keys.includes('/index.html') && keys.some(p => p.includes('MatchPage-')))
   assert(keys.every(p => !p.startsWith('/api/')))
@@ -337,6 +415,7 @@ try {
   assert.deepEqual(apiCalls(), [origin + '/api/partidas'])
   assert.equal(await evaluate('sessionStorage.getItem("ruby-survivors-pending-result")'), legacy)
   console.log('OK: local retry, competitive receipt retained, online failure without automatic conversion.')
+  }
 } finally {
   ws?.close()
   await stopServer()

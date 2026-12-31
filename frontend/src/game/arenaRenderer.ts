@@ -622,7 +622,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const pose = heroPose(heroDirection(heroAngle), motion, age, walking)
     if (animation.trail) for (const point of animation.trail) {
       ctx.save()
-      ctx.globalAlpha = (quality==='low'||crowded?.18:.32) * Math.max(0, 1 - ((animation.trailTick ?? point.tick) - point.tick) / 10)
+      ctx.globalAlpha = (quality==='low'||crowded?.14:.23) * Math.max(0, 1 - ((animation.trailTick ?? point.tick) - point.tick) / 10)
       ctx.translate(Math.round(point.x - cameraX), Math.round(point.y - cameraY))
       if (heroes) drawHero(ctx, heroes, classId, heroPose(heroDirection(dodgeAngle), 'dodge', .45))
       else { ctx.scale(point.facing, 1); drawActor(ctx, actors, classId, 2, 0, 0, 55) }
@@ -648,7 +648,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     const poseFacing = Math.abs(Math.cos(weaponAngle)) > .05 && !knight ? Math.sign(Math.cos(weaponAngle)) : facing
     if (!heroes) ctx.scale(poseFacing, 1)
     if (survival.health > 0 && survival.immunity > 0 && Math.floor(survival.immunity * 14) % 2 === 1) {
-      ctx.globalAlpha = 0.52
+      ctx.globalAlpha = 0.78
     }
     const archerFrame = volley ? (specialAge < .13 ? 6 : 7) : swing && !swing.struck ? 5 : mageFrame
     if (heroes) drawHero(ctx, heroes, classId, pose)
@@ -724,7 +724,7 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
     }
     for(const fx of combat.effects)if(fx.critical||fx.major)graphics.flash(fx)
     for(const fx of combat.effects)if(!fx.critical&&!fx.major)graphics.flash(fx)
-    let specialDamageLabels = 0, ordinaryDamageLabels = 0, criticalDamageLabels = 0
+
     for (const fx of combat.effects) {
       if (!visible(fx.x, fx.y, (fx.radius ?? 50) + 8)) continue
       const progress = 1 - fx.life / fx.duration
@@ -762,18 +762,40 @@ export function createArenaRenderer(canvas: HTMLCanvasElement, actors: HTMLImage
           ctx.fillRect(fx.x - cameraX + dx * distance, fx.y - cameraY + dy * distance, fx.powered ? 4 : 3, 2)
         }
       }
-      if (fx.damage !== undefined && (fx.critical || fx.major ? criticalDamageLabels++ < budget.criticalLabels :
-        (!crowded || (fx.x-x)**2+(fx.y-y)**2>36**2) && ordinaryDamageLabels++ < budget.labels && (!fx.powered || specialDamageLabels++ < 6))) {
-        ctx.fillStyle = fx.critical ? '#ffc260' : '#ffe0b6'
-        ctx.font = fx.critical ? 'bold 14px monospace' : 'bold 12px monospace'
-        ctx.textAlign = 'center'
-        const label = (fx.critical ? 'CRIT ' : '') + Math.round(fx.damage)
-        ctx.strokeStyle = '#171421'
-        ctx.lineWidth = 2
-        ctx.strokeText(label, fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
-        ctx.fillText(label, fx.x - cameraX, fx.y - cameraY - 16 - progress * 18)
+    }
+    // Critical and major damage labels reserve space first. Place other labels only
+    // when legible, keeping the same damage values and avoiding edge clipping.
+    let ordinaryDamageLabels = 0, criticalDamageLabels = 0, specialDamageLabels = 0
+    const labelBoxes: {left:number;right:number;top:number;bottom:number}[] = []
+    function damageLabel(fx:Scene['combat']['effects'][number], priority:boolean) {
+      if (fx.damage===undefined || Boolean(fx.critical||fx.major)!==priority ||
+          !visible(fx.x,fx.y,8) || fx.duration<=0) return
+      if (priority ? criticalDamageLabels>=budget.criticalLabels :
+        ordinaryDamageLabels>=budget.labels || (crowded&&(fx.x-x)**2+(fx.y-y)**2<=36**2) ||
+        (fx.powered&&specialDamageLabels>=6)) return
+      const progress=Math.max(0,Math.min(1,1-fx.life/fx.duration))
+      if(progress>=.98)return
+      const label=(fx.critical?'CRIT ':'')+Math.round(fx.damage)
+      const size=fx.critical?14:12,halfWidth=Math.ceil(label.length*size*.32)+3
+      if(halfWidth*2>=viewWidth||size+6>=viewHeight)return
+      const lx=Math.max(halfWidth,Math.min(viewWidth-halfWidth,Math.round(fx.x-cameraX)))
+      const base=Math.round(fx.y-cameraY-16-progress*18)
+      for(const shift of [0,-size-3,size+3]){
+        const ly=Math.max(size+3,Math.min(viewHeight-4,base+shift))
+        const box={left:lx-halfWidth,right:lx+halfWidth,top:ly-size-2,bottom:ly+3}
+        if(labelBoxes.some(b=>box.left<b.right&&box.right>b.left&&box.top<b.bottom&&box.bottom>b.top))continue
+        labelBoxes.push(box)
+        ctx.globalAlpha=Math.min(1,(1-progress)*2)
+        ctx.fillStyle=fx.critical?'#ffc260':'#f5e8c9'
+        ctx.font=fx.critical?'bold 14px monospace':'bold 12px monospace'
+        ctx.textAlign='center';ctx.strokeStyle='#0e0d19';ctx.lineWidth=3
+        ctx.strokeText(label,lx,ly);ctx.fillText(label,lx,ly)
+        if(priority)criticalDamageLabels++;else{ordinaryDamageLabels++;if(fx.powered)specialDamageLabels++}
+        break
       }
     }
+    for(const fx of combat.effects)damageLabel(fx,true)
+    for(const fx of combat.effects)damageLabel(fx,false)
     ctx.globalAlpha = 1
     // Only the outline of existing circular hostile telegraphs comes forward in a horde.
     // The damage fill stays underneath actors; no new or changed threat geometry.

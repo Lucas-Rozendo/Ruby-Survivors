@@ -1,4 +1,4 @@
-import sheetUrl from '../assets/rare-crystals.png'
+import sheetUrl from '../assets/ruby-crystals-196.png'
 
 export { sheetUrl as rareCrystalSheet }
 

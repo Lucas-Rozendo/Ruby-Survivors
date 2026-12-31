@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { drawActor, loadActors } from '../game/actorArt'
+import { drawHero, loadHeroes } from '../game/heroArt'
 import { drawKnightSword } from '../game/knightSprites'
 import { drawWeapon } from '../game/weaponArt'
 import type { ClassId } from '../game/classes'
@@ -11,10 +11,13 @@ export function ClassPortrait({ classId }: { classId: ClassId }) {
     if (!ctx) return
     ctx.imageSmoothingEnabled = false
     let current = true
-    void loadActors().then(image => {
+    void loadHeroes().then(image => {
       if (!current) return
       ctx.clearRect(0, 0, 64, 52)
-      drawActor(ctx, image, classId, 0, 29, 48, 59)
+      ctx.save()
+      ctx.translate(28, 47)
+      drawHero(ctx, image, classId, { direction: 'south', frame: 0 }, 58)
+      ctx.restore()
       ctx.save()
       ctx.translate(39, 32)
       if (classId === 'knight') {
@@ -28,10 +31,7 @@ export function ClassPortrait({ classId }: { classId: ClassId }) {
         drawWeapon(ctx, 'shadowStaff', true)
       } else {
         ctx.rotate(-Math.PI / 2.5)
-        ctx.fillStyle = '#a37952'
-        ctx.fillRect(-8, 0, 26, 2)
-        ctx.fillStyle = '#ef6b82'
-        ctx.fillRect(14, -2, 5, 5)
+        drawWeapon(ctx, 'staff', true)
       }
       ctx.restore()
     }).catch(() => {})

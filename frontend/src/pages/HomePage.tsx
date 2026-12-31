@@ -56,11 +56,6 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
         event.preventDefault()
         if (onlineClass && player.trim()) play('competitive')
       }}>
-        <label className="field">
-          Nome do sobrevivente (competitivo)
-          <input required={onlineClass} disabled={!onlineClass} maxLength={24} pattern={'.*\\S.*'} value={player}
-            onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
-        </label>
         <fieldset className="class-picker">
           <legend>Escolha a classe</legend>
           <div className="class-grid">
@@ -69,10 +64,10 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
               return (
                 <label className="class-option" key={id}>
                   <input type="radio" name="classId" value={id} checked={classId === id} onChange={() => setClassId(id)} />
-                  <div className="class-card">
+                  <div className="class-card" data-class={id}>
                     <div className="class-card-heading">
                       <ClassPortrait classId={id} />
-                      <div><strong>{character.name}</strong><small>{character.weapon}</small></div>
+                      <div><strong>{character.name}</strong><small>{character.weapon}</small>{classId === id && <span className="class-selected">Selecionado</span>}</div>
                     </div>
                     <small>{character.health} HP · {character.damage} de dano · {id === 'knight' ? 'Corpo a corpo' : id === 'archer' ? 'Precisão a distância' : id === 'necromancer' ? 'Invocações e controle' : 'Longo alcance'}</small>
                     <p>{character.description}</p>
@@ -85,7 +80,10 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
             })}
           </div>
         </fieldset>
-        <button type="button" onClick={equipment}>Equipamentos</button>
+        <div className="expedition-setup">
+        <section className="setup-panel" aria-labelledby="build-title">
+        <h2 id="build-title">Preparar personagem</h2>
+        <button type="button" className="arsenal-link" onClick={equipment}>Equipamentos</button>
         {permanentXp!==undefined&&<p>XP permanente: {permanentXp} / 2900 · Nível {build.level}</p>}
         {weaponPlan&&setWeaponPlan&&<details className="active-picker">
           <summary>Evolução permanente da arma (aventura)</summary>
@@ -125,6 +123,9 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           </label>)}
           <small>Combo: {comboGuide(classId,activeKit,plannedWeapon(classId,weaponPlan??[]).id)}</small>
         </fieldset>
+        </section>
+        <section className="setup-panel" aria-labelledby="expedition-title">
+        <h2 id="expedition-title">Expedição</h2>
         <label className="field">
           Mapa da aventura
           <select className="map-select" value={mapId} onChange={event => setMapId(event.currentTarget.value as MapId)}>
@@ -138,13 +139,23 @@ export function HomePage({ player, setPlayer, play, offlineReady, recover, ranki
           {offlineReady ? ' Jogo preparado para abrir sem conexão neste navegador.'
             : offlineReady === null ? ' A abertura sem conexão requer o build de produção com cache habilitado.'
             : ' Para abrir sem conexão, carregue o jogo primeiro e aguarde a preparação dos arquivos.'}</p>
+        <div className="competitive-setup">
+        <h3>Competitivo</h3>
+        <label className="field">
+          Nome do sobrevivente (competitivo)
+          <input required={onlineClass} disabled={!onlineClass} maxLength={24} pattern={'.*\\S.*'} value={player}
+            onChange={(event) => setPlayer(event.target.value)} placeholder="Digite seu nome" />
+        </label>
         <button type="submit" disabled={!onlineClass}>Jogar competitivo online</button>
         <p className="arena-controls">O competitivo usa sempre a arena clássica.</p>
         {!onlineClass && <p className="arena-controls">{classes[classId].name} é exclusivo da Aventura. Para disputar o ranking, selecione Mago ou Cavaleiro.</p>}
         {recover && <button type="button" onClick={recover}>Recuperar partida competitiva</button>}
+        </div>
         <div className="actions">
           <button type="button" onClick={ranking}>Ranking</button>
           <button type="button" onClick={() => guide.current?.showModal()}>Como jogar</button>
+        </div>
+        </section>
         </div>
       </form>
       <dialog ref={guide} aria-labelledby="guide-title">

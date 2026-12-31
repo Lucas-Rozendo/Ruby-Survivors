@@ -65,9 +65,9 @@ export function effectInk(fx:Readonly<Effect>):Ink{
 
 type Budget={staticLights:number;spellLights:number;particles:number;perEffect:number;fog:number;flashes:number;fill:number;labels:number;criticalLabels:number}
 const budgets:Record<GraphicsLevel,readonly [Budget,Budget]>={
-  low:[{staticLights:0,spellLights:0,particles:0,perEffect:0,fog:0,flashes:0,fill:.65,labels:18,criticalLabels:12},{staticLights:0,spellLights:0,particles:0,perEffect:0,fog:0,flashes:0,fill:.42,labels:9,criticalLabels:7}],
-  medium:[{staticLights:7,spellLights:9,particles:96,perEffect:6,fog:3,flashes:8,fill:.8,labels:20,criticalLabels:12},{staticLights:4,spellLights:6,particles:48,perEffect:4,fog:2,flashes:4,fill:.46,labels:9,criticalLabels:7}],
-  high:[{staticLights:12,spellLights:15,particles:168,perEffect:10,fog:5,flashes:12,fill:1,labels:22,criticalLabels:12},{staticLights:6,spellLights:8,particles:72,perEffect:5,fog:2,flashes:6,fill:.50,labels:10,criticalLabels:8}],
+  low:[{staticLights:0,spellLights:0,particles:0,perEffect:0,fog:0,flashes:0,fill:.56,labels:18,criticalLabels:12},{staticLights:0,spellLights:0,particles:0,perEffect:0,fog:0,flashes:0,fill:.37,labels:9,criticalLabels:7}],
+  medium:[{staticLights:7,spellLights:9,particles:96,perEffect:6,fog:3,flashes:8,fill:.65,labels:20,criticalLabels:12},{staticLights:4,spellLights:6,particles:48,perEffect:4,fog:2,flashes:4,fill:.40,labels:9,criticalLabels:7}],
+  high:[{staticLights:12,spellLights:15,particles:168,perEffect:10,fog:5,flashes:12,fill:.82,labels:22,criticalLabels:12},{staticLights:6,spellLights:8,particles:72,perEffect:5,fog:2,flashes:6,fill:.45,labels:10,criticalLabels:8}],
 }
 export const graphicsBudget=(level:GraphicsLevel,density:number)=>budgets[level][density>=96?1:0]
 
@@ -116,7 +116,7 @@ export function createGraphicsPass(ctx:CanvasRenderingContext2D){
     const size=clamp(r,20,110)
     // Low, wide halo on the floor: no screen-space bloom over sprites.
     const alpha=power*(density>=96?.76:1)*(level==='high'?1:.77)
-    if(stamp(ink,worldX-cameraX,worldY-cameraY,size*2,size*1.25,Math.min(.68,alpha))){
+    if(stamp(ink,worldX-cameraX,worldY-cameraY,size*2,size*1.25,Math.min(ambient?.68:.52,alpha))){
       if(ambient)staticCount++;else spellCount++
     }
   }

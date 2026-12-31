@@ -143,3 +143,15 @@ Paleta e formas: fogo com brasas ascendentes âmbar/laranja; gelo com estilhaço
 Intensidade em jogo: Baixo (sem luz, névoa, partículas e flashes suplementares), Médio (padrão) e Alto. A partir de 96 inimigos, Médio limita a 4 luzes de cenário + 6 de magia, 48 partículas, 2 névoas e 4 flashes; Alto a 6 + 8 luzes, 72 partículas, 2 névoas e 6 flashes. Contatos de sombra e chama base continuam legíveis. Preferência por dispositivo salva localmente, sem reiniciar a partida ou alterar o save v7/replay. Tremor permanece controle independente. Fonte original em frontend/src/game/graphicsArt.ts.
 
 Os efeitos de área aliados são desenhados no chão, antes dos avisos e atores; cortes, estocadas, runas direcionais e salvas preservam seu desenho em primeiro plano. Com 96 inimigos ou 36 efeitos simultâneos, áreas menores conservam centro, alcance e forma elemental em contornos simples, sem preenchimentos múltiplos. O contorno de avisos hostis circulares existentes pode ser reforçado sobre a horda, sem repetir o preenchimento. Números críticos têm prioridade; números ordinários junto ao herói são reduzidos quando a horda está densa.
+
+## Marco 19.5 - Interface
+
+- Linguagem própria de ardósia, bronze, marfim e rubi partido: painéis opacos, cantos em degraus, contornos de foco, cores de classe e raridade acompanhadas de texto. Retratos e capa reaproveitam o atlas original de heróis; ícones de combate e equipamento permanecem pixelados. A arma equipada aparece na barra de ação.
+- HUD compacto em duas configurações responsivas, com vida, ímpeto/XP, energia, tempo e abates separados; recargas próximas dos comandos. Controles e combo recolhidos em painel expansível. Intensidade gráfica e tremor continuam acessíveis durante a partida. Não foram alteradas regras, estatísticas ou avisos de perigo.
+- Seleção nativa por rádio, foco marfim e navegação por setas; cartas de melhoria mantêm ordem ícone/nome/efeito/condição e seleção por WASD/setas/Enter. Arsenal organizado em espaços equipados e mochila com comparação numérica, filtros e feedback de equipar; resultados distinguem derrota e vitória e evidenciam progresso.
+
+## Marco 19.6 - Polimento visual
+
+- HUD e barra de ações em modos compactos para telas estreitas e paisagem baixa; controles e opções gráficas mantidos, ajuda rolável, foco sem encobrir a arena. Retratos e armas usam os sprites existentes, com enquadramento padronizado.
+- Dois atlas originais gerados por ImageGen: 16 ícones de melhoria (4 × 4, células de 48 × 48) e quatro cristais especiais (4 × 1, células de 16 × 16). Fontes preservadas em frontend/art/interface; normalização apenas por recorte alfa, centralização e vizinho mais próximo, sem redesenho procedural. Transparência binária e margens internas. Os heróis animados do 19.2 mantêm seus pivôs e temporização.
+- Menor opacidade de luzes aliadas e rastros; herói mais visível durante imunidade. Números de dano têm contorno, recorte na área visível e prioridade para impactos relevantes/críticos; evitar sobreposições, sem alterar indicadores de perigo ou dano simulado.

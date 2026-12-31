@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { ClassPortrait } from '../components/ClassPortrait'
+import { UpgradeIcon } from '../components/UpgradeIcon'
 import { EquipmentIcon } from '../components/EquipmentIcon'
 import { classes } from '../game/classes'
 import type { ClassId } from '../game/classes'
@@ -58,16 +59,19 @@ export function EquipmentPage({ classId, home, initialAll = false }: { classId: 
         <small>Seu arsenal permanece entre partidas de aventura. O competitivo não utiliza equipamentos persistentes.</small></div>
     </div>
     <div className="equipment-layout">
+      <div className="equipment-loadout">
+      <h2>Equipados</h2>
       <div className="equipment-slots" role="group" aria-label="Espaços de equipamento" onKeyDown={focusAdjacent}>
         {equipmentSlots.map(slot => {
           const id = equipped[slot]
           const item = id && equipmentItem(id)
           return <button type="button" key={slot} data-slot={slot} aria-pressed={slot === active} data-rarity={item ? item.rarity : undefined}
             onClick={() => { setActive(slot); setCategory(slotCategory(slot)); setRarity('all'); setNotice('') }}>
-            <span className="equipment-frame">{id ? <EquipmentIcon id={id} /> : <span className="empty-equipment-mark" aria-hidden="true">+</span>}</span>
+            <span className="equipment-frame">{id ? <EquipmentIcon id={id} /> : <span className="empty-equipment-mark"><UpgradeIcon id={slot === 'weapon' ? 'power' : slot === 'armor' ? 'armor' : slot === 'boots' ? 'boots' : slot === 'relic' ? 'ironSigil' : 'rubyHeart'} /></span>}</span>
             <span><small>{slotNames[slot]}</small><strong>{item ? item.name : 'Vazio'}</strong>{item && <small className="equipment-rarity">{rarities[item.rarity]}</small>}</span>
           </button>
         })}
+      </div>
       </div>
       <div className="equipment-catalog">
         <h2>Mochila <small className="equipment-count">({equipmentIds.filter(id => owned.has(id)).length} tipos)</small></h2>
@@ -84,6 +88,7 @@ export function EquipmentPage({ classId, home, initialAll = false }: { classId: 
         </div>
         {category === 'ring' && <p>Comparando com {slotNames[active === 'ring2' ? 'ring2' : 'ring1']}. Selecione outro espaço para trocar o alvo.</p>}
         {available.length === 0 && <p>Nenhuma peça compatível no arsenal.</p>}
+        <p className="equipment-notice" role="status">{notice}</p>
         <div className="equipment-list" onKeyDown={focusAdjacent}>
         {available.map(id => {
           const item = equipmentItem(id)
@@ -94,10 +99,10 @@ export function EquipmentPage({ classId, home, initialAll = false }: { classId: 
           const compatible = fitsSlot(id, slot, classId)
           const comparison = compareEquipment(current, selected ? null : id)
           const effectChanges = !selected && current && equipmentItem(current).effect !== item.effect && equipmentItem(current).effect
-          return <article className="equipment-card" key={id} data-rarity={item.rarity}>
+          return <article className="equipment-card" key={id} data-rarity={item.rarity} data-equipped={selected}>
             <div className="equipment-card-heading"><span className="equipment-frame"><EquipmentIcon id={id} /></span>
               <div><small className="equipment-rarity">{rarities[item.rarity]} · {categoryNames[item.slot]}</small><h3>{item.name}</h3>
-                <small>Quantidade: {owned.get(id)}{item.classId ? ' · ' + classes[item.classId].name : ''}</small></div></div>
+                <small>{selected && 'Equipado · '}Quantidade: {owned.get(id)}{item.classId ? ' · ' + classes[item.classId].name : ''}</small></div></div>
             <ul>{itemDetails(id).map(detail => <li key={detail}>{detail}</li>)}</ul>
             {compatible && !otherSlot && <div className="equipment-compare">
               <p>{selected ? 'Ao desequipar' : 'Comparar com'} <strong>{slotNames[slot]} · {current ? equipmentItem(current).name : 'Vazio'}</strong></p>
@@ -114,7 +119,6 @@ export function EquipmentPage({ classId, home, initialAll = false }: { classId: 
         })}
         </div>
         {blocked && <p role="alert">O salvamento não está disponível para alterações.</p>}
-        {notice && <p role="status">{notice}</p>}
       </div>
     </div>
   </section>
